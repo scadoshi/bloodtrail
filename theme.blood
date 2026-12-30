@@ -17,7 +17,7 @@ pub fn sheet_bg(glass: bool) -> ui.Color {
 /// The rounded pane that holds a screen: darker than the sheet, with a lit edge.
 pub fn pane(glass: bool) -> ui.Style {
     ui.Style {
-        bg: .Some(if glass { window_bg().with_alpha(0.74) } else { window_bg() }), radius: 14.0, corners: .Squircle, clip_children: true
+        bg: .Some(if glass { window_bg().with_alpha(0.74) } else { window_bg() }), radius: 14.0, corners: .Rounded, clip_children: true
         glass: .Surface, border_w: 1.0, border: .Some(ui.Color.srgb(255, 255, 255, 0.10)), glass_rim: .Some(lit_edge())
     }
 }
@@ -106,9 +106,11 @@ pub fn text(size: f32, face: u8, color: ui.Color) -> ui.Style {
 }
 
 /// The grouped rounded card System Settings uses.
+/// Plain round corners, not squircles: rows are clipped to a round corner, and a squircle outline
+/// leaves a gap around a highlighted first or last row.
 pub fn card() -> ui.Style {
     ui.Style {
-        bg: .Some(card_bg()), radius: 12.0, corners: .Squircle
+        bg: .Some(card_bg()), radius: 12.0, corners: .Rounded
         border_w: 1.0, border: .Some(hairline()), clip_children: true
     }
 }

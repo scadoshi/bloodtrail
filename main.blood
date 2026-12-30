@@ -99,6 +99,7 @@ priv const MARGIN: f32 = 6.0
 /// The disc behind the open screen's symbol. It sits as far from the row's round end as from its top
 /// and bottom, so it has to be round too.
 priv const TILE: f32 = 20.0
+priv const DISC: motion.Token = motion.Token { enter: motion.Spring { duration: 0.2, bounce: 0.0 }, exit: motion.Spring { duration: 0.14, bounce: 0.0 } }
 
 priv fn sidebar_row(mut v: ui.View<Msg>, s: Screen, on: bool, note: str, quiet: ui.Color) {
     let st = v.style(ui.Style {
@@ -224,12 +225,17 @@ pub fn draw(_w: Win, s: State, mut v: ui.View<Msg>) {
                     v.spacer("above", .Fill, .Fixed { pt: lo })
                     v.rect("mark", ui.Box { h: .Fixed { pt: hi - lo }, style: mark })
                 }
-                // The colored disc rides in the middle of the bubble.
-                let disc = v.style(ui.Style { bg: .Some(theme.accent(s.accent)), radius: TILE * 0.5, corners: .Capsule })
-                v.col("disc", ui.Box { h: .Fill, pad: ui.Insets.xy((ROW_H - TILE) * 0.5, 0.0) }) { mut v =>
+                // The colored disc stays put: it fades out behind the old symbol and in behind the new one
+                // as the bubble arrives.
+                v.col("discs", ui.Box { h: .Fill, gap: ROW_H + ROW_GAP - TILE, pad: ui.Insets.all((ROW_H - TILE) * 0.5) }) { mut v =>
                     v.decorative()
-                    v.spacer("above", .Fill, .Fixed { pt: (lo + hi - TILE) * 0.5 })
-                    v.rect("disc", ui.Box { w: .Fixed { pt: TILE }, h: .Fixed { pt: TILE }, style: disc })
+                    for i in 0..SCREENS.len() {
+                        let shown = v.spring("disc $i", if i == at { 1.0 } else { 0.0 }, DISC)
+                        let away = ((lo + hi) * 0.5 - i.to_f32() * (ROW_H + ROW_GAP) - ROW_H * 0.5).abs() / ROW_H
+                        let alpha = shown * if i == at { std.num.clamp<f32>(1.0 - away, 0.0, 1.0) } else { 1.0 }
+                        let disc = v.style(ui.Style { bg: .Some(theme.accent(s.accent).with_alpha(std.num.clamp<f32>(alpha, 0.0, 1.0))), radius: TILE * 0.5, corners: .Capsule })
+                        v.rect("d$i", ui.Box { w: .Fixed { pt: TILE }, h: .Fixed { pt: TILE }, style: disc })
+                    }
                 }
                 v.col("rows", ui.Box { gap: ROW_GAP }) { mut v =>
                     for x in SCREENS { sidebar_row(mut v, x, x == s.screen, if x == .Experience { xp_note(s) } else { "" }, quiet) }
