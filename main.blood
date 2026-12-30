@@ -1,0 +1,403 @@
+/// Waystone: a Path of Exile 2 companion for the Mac.
+namespace waystone
+
+@derive(Copy, Eq, Show)
+pub enum Screen { Campaign, Experience, Timer, Search, Prices }
+
+@derive(Copy, Eq, Show)
+pub enum Win { Main, Float }
+
+pub enum Msg {
+    Go { screen: Screen }
+    /// Checks the game log for new lines.
+    Poll
+    ToggleWindow
+    ToggleOnTop
+    Quit
+    Campaign { msg: waystone.campaign.Msg }
+    Experience { msg: waystone.experience.Msg }
+    Timer { msg: waystone.timer.Msg }
+    Search { msg: waystone.search.Msg }
+    Prices { msg: waystone.prices.Msg }
+}
+
+pub struct State {
+    pub screen: Screen = .Campaign
+    pub visible: bool = true
+    pub on_top: bool = false
+    /// Set by `Poll`; the main loop reads the log, since callbacks can't do IO.
+    pub poll_due: bool = false
+    pub log_found: bool = false
+    pub who: waystone.who.Roster = waystone.who.Roster {}
+    /// Stamp of the newest log line used. On launch only newer lines are replayed, so a zone the
+    /// player set by hand stays put.
+    pub seen: str = ""
+    pub campaign: waystone.campaign.State = waystone.campaign.State {}
+    pub experience: waystone.experience.State = waystone.experience.State {}
+    pub timer: waystone.timer.State = waystone.timer.State {}
+    pub search: waystone.search.State = waystone.search.State {}
+    pub prices: waystone.prices.State = waystone.prices.State {}
+}
+
+fn demo(screen: Screen) -> State {
+    State {
+        screen
+        campaign: waystone.campaign.demo()
+        experience: waystone.experience.demo()
+        timer: waystone.timer.demo()
+        search: waystone.search.demo()
+        prices: waystone.prices.demo()
+    }
+}
+
+pub const SCREENS: [Screen; 5] = [.Campaign, .Experience, .Timer, .Search, .Prices]
+
+pub fn Screen.title(s: Screen) -> str {
+    match s {
+        .Campaign => "Campaign"
+        .Experience => "Experience"
+        .Timer => "Timer"
+        .Search => "Item Search"
+        .Prices => "Prices"
+    }
+}
+
+pub fn Screen.symbol(s: Screen) -> str {
+    match s {
+        .Campaign => "map"
+        .Experience => "chart.bar.fill"
+        .Timer => "stopwatch"
+        .Search => "text.magnifyingglass"
+        .Prices => "chart.line.uptrend.xyaxis"
+    }
+}
+
+priv const SIDEBAR_W: f32 = 184.0
+
+priv fn sidebar_row(mut v: ui.View<Msg>, s: Screen, on: bool, note: str) {
+    let st = v.style(ui.Style {
+        bg: .Some(if on { theme.accent() } else { ui.Color.clear() })
+        hover_bg: .Some(if on { theme.accent() } else { theme.hover_bg() })
+        radius: 6.0, corners: .Squircle, pad: ui.Insets.xy(8.0, 6.0)
+    })
+    let ink = if on { ui.Color.srgb(255, 255, 255, 1.0) } else { theme.ink() }
+    let label = v.style(theme.text(13.0, ui.FACE_REGULAR, ink))
+    v.row(s.title(), ui.Box { gap: 8.0, align: .Center, style: st }) { mut v =>
+        v.system_symbol("i", s.symbol(), 18.0, 13.0, ui.FACE_MEDIUM, .Color { color: if on { ink } else { theme.accent() } })
+        v.text("t", s.title(), label)
+        if !note.is_empty() {
+            v.space()
+            v.text("n", note, v.style(theme.text(12.0, ui.FACE_REGULAR, if on { ink } else { theme.muted() })))
+        }
+    }
+    v.on_click(.Go { screen: s })
+}
+
+/// The XP share shown beside Experience, or "" until both levels are known.
+fn xp_note(s: State) -> str {
+    if waystone.experience.pill(s.experience) is .Some(p) { "${p.percent}%" } else { "" }
+}
+
+pub fn draw(_w: Win, s: State, mut v: ui.View<Msg>) {
+    let root = v.style(ui.Style { bg: .Some(theme.window_bg()) })
+    let side = v.style(ui.Style { bg: .Some(theme.sidebar_bg()), pad: ui.Insets { left: 10.0, top: 52.0, right: 10.0, bottom: 10.0 } })
+    let page = v.style(ui.Style { pad: ui.Insets { left: 24.0, top: 18.0, right: 24.0, bottom: 24.0 } })
+    let h1 = v.style(theme.text(22.0, ui.FACE_BOLD, theme.ink()))
+    v.key(.Hotkey { id: HOTKEY_TOGGLE }, ui.Mods {}, .ToggleWindow)
+    v.row("root", ui.Box { h: .Fill, style: root }) { mut v =>
+        v.col("side", ui.Box { w: .Fixed { pt: SIDEBAR_W }, h: .Fill, gap: 2.0, style: side }) { mut v =>
+            for x in SCREENS { sidebar_row(mut v, x, x == s.screen, if x == .Experience { xp_note(s) } else { "" }) }
+            v.space()
+            let foot = v.style(ui.Style { hover_bg: .Some(theme.hover_bg()), bg: .Some(ui.Color.clear()), radius: 6.0, corners: .Squircle, pad: ui.Insets.xy(8.0, 6.0) })
+            let small = v.style(theme.text(12.0, ui.FACE_REGULAR, theme.muted()))
+            v.row("ontop", ui.Box { gap: 8.0, align: .Center, style: foot }) { mut v =>
+                v.system_symbol("i", if s.on_top { "pin.fill" } else { "pin" }, 18.0, 12.0, ui.FACE_MEDIUM, .Color { color: if s.on_top { theme.accent() } else { theme.muted() } })
+                v.text("t", if s.on_top { "On top of game" } else { "Keep on top" }, small)
+            }
+            v.on_click(.ToggleOnTop)
+        }
+        v.col("page", ui.Box { h: .Fill, gap: 16.0, style: page }) { mut v =>
+            v.text("title", s.screen.title(), h1)
+            match s.screen {
+                .Campaign => waystone.campaign.draw(s.campaign, mut v)
+                .Experience => waystone.experience.draw(s.experience, mut v)
+                .Timer => waystone.timer.draw(s.timer, mut v)
+                .Search => waystone.search.draw(s.search, mut v)
+                .Prices => waystone.prices.draw(s.prices, mut v)
+            }
+        }
+    }
+}
+
+pub fn update(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
+    match move msg {
+        .Go { screen } => s.screen = screen
+        .Poll => s.poll_due = true
+        .ToggleWindow => s.visible = !s.visible
+        .ToggleOnTop => s.on_top = !s.on_top
+        .Quit => cmds.quit()
+        .Campaign { msg } => waystone.campaign.update(mut s.campaign, move msg, mut cmds)
+        .Experience { msg } => waystone.experience.update(mut s.experience, move msg, mut cmds)
+        .Timer { msg } => waystone.timer.update(mut s.timer, move msg, mut cmds)
+        .Search { msg } => waystone.search.update(mut s.search, move msg, mut cmds)
+        .Prices { msg } => waystone.prices.update(mut s.prices, move msg, mut cmds)
+    }
+}
+
+pub fn shell(s: State, mut sh: ui.app.Shell<Win, Msg>) {
+    waystone.prices.wakes(s.prices, s.visible && s.screen == .Prices, mut sh)
+    let size = ui.Size.new(760.0, 900.0)
+    let min: Option<ui.Size> = .Some(ui.Size.new(560.0, 480.0))
+    if s.on_top {
+        sh.window_with(.Float, "Waystone", ui.app.WindowSpec {
+            kind: .FloatingPanel { size, min, visible: s.visible }
+        })
+    } else {
+        sh.window_with(.Main, "Waystone", ui.app.WindowSpec {
+            kind: .Standard { initial_size: size, min, toolbar: .Unified { sidebar_w: SIDEBAR_W }, visible: s.visible }
+        })
+    }
+    sh.on_quit(.Quit)
+    sh.every("log", std.time.millis(400), .Poll)
+}
+
+/// What Waystone itself remembers between launches.
+@derive(std.Json)
+struct Saved { who: waystone.who.Roster, seen: str, on_top: bool = false }
+
+/// Hands one log event to every screen. Party members' level-ups stop here.
+pub fn deliver(mut s: State, e: waystone.log.Event, catchup: bool) needs { std.sys.Clock } {
+    s.seen = e.time()
+    if e is .LevelUp { name, class, level, time } {
+        let before = s.who.me.clone()
+        let mine = s.who.note(name, class, level)
+        if !mine && s.who.me == before { return }
+        // A vote can switch characters, so pass on the player's level, not the line's.
+        let .Some(me) = s.who.current() else { return }
+        fan_out(mut s, .LevelUp { name: me.name.clone(), class: me.class.clone(), level: me.level, time: time.clone() }, catchup)
+        return
+    }
+    fan_out(mut s, e, catchup)
+}
+
+fn fan_out(mut s: State, e: waystone.log.Event, catchup: bool) needs { std.sys.Clock } {
+    // Every line is replayed in order, so the route follows old lines the way it follows new ones.
+    waystone.campaign.on_log(mut s.campaign, e, false)
+    waystone.experience.on_log(mut s.experience, e, catchup)
+    waystone.timer.on_log(mut s.timer, e, catchup)
+}
+
+fn log_path() -> str needs { std.sys.Env } {
+    let home = std.sys.Env.var("HOME") ?? ""
+    "$home/Library/Application Support/Path of Exile 2/Cache/Logs/Client.txt"
+}
+
+/// Bundled JSON: inside Waystone.app, or `data/` when run from the project folder.
+fn data_dir() -> str needs { std.sys.Process } {
+    let exe = std.sys.Process.self_path() catch { _ => return "data" }
+    let at = exe.find("/MacOS/") catch { NotFound => return "data" }
+    "${exe[0..at]}/Resources/data"
+}
+
+/// Where Waystone keeps its own settings and progress.
+fn support_dir() -> str needs { std.sys.Env } {
+    let home = std.sys.Env.var("HOME") ?? ""
+    "$home/Library/Application Support/Waystone"
+}
+
+/// Writes through a temporary file, so a crash can't leave half a file behind.
+fn save(dir: str, name: str, json: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.make_dir_all(dir)?
+    std.sys.write_text("$dir/$name.tmp", json)?
+    std.sys.Fs.rename("$dir/$name.tmp", "$dir/$name")?
+}
+
+/// Reads the bundled data. Returns the screens whose files are missing or damaged.
+fn load_data(mut s: State, dir: str) -> Vec<str> needs { std.sys.Fs } {
+    let bad: Vec<str> = []
+    waystone.campaign.load(mut s.campaign, dir) catch { _ => bad.push("Campaign") }
+    waystone.search.load(mut s.search, dir) catch { _ => bad.push("Item Search") }
+    bad
+}
+
+/// The saved part of each screen, as (file name, JSON).
+fn saved_parts(s: State) -> Vec<(str, str)> {
+    [
+        ("campaign.json", waystone.campaign.to_json(s.campaign)),
+        ("search.json", waystone.search.to_json(s.search)),
+        ("experience.json", waystone.experience.to_json(s.experience)),
+        ("prices.json", waystone.prices.to_json(s.prices)),
+        ("timer.json", waystone.timer.to_json(s.timer)),
+        ("app.json", std.json.encode(Saved { who: s.who.clone(), seen: s.seen.clone(), on_top: s.on_top })),
+    ]
+}
+
+fn restore_all(mut s: State, dir: str) needs { std.sys.Fs } {
+    waystone.campaign.restore(mut s.campaign, saved_text(dir, "campaign.json"))
+    waystone.search.restore(mut s.search, saved_text(dir, "search.json"))
+    waystone.experience.restore(mut s.experience, saved_text(dir, "experience.json"))
+    waystone.prices.restore(mut s.prices, saved_text(dir, "prices.json"))
+    waystone.timer.restore(mut s.timer, saved_text(dir, "timer.json"))
+    let app = std.json.decode<Saved>(saved_text(dir, "app.json")) catch { _ => return }
+    s.who = app.who.clone()
+    s.seen = app.seen.clone()
+    s.on_top = app.on_top
+}
+
+/// A saved file's text, or "" when there is none yet; every `restore` ignores "".
+fn saved_text(dir: str, name: str) -> str needs { std.sys.Fs } {
+    std.sys.Fs.read_text("$dir/$name") catch { _ => "" }
+}
+
+/// Writes only the parts that changed since `last`.
+fn save_changed(s: State, dir: str, mut last: Vec<(str, str)>) needs { std.sys.Fs } {
+    let now = saved_parts(s)
+    for i in 0..now.len() {
+        if i < last.len() && last[i].1 == now[i].1 { continue }
+        save(dir, now[i].0, now[i].1) catch { _ => return }
+    }
+    last = move now
+}
+
+/// The wall clock in milliseconds since 1970.
+fn wall_ms() -> u64 needs { std.sys.Clock } { (std.sys.Clock.wall().ns / 1_000_000).to_u64() }
+
+/// A run without a window, for checking the whole loop: how long, where to save, which log.
+struct Trial { ms: u64, dir: str, log: str, shot: str }
+
+fn live(net: waystone.ninja_fetch.Net, trial: Option<Trial>) needs { std.sys.Clock, ui.desktop.Host, std.sys.Env, std.sys.Fs, std.sys.Process, ui.WindowHost } {
+    let r = if trial.is_some() { ui.app.Runner.open_headless<Win, Msg>() } else { ui.app.Runner.open<Win, Msg>() }
+    defer r.close()
+    let s = State {}
+    let dir = if trial is .Some(t) { t.dir.clone() } else { support_dir() }
+    let log = if trial is .Some(t) { t.log.clone() } else { log_path() }
+    let end_ms = if trial is .Some(t) { wall_ms() + t.ms } else { 0 }
+    if trial.is_some() { s.screen = .Prices }
+    let _ = load_data(mut s, data_dir())
+    restore_all(mut s, dir)
+    let last = saved_parts(s)
+    let tail = waystone.log.Tail { path: log }
+    let hooked: Option<Win> = .None
+    waystone.timer.tick(mut s.timer, wall_ms())
+    while (r.next(mut s, shell, draw) { mut st, move msg, mut cmds =>
+        waystone.timer.tick(mut st.timer, wall_ms())
+        update(mut st, move msg, mut cmds)
+    }) {
+        waystone.timer.tick(mut s.timer, wall_ms())
+        let win: Win = if s.on_top { .Float } else { .Main }
+        if hooked != .Some(win) && r.is_open(win) {
+            let _ = r.with_window(win) { mut w => hotkeys(mut w) }
+            hooked = .Some(win)
+        }
+        if s.poll_due {
+            s.poll_due = false
+            if follow(mut tail, mut s) { r.invalidate_all() }
+            save_changed(s, dir, mut last)
+        }
+        if waystone.prices.pump(mut s.prices, net, wall_ms(), s.visible && s.screen == .Prices) { r.invalidate_all() }
+        if s.prices.open_url is .Some(url) {
+            let to = url.clone()
+            s.prices.open_url = .None
+            ui.desktop.open_url(to) catch { _ => {} }
+        }
+        if s.search.copied is .Some(text) {
+            let out = text.clone()
+            s.search.copied = .None
+            let _ = r.with_window(win) { mut w => let _ = w.clipboard_write(out) }
+        }
+        // Redraw the clock only while someone can see it; the game needs the GPU more.
+        let moving = s.visible && s.screen == .Timer && waystone.timer.running(s.timer)
+        r.set_idle_wait_ms(if moving { 33 } else { 250 })
+        if moving { r.invalidate(win) }
+        if trial is .Some(t) {
+            if wall_ms() < end_ms { continue }
+            let _ = r.with_window(win) { mut w => let _ = w.screenshot(t.shot) }
+            break
+        }
+    }
+    save_changed(s, dir, mut last)
+}
+
+const HOTKEY_TOGGLE: u32 = 1
+
+fn hotkeys(mut w: ui.Window) needs { ui.WindowHost } {
+    let mods = ui.Mods { ctrl: true, shift: true }
+    let _ = w.register_hotkey(HOTKEY_TOGGLE, 49, mods)
+}
+
+/// Reads new log lines into the screens. Returns whether anything changed.
+fn follow(mut tail: waystone.log.Tail, mut s: State) -> bool needs { std.sys.Clock, std.sys.Fs } {
+    if !s.log_found {
+        let (t, old) = waystone.log.open(tail.path) catch { _ => return false }
+        let seen = s.seen.clone()
+        for e in old { if e.time() > seen { deliver(mut s, e, true) } }
+        waystone.timer.caught_up(mut s.timer)
+        s.log_found = true
+        tail = move t
+        return true
+    }
+    let fresh = tail.poll() catch { _ => return false }
+    if s.campaign.progress.cur < s.campaign.route.len() {
+        s.timer.act_hint = s.campaign.route.stops[s.campaign.progress.cur].act.to_u32() + 1
+    }
+    for e in fresh { deliver(mut s, e, false) }
+    !fresh.is_empty()
+}
+
+/// `--probe-log`: reads the real log once and prints totals, never names.
+fn probe() -> u8 needs { std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+    let (_t, all) = waystone.log.open(log_path()) catch { _ => return 1 }
+    let areas: u64 = 0
+    let zones: u64 = 0
+    let levels: u64 = 0
+    let last: u32 = 0
+    for e in all {
+        match e {
+            .Area { .. } => areas += 1
+            .Zone { .. } => zones += 1
+            .LevelUp { level, .. } => { levels += 1; last = level }
+        }
+    }
+    let s = State {}
+    let bad = load_data(mut s, data_dir())
+    for e in all { deliver(mut s, e, true) }
+    let stop = s.campaign.route.zone(s.campaign.progress.cur).name.clone()
+    let mine = match s.who.current() { .Some(c) => "${c.class} ${c.level}", .None => "nobody" }
+    std.sys.Stdio.write_out("replayed: at $stop, player $mine, area level ${s.experience.area_level}, in town ${s.experience.resting}, failed loads ${bad.len()}\n") catch { _ => return 1 }
+    std.sys.Stdio.write_out("data ${data_dir()}\nareas $areas, zones $zones, level-ups $levels, last level $last\n") catch { _ => return 1 }
+    0
+}
+
+priv fn screen_named(name: str) -> Screen {
+    for x in SCREENS { if std.text.eq_ignore_ascii_case(x.title(), name) { return x } }
+    .Campaign
+}
+
+/// `waystone` opens the app; `waystone --shot OUT.png [Screen]` renders one screen offscreen.
+pub fn main() -> u8 {
+    provide { std.sys.Host, ui.WindowHost } {
+        let args = std.os.args()
+        if args.len() >= 2 && args[0] == "--shot" {
+            let r = ui.app.Runner.open_headless<Win, Msg>()
+            defer r.close()
+            let s = demo(if args.len() > 2 { screen_named(args[2]) } else { .Campaign })
+            let _ = load_data(mut s, "data")
+            for _ in 0..4u64 { let _ = r.next(mut s, shell, draw, update) }
+            let ok = false
+            let _ = r.with_window(.Main) { mut w => ok = w.screenshot(args[1]) }
+            return if ok { 0 } else { 1 }
+        }
+        if args.len() == 1 && args[0] == "--probe-log" { return probe() }
+        // --trial MS SAVE_DIR LOG OUT.png
+        let trial: Option<Trial> = if args.len() == 5 && args[0] == "--trial" {
+            .Some(Trial { ms: std.num.parse_u64(args[1]) catch { _ => 5000 }, dir: args[2].clone(), log: args[3].clone(), shot: args[4].clone() })
+        } else { .None }
+        provide {
+            std.tasks.PoolTasks, crypto.awslc.Sys, crypto.awslc.Live, tls.awslc.Sys, tls.awslc.Live
+            http.DnsLookup, http.ClientFetch(http.ClientFetchConfig.default()), ui.desktop.Host.Live
+        } {
+            waystone.ninja_fetch.with_worker { net => live(net, trial) }
+        }
+        0
+    }
+}

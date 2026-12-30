@@ -1,0 +1,114 @@
+namespace waystone.campaign
+
+fn loaded() -> State needs { std.sys.Fs } fails { LoadError } {
+    let s = State {}
+    load(mut s, "data")?
+    move s
+}
+
+fn send_to(mut s: State, move m: Msg) {
+    let cmds = ui.Cmds.new<waystone.Msg>()
+    update(mut s, move m, mut cmds)
+}
+
+test "log events move the player and set the level" {
+    provide { std.sys.Host } {
+        let s = loaded()?
+        on_log(mut s, .Zone { name: "Jungle Ruins", time: "" }, true)
+        assert s.progress.cur == 34
+        assert s.act == 2
+        send_to(mut s, .Preview { stop: 3 })
+        assert s.act == 0
+        on_log(mut s, .Zone { name: "Felled Hideout", time: "" }, false)
+        assert s.shown() == .Some(3u64)
+        on_log(mut s, .Zone { name: "Infested Barrens", time: "" }, false)
+        assert s.shown() == .Some(35u64)
+        on_log(mut s, .Area { level: 33, id: "x", time: "" }, false)
+        assert s.player_level == .None
+        on_log(mut s, .LevelUp { name: "A", class: "Monk", level: 34, time: "" }, false)
+        assert s.player_level == .Some(34u32)
+    }
+}
+
+test "stepping stops at both ends" {
+    provide { std.sys.Host } {
+        let s = loaded()?
+        send_to(mut s, .Step { by: -1 })
+        assert s.progress.cur == 0
+        send_to(mut s, .Step { by: 1 })
+        assert s.progress.cur == 1
+        s.go(97)
+        send_to(mut s, .Step { by: 1 })
+        assert s.progress.cur == 97
+    }
+}
+
+test "previewing, another act, set as current" {
+    provide { std.sys.Host } {
+        let s = loaded()?
+        s.go(40)
+        send_to(mut s, .ShowAct { act: 3 })
+        assert s.shown() == .Some(52u64)
+        assert s.progress.cur == 40
+        send_to(mut s, .ShowAct { act: 2 })
+        assert s.shown() == .Some(40u64)
+        send_to(mut s, .Preview { stop: 45 })
+        send_to(mut s, .SetCurrent { stop: 45 })
+        assert s.progress.cur == 45
+        assert s.preview == .None
+    }
+}
+
+test "progress survives saving, in either load order" {
+    provide { std.sys.Host } {
+        let s = loaded()?
+        s.go(40)
+        s.player_level = .Some(34)
+        send_to(mut s, .ToggleTask { id: "act3-machinarium-summon-alva" })
+        send_to(mut s, .ToggleSteps)
+        let json = to_json(s)
+
+        let after = loaded()?
+        restore(mut after, json)
+        let before = State {}
+        restore(mut before, json)
+        load(mut before, "data")?
+        for t in [move after, move before] {
+            assert t.progress.cur == 40
+            assert t.act == 2
+            assert t.steps_open
+            assert t.player_level == .Some(34u32)
+            assert t.progress.done.contains("act3-machinarium-summon-alva")
+        }
+    }
+}
+
+test "bad saved data and missing files leave the state usable" {
+    provide { std.sys.Host } {
+        let s = loaded()?
+        s.go(5)
+        for bad in ["", "{", "[]", "{\"cur\":-1}", "{\"done\":3}"] { restore(mut s, bad) }
+        assert s.progress.cur == 5
+        restore(mut s, "{\"cur\":5000}")
+        assert s.progress.cur == 97
+        let empty = State {}
+        let failed = false
+        try { load(mut empty, "no-such-dir")? } catch { LoadError.Unreadable { .. } | LoadError.BadData { .. } => failed = true }
+        assert failed
+        assert empty.shown() == .None
+        send_to(mut empty, .Step { by: -1 })
+        on_log(mut empty, .Zone { name: "Clearfell", time: "" }, true)
+    }
+}
+
+test "reset clears the place and the ticks" {
+    provide { std.sys.Host } {
+        let s = loaded()?
+        s.go(40)
+        send_to(mut s, .ToggleTask { id: "x" })
+        send_to(mut s, .Reset)
+        assert s.progress.cur == 0
+        assert s.progress.done.len() == 0
+        assert s.shown() == .Some(0u64)
+    }
+}

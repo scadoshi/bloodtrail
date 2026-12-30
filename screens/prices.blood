@@ -1,0 +1,321 @@
+/// Prices screen: poe.ninja's economy as a sortable list with a detail card.
+///
+/// The caller does three things (see `ninja_fetch` for the thread):
+/// - `wakes` inside `shell`, so an answer or the clock can redraw the window
+/// - `pump` after every `Runner.next`, which sends the next request and files answers
+/// - reads and writes `to_json`/`restore` when `dirty` is set
+namespace waystone.prices
+
+pub enum Msg {
+    Tick
+    Show { cat: str }
+    League { id: str }
+    /// Goes back to following the current league.
+    FollowLeague
+    Search { text: str }
+    Unit { id: str }
+    Sort { by: waystone.ninja.Column }
+    Pick { key: str }
+    Watch { key: str }
+    Site { key: str }
+    Open { menu: Menu }
+    Refresh
+    /// Escape: closes the menu, else the detail card.
+    Close
+}
+
+@derive(Copy, Eq, Show)
+pub enum Menu { None, Category, League }
+
+/// A row ready to draw.
+pub struct Line {
+    pub key: str
+    pub name: str
+    pub sub: str
+    pub value: str
+    pub change: str
+    pub spark: Vec<f64>
+    /// 1 up, -1 down, 0 flat or unknown.
+    pub tone: i8
+    pub watched: bool
+}
+
+pub struct GapLine { pub key: str, pub name: str, pub note: str, pub gap: str }
+
+/// Label and value in the detail card.
+pub struct Fact { pub label: str, pub value: str }
+
+pub struct Detail {
+    pub line: Line
+    pub unit: str
+    pub facts: Vec<Fact>
+}
+
+pub struct State {
+    pub cat: str = "ex:Currency"
+    pub query: str = ""
+    pub unit: str = ""
+    /// The league the user chose; none follows the first in poe.ninja's list.
+    pub pinned: Option<str> = .None
+    pub league: str = ""
+    pub watch: Vec<str> = []
+    pub by: waystone.ninja.Column = .Value
+    pub up: bool = false
+    pub picked: str = ""
+    pub menu: Menu = .None
+    pub book: waystone.ninja.Book = waystone.ninja.Book {}
+    pub now_ms: u64 = 0
+    pub hurry: bool = false
+    /// Set when something `to_json` saves has changed. The caller clears it.
+    pub dirty: bool = false
+    /// A page for the caller to open in the browser.
+    pub open_url: Option<str> = .None
+    // Built by `rebuild` for drawing.
+    pub rows: Vec<waystone.ninja.Row> = []
+    pub lines: Vec<Line> = []
+    pub total: u64 = 0
+    pub gaps: Vec<GapLine> = []
+    pub detail: Option<Detail> = .None
+    pub units: Vec<waystone.ninja.League> = []
+    pub loaded: u64 = 0
+    pub oldest_ms: u64 = 0
+    pub rev: u64 = 0
+}
+
+/// Rows drawn at once, the original's limit.
+pub const MAX_ROWS: u64 = 250
+
+// Requests
+
+/// The categories the current list needs. Currency comes first because every unit is priced from it.
+pub fn wanted(s: State) -> Vec<str> {
+    let out: Vec<str> = [waystone.ninja.CURRENCY.clone()]
+    if s.cat == waystone.ninja.ALL {
+        for t in waystone.ninja.EXCHANGE { if t != "Currency" { out.push("ex:${t}") } }
+    } else if s.cat == waystone.ninja.WATCH {
+        for k in s.watch { let c = cat_of(k); if !out.contains(c) { out.push(c) } }
+    } else if !out.contains(s.cat) { out.push(s.cat.clone()) }
+    out
+}
+
+/// "ex:Currency:divine" belongs to "ex:Currency".
+priv fn cat_of(key: str) -> str {
+    let at = key.find_from(":", 3) catch { _ => return key.clone() }
+    key[0..at].clone()
+}
+
+/// Sends the next request and files any answer. True means the window should redraw.
+/// `visible` is whether this screen is on show; nothing is fetched while it isn't.
+pub fn pump(mut s: State, net: waystone.ninja_fetch.Net, now_ms: u64, visible: bool) -> bool {
+    let changed = false
+    s.now_ms = now_ms
+    while net.poll() is .Some(reply) {
+        s.book.accept(reply, now_ms)
+        settle_league(mut s)
+        rebuild(mut s)
+        changed = true
+    }
+    if !visible { return changed }
+    let want = wanted(s)
+    if s.hurry { s.hurry = false; s.book.hurry(want, s.league, now_ms) }
+    if s.book.next(want, s.league, now_ms) is .Some(ask) {
+        let _ = net.ask(ask)
+        changed = true
+    }
+    changed
+}
+
+/// Declares the timers `pump` needs: quick while an answer is due, slow otherwise.
+pub fn wakes<W>(s: State, visible: bool, mut sh: ui.app.Shell<W, waystone.Msg>) {
+    if s.book.busy { sh.every("prices.answer", std.time.millis(100), .Prices { msg: .Tick }) }
+    if visible { sh.every("prices.clock", std.time.seconds(30), .Prices { msg: .Tick }) }
+}
+
+/// Follows the first league in the list unless the pinned one still exists.
+priv fn settle_league(mut s: State) {
+    if s.book.leagues.is_empty() { return }
+    let pick = s.book.leagues[0].id.clone()
+    if s.pinned is .Some(p) { for l in s.book.leagues { if l.id == p { pick = p.clone() } } }
+    if pick != s.league { s.league = pick; s.dirty = true }
+}
+
+// Building what the screen shows
+
+priv fn currency(s: State) -> waystone.ninja.Table {
+    if s.book.find(waystone.ninja.CURRENCY, s.league) is .Some(i) { return s.book.entries[i].table.clone() }
+    for c in wanted(s) { if s.book.find(c, s.league) is .Some(i) { return s.book.entries[i].table.clone() } }
+    waystone.ninja.Table {}
+}
+
+/// Orbs lose their "Orb" where space is short.
+priv fn short_unit(name: str) -> str {
+    if name.ends_with(" Orb") { name[0..name.len() - 4].clone() } else { name.clone() }
+}
+
+priv fn line_of(s: State, r: waystone.ninja.Row, per: f64, mixed: bool) -> Line {
+    let ch = r.change ?? 0.0
+    Line {
+        key: r.key.clone(), name: r.name.clone(), spark: r.spark.clone()
+        sub: if mixed { r.caption() } else { r.sub.clone() }
+        value: waystone.ninja.fmt(r.value / per)
+        change: if r.change is .Some(c) { waystone.ninja.fmt_change(c) } else { "—" }
+        tone: if ch > 0.0 { 1 } else if ch < 0.0 { -1 } else { 0 }
+        watched: s.watch.contains(r.key)
+    }
+}
+
+/// Recomputes the rows after the data, the search, the sort or the unit changes.
+pub fn rebuild(mut s: State) {
+    let cur = currency(s)
+    let units: Vec<waystone.ninja.League> = []
+    for id in waystone.ninja.units(cur) {
+        let name = short_unit(waystone.ninja.unit_name(cur, id))
+        units.push(waystone.ninja.League { id: id.clone(), name })
+    }
+    let known_unit = false
+    for u in units { if u.id == s.unit { known_unit = true } }
+    if !known_unit && units.len() > 0 { s.unit = units[0].id.clone() }
+    let per = waystone.ninja.unit_value(cur, s.unit)
+
+    let rows: Vec<waystone.ninja.Row> = []
+    let loaded: u64 = 0
+    let oldest: u64 = 0
+    let watching = s.cat == waystone.ninja.WATCH
+    let mixed = watching || s.cat == waystone.ninja.ALL
+    for c in wanted(s) {
+        let .Some(i) = s.book.find(c, s.league) else { continue }
+        loaded += 1
+        let at = s.book.entries[i].at_ms
+        if oldest == 0 || at < oldest { oldest = at }
+        if !mixed && c != s.cat { continue }
+        for r in s.book.entries[i].table.rows {
+            if !watching || s.watch.contains(r.key) { rows.push(r.clone()) }
+        }
+    }
+    let order = waystone.ninja.arrange(rows, s.query, s.by, s.up)
+    let lines: Vec<Line> = []
+    for ix in order { if lines.len() < MAX_ROWS { lines.push(line_of(s, rows[ix], per, mixed)) } }
+
+    let gaps: Vec<GapLine> = []
+    if s.query.trim().len() == 0 && !watching && !s.cat.starts_with("st:") {
+        for g in waystone.ninja.gaps(rows, cur) {
+            if gaps.len() == 5 { break }
+            let r = rows[g.row]
+            let how = if g.gap < 0.0 { "Buy with ${g.pair}" } else { "Sell for ${g.pair}" }
+            gaps.push(GapLine {
+                key: r.key.clone(), name: r.name.clone(), gap: waystone.ninja.fmt_change(g.gap * 100.0)
+                note: "${how} at ${waystone.ninja.fmt(g.implied / per)}, average ${waystone.ninja.fmt(r.value / per)}"
+            })
+        }
+    }
+
+    let detail: Option<Detail> = .None
+    for r in rows {
+        if r.key == s.picked {
+            let unit = waystone.ninja.unit_name(cur, s.unit)
+            detail = .Some(Detail { line: line_of(s, r, per, true), unit, facts: facts_of(s, r, cur, per) })
+        }
+    }
+    s.units = units
+    s.rows = rows
+    s.lines = lines
+    s.total = order.len()
+    s.gaps = gaps
+    s.detail = detail
+    s.loaded = loaded
+    s.oldest_ms = oldest
+    s.rev += 1
+}
+
+priv fn facts_of(s: State, r: waystone.ninja.Row, cur: waystone.ninja.Table, per: f64) -> Vec<Fact> {
+    let out: Vec<Fact> = []
+    let unit = short_unit(waystone.ninja.unit_name(cur, s.unit))
+    for id in waystone.ninja.units(cur) {
+        if id == s.unit { continue }
+        let label = "In ${short_unit(waystone.ninja.unit_name(cur, id))}"
+        out.push(Fact { label, value: waystone.ninja.fmt(r.value / waystone.ninja.unit_value(cur, id)) })
+    }
+    let each = r.value / per
+    if each > 0.0 && 1.0 / each >= 1.0 && r.id != s.unit { out.push(Fact { label: "For 1 ${unit}", value: waystone.ninja.fmt(1.0 / each) }) }
+    if r.volume is .Some(vol) { out.push(Fact { label: "Volume in ${unit}", value: waystone.ninja.fmt_short(vol / per) }) }
+    if r.listed is .Some(n) { out.push(Fact { label: "Listed", value: waystone.ninja.grouped(n) }) }
+    if r.level is .Some(n) { out.push(Fact { label: "Required level", value: waystone.ninja.grouped(n) }) }
+    if r.pair.len() > 0 { out.push(Fact { label: "Mostly traded for", value: waystone.ninja.unit_name(cur, r.pair) }) }
+    out
+}
+
+// Messages
+
+pub fn update(mut s: State, move msg: Msg, mut _cmds: ui.Cmds<waystone.Msg>) {
+    match move msg {
+        .Tick => return
+        .Show { cat } => { s.cat = cat; s.menu = .None; s.picked = ""; s.dirty = true }
+        .League { id } => { s.pinned = .Some(id.clone()); s.league = id; s.menu = .None; s.dirty = true }
+        .FollowLeague => { s.pinned = .None; s.menu = .None; s.dirty = true; settle_league(mut s) }
+        .Search { text } => s.query = text
+        .Unit { id } => { s.unit = id; s.dirty = true }
+        .Sort { by } => {
+            // A second click turns the order round. Names start at A, numbers at the top.
+            if s.by == by { s.up = !s.up } else { s.by = by; s.up = by == .Name }
+            s.dirty = true
+        }
+        .Pick { key } => s.picked = if s.picked == key { "" } else { key }
+        .Watch { key } => { toggle(mut s.watch, key); s.dirty = true }
+        .Site { key } => {
+            for r in s.rows { if r.key == key { s.open_url = .Some(waystone.ninja.page_url(s.league, r)) } }
+            return
+        }
+        .Open { menu } => { s.menu = if s.menu == menu { .None } else { menu }; return }
+        .Refresh => { s.hurry = true; return }
+        .Close => { if s.menu is .None { s.picked = "" } else { s.menu = .None } }
+    }
+    rebuild(mut s)
+}
+
+priv fn toggle(mut list: Vec<str>, key: str) {
+    let had = list.contains(key)
+    list.retain { k => k != key }
+    if !had { list.push(key.clone()) }
+}
+
+/// `catchup` is true while replaying lines written before the app opened.
+pub fn on_log(mut _s: State, _e: waystone.log.Event, _catchup: bool) {}
+
+// Saved settings
+
+@derive(std.Json)
+struct Saved {
+    cat: str = ""
+    unit: str = ""
+    pinned: str = ""
+    league: str = ""
+    watch: Vec<str> = []
+    sort: str = ""
+    up: bool = false
+}
+
+pub fn to_json(s: State) -> str {
+    std.json.encode(Saved {
+        cat: s.cat.clone(), unit: s.unit.clone(), pinned: s.pinned.clone() ?? "", league: s.league.clone()
+        watch: s.watch.clone(), up: s.up
+        sort: match s.by { .Name => "name", .Value => "value", .Change => "change" }
+    })
+}
+
+/// Restores what `to_json` wrote. Bad JSON changes nothing.
+pub fn restore(mut s: State, json: str) {
+    let saved = std.json.decode<Saved>(json) catch { _ => return }
+    if waystone.ninja.known(saved.cat) { s.cat = saved.cat.clone() }
+    s.unit = saved.unit.clone()
+    s.pinned = if saved.pinned.len() > 0 { .Some(saved.pinned.clone()) } else { .None }
+    s.league = saved.league.clone()
+    s.watch = []
+    for k in saved.watch { if waystone.ninja.known(cat_of(k)) && !s.watch.contains(k) { s.watch.push(k.clone()) } }
+    match saved.sort {
+        "name" => { s.by = .Name; s.up = saved.up }
+        "value" => { s.by = .Value; s.up = saved.up }
+        "change" => { s.by = .Change; s.up = saved.up }
+        _ => {}
+    }
+    rebuild(mut s)
+}

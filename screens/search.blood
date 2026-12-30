@@ -1,0 +1,211 @@
+/// Item Search screen: pick what to look for, copy the text, paste it into the game.
+namespace waystone.search
+
+@derive(Copy, Eq, Show)
+pub enum Mode { Vendor, Relics }
+
+pub enum Msg {
+    SetMode { mode: Mode }
+    Pick { pick: waystone.search_text.Pick }
+    Preset { name: str }
+    Relic { index: u32 }
+    MatchAll { on: bool }
+    Custom { change: ui.FieldChange }
+    Exclude { change: ui.FieldChange }
+    Filter { change: ui.FieldChange }
+    ClearFilter
+    Clear
+    Copy
+    CopyShown { copy: u64 }
+}
+
+pub struct State {
+    pub mode: Mode = .Vendor
+    pub vendor: waystone.search_text.Vendor = waystone.search_text.Vendor {}
+    pub relics: Vec<waystone.search_text.Relic> = []
+    pub picks: Vec<waystone.search_text.Pick> = []
+    pub custom: ui.TextField = ui.TextField {}
+    pub exclude: ui.TextField = ui.TextField {}
+    pub relic_picks: Vec<u32> = []
+    pub match_all: bool = false
+    pub filter: ui.TextField = ui.TextField {}
+    /// Text for the caller to put on the clipboard and then clear.
+    pub copied: Option<str> = .None
+    /// Counts copies, so an older timer can't end a newer "Copied" note early.
+    pub copies: u64 = 0
+    pub show_copied: bool = false
+}
+
+pub enum LoadError {
+    Missing { file: str }
+    Damaged { file: str }
+}
+
+/// What's kept between launches. Picks are positions in the data files.
+@derive(std.Json)
+priv struct Saved {
+    picks: Vec<waystone.search_text.Pick> = []
+    custom: str = ""
+    exclude: str = ""
+    relics: Vec<u32> = []
+    match_all: bool = false
+}
+
+priv const SEGMENTS_W: f32 = 160.0
+priv const COPIED_NOTE_NS: i64 = 1_600_000_000
+
+/// Sample picks for offscreen screenshots. Call `load` as well: the choices come from the data files.
+pub fn demo() -> State {
+    State {
+        picks: [
+            .{ group: 0, option: 2 }, .{ group: 4, option: 1 },
+            .{ group: 4, option: 2 }, .{ group: 3, option: 0 },
+        ]
+        relic_picks: [2, 5, 10]
+    }
+}
+
+priv fn read_data(dir: str, file: str) -> str needs { std.sys.Fs } fails { LoadError } {
+    std.sys.Fs.read_text(std.path.join(dir, file)) catch {
+        std.sys.IoError { .. } => { fail .Missing { file: file.clone() } }
+        std.Malformed { .. } => { fail .Damaged { file: file.clone() } }
+    }
+}
+
+/// Reads vendor.json and relics.json from `dir`. Picks stay as they are.
+pub fn load(mut s: State, dir: str) needs { std.sys.Fs } fails { LoadError } {
+    let vendor_json = read_data(dir, "vendor.json")?
+    let relics_json = read_data(dir, "relics.json")?
+    let vendor = std.json.decode<waystone.search_text.Vendor>(vendor_json) catch {
+        std.json.Bad { .. } => { fail .Damaged { file: "vendor.json" } }
+    }
+    let relics = std.json.decode<Vec<waystone.search_text.Relic>>(relics_json) catch {
+        std.json.Bad { .. } => { fail .Damaged { file: "relics.json" } }
+    }
+    s.vendor = move vendor
+    s.relics = move relics
+}
+
+pub fn to_json(s: State) -> str {
+    std.json.encode(Saved {
+        picks: s.picks.clone()
+        custom: s.custom.value.clone()
+        exclude: s.exclude.value.clone()
+        relics: s.relic_picks.clone()
+        match_all: s.match_all
+    })
+}
+
+/// Bad JSON changes nothing.
+pub fn restore(mut s: State, json: str) {
+    let saved = std.json.decode<Saved>(json) catch { std.json.Bad { .. } => { return } }
+    s.picks.clear()
+    for p in saved.picks { if !waystone.search_text.has(s.picks, p) { s.picks.push(p) } }
+    s.custom.set(saved.custom)
+    s.exclude.set(saved.exclude)
+    s.relic_picks = saved.relics.clone()
+    s.match_all = saved.match_all
+}
+
+/// The text to paste into the game, or "" when nothing is picked.
+pub fn result(s: State) -> str {
+    match s.mode {
+        .Vendor => waystone.search_text.vendor_text(s.vendor.groups, s.picks, s.custom.value, s.exclude.value)
+        .Relics => waystone.search_text.relic_text(s.relics, s.relic_picks, s.match_all)
+    }
+}
+
+priv fn has_input(s: State) -> bool {
+    match s.mode {
+        .Vendor => s.picks.len() > 0 || !s.custom.value.is_empty() || !s.exclude.value.is_empty()
+        .Relics => s.relic_picks.len() > 0 || s.match_all
+    }
+}
+
+pub fn draw(s: State, mut v: ui.View<waystone.Msg>) {
+    v.col("search", ui.Box { h: .Fill, gap: 12.0 }) { mut v =>
+        v.row("tools", ui.Box { gap: 12.0, align: .Center }) { mut v =>
+            let on: u64 = if s.mode == .Vendor { 0 } else { 1 }
+            segments(mut v, "mode", ["Vendor", "Relics"], on, SEGMENTS_W) { i =>
+                .Search { msg: .SetMode { mode: if i == 0 { .Vendor } else { .Relics } } }
+            }
+            v.space()
+            filter_field(s, mut v)
+        }
+        result_card(s, mut v)
+        match s.mode {
+            .Vendor => vendor_options(s, mut v)
+            .Relics => relic_options(s, mut v)
+        }
+    }
+}
+
+priv fn result_card(s: State, mut v: ui.View<waystone.Msg>) {
+    let out = result(s)
+    let n = waystone.search_text.length(out)
+    let over = n > waystone.search_text.LIMIT
+    let card = v.style(ui.Style { pad: ui.Insets.xy(12.0, 10.0), ..waystone.theme.card() })
+    let mono = v.style(waystone.theme.text(12.0, ui.FACE_MONO, waystone.theme.ink()))
+    let empty = v.style(waystone.theme.text(13.0, ui.FACE_REGULAR, waystone.theme.muted()))
+    let small = v.style(waystone.theme.text(11.0, ui.FACE_REGULAR, waystone.theme.muted()))
+    let count_ink = if over { waystone.theme.red() } else { waystone.theme.muted() }
+    let count = v.style(waystone.theme.text(11.0, ui.FACE_TABULAR_MONO, count_ink))
+    let warn = v.style(waystone.theme.text(11.0, ui.FACE_REGULAR, waystone.theme.red()))
+    v.col("result", ui.Box { gap: 6.0, style: card }) { mut v =>
+        v.scroll("text", ui.Box { min_h: 32.0, max_h: 116.0, h: .Hug }) { mut v =>
+            if out.is_empty() {
+                v.text_box("empty", "Pick options below to build a search.", .Fill, .Hug, empty)
+            } else {
+                v.text_box("out", out, .Fill, .Hug, mono)
+            }
+        }
+        if over {
+            v.text_box("over", "Too long for the game by ${n - waystone.search_text.LIMIT}. Remove some options.", .Fill, .Hug, warn)
+        } else {
+            v.text_box("where", "Paste it into a vendor, stash or relic search box.", .Fill, .Hug, small)
+        }
+        v.row("actions", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+            v.text("count", "$n / ${waystone.search_text.LIMIT} characters", count)
+            v.space()
+            push_button(mut v, "clear", "Clear", false, has_input(s), .Search { msg: .Clear })
+            let label = if s.show_copied { "Copied" } else { "Copy" }
+            push_button(mut v, "copy", label, true, !out.is_empty(), .Search { msg: .Copy })
+        }
+    }
+}
+
+pub fn update(mut s: State, move msg: Msg, mut cmds: ui.Cmds<waystone.Msg>) {
+    let keeps_note = msg is .Copy | .CopyShown { .. } | .Filter { .. } | .ClearFilter
+    if !keeps_note { s.show_copied = false }
+    match move msg {
+        .SetMode { mode } => s.mode = mode
+        .Pick { pick } => waystone.search_text.toggle(mut s.picks, s.vendor.groups, pick)
+        .Preset { name } => waystone.search_text.apply_preset(mut s.picks, s.vendor, name)
+        .Relic { index } => {
+            if s.relic_picks.contains(index) { s.relic_picks.retain { x => x != index } } else { s.relic_picks.push(index) }
+        }
+        .MatchAll { on } => s.match_all = on
+        .Custom { change } => { let _ = s.custom.apply_change(change) }
+        .Exclude { change } => { let _ = s.exclude.apply_change(change) }
+        .Filter { change } => { let _ = s.filter.apply_change(change) }
+        .ClearFilter => s.filter.set("")
+        .Clear => {
+            match s.mode {
+                .Vendor => { s.picks.clear(); s.custom.set(""); s.exclude.set("") }
+                .Relics => { s.relic_picks.clear(); s.match_all = false }
+            }
+        }
+        .Copy => {
+            let out = result(s)
+            if out.is_empty() { return }
+            s.copied = .Some(move out)
+            s.copies += 1
+            s.show_copied = true
+            cmds.after(std.time.Duration { ns: COPIED_NOTE_NS }, .Search { msg: .CopyShown { copy: s.copies } })
+        }
+        .CopyShown { copy } => if copy == s.copies { s.show_copied = false }
+    }
+}
+
+/// This screen doesn't use the log.
+pub fn on_log(mut _s: State, _e: waystone.log.Event, _catchup: bool) {}

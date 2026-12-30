@@ -1,0 +1,325 @@
+/// The campaign run timer: splits per act, driven by area ids in the game log.
+/// All times are milliseconds since 1970 UTC; splits are run time with pauses taken out.
+namespace waystone.run_timer
+
+pub const ACTS: u32 = 6
+/// A run with no log activity for this long was abandoned.
+pub const ABANDON_MS: u64 = 43_200_000
+/// Longer runs never become the personal best.
+pub const PB_LIMIT_MS: u64 = 86_400_000
+/// A live log line this close to the clock counts as happening now, which keeps the hundredths.
+pub const LIVE_MS: u64 = 3000
+
+@derive(std.Json)
+pub struct Run {
+    pub start: u64
+    /// The act in progress. ACTS + 1 once the last act is split.
+    pub act: u32
+    pub splits: Vec<Option<u64>>
+    pub end: Option<u64>
+    pub char: str = ""
+    /// Stamp of the last area seen, and the same moment in epoch milliseconds.
+    pub last: str = ""
+    pub last_ms: u64 = 0
+    pub paused: u64 = 0
+    pub paused_at: Option<u64>
+}
+
+@derive(std.Json)
+pub struct Pb {
+    pub total: u64
+    pub splits: Vec<Option<u64>>
+    pub char: str = ""
+}
+
+@derive(std.Json)
+pub struct Book {
+    pub run: Option<Run> = .None
+    pub pb: Option<Pb> = .None
+    /// Fastest time for each act on its own.
+    pub best: Vec<Option<u64>> = [.None, .None, .None, .None, .None, .None]
+    /// The act you were last seen in, so a new run starts there. 0 is unknown.
+    pub seen_act: u32 = 0
+}
+
+pub fn no_splits() -> Vec<Option<u64>> { Vec.filled<Option<u64>>(ACTS.to_u64(), .None) }
+
+pub fn Book.new() -> Book { Book {} }
+
+/// Act n's entry, or `.None` for an act that has none.
+pub fn at(xs: Vec<Option<u64>>, act: u32) -> Option<u64> {
+    if act == 0 || act.to_u64() > xs.len() { .None } else { xs[act.to_u64() - 1] }
+}
+
+/// "G3_town" is act 3. Endgame ids and maps have no act.
+pub fn act_of(id: str) -> Option<u32> {
+    let b = std.bytes.of_str(id)
+    if b.len() < 3 || b[0] != 'G' { return .None }
+    let n: u32 = 0
+    let i: u64 = 1
+    while i < b.len() && b[i] >= '0' && b[i] <= '9' && i < 5 { n = n * 10 + (b[i] - '0').to_u32(); i += 1 }
+    if i == 1 || i >= b.len() || b[i] != '_' || n == 0 { .None } else { .Some(n) }
+}
+
+/// The campaign is over at the endgame town or in a first map.
+pub fn ends_campaign(id: str) -> bool {
+    id == "G_Endgame_Town" || std.text.ascii_lower_str(id).starts_with("map")
+}
+
+pub fn Run.elapsed(r: Run, t: u64) -> u64 {
+    if r.end is .Some(e) { return e }
+    (r.paused_at ?? t).saturating_sub(r.start).saturating_sub(r.paused)
+}
+
+pub fn active(b: Book) -> bool { if b.run is .Some(r) { r.end.is_none() } else { false } }
+pub fn paused(b: Book) -> bool { if b.run is .Some(r) { r.paused_at.is_some() } else { false } }
+pub fn running(b: Book) -> bool { active(b) && !paused(b) }
+
+/// Starts a run in the act last seen in the log, else `act_hint`, else act 1.
+pub fn start(mut b: Book, t: u64, act_hint: u32) {
+    let act = if b.seen_act > 0 { b.seen_act } else if act_hint > 0 { act_hint } else { 1 }
+    b.run = .Some(Run { start: t, act, splits: no_splits(), end: .None, paused_at: .None })
+}
+
+pub fn reset(mut b: Book) { b.run = .None }
+
+pub fn clear_best(mut b: Book) { b.pb = .None; b.best = no_splits() }
+
+/// Pauses or resumes. With nothing running it starts a run.
+pub fn toggle_pause(mut b: Book, t: u64, act_hint: u32) {
+    if !active(b) { start(mut b, t, act_hint); return }
+    let .Some(r) = std.mem.take(mut b.run) else { return }
+    if r.paused_at is .Some(p) {
+        r.paused += t.saturating_sub(p)
+        r.paused_at = .None
+    } else { r.paused_at = .Some(t) }
+    b.run = .Some(move r)
+}
+
+/// Run time when `act` began: 0 for act 1, `.None` when the run started partway through.
+pub fn began(splits: Vec<Option<u64>>, act: u32) -> Option<u64> {
+    if act == 1 { .Some(0) } else { at(splits, act - 1) }
+}
+
+/// Records the end of the act in progress, and its best time if this was faster.
+priv fn close_act(mut b: Book, e: u64) {
+    let .Some(r) = std.mem.take(mut b.run) else { return }
+    if r.act > 0 && r.act <= ACTS && at(r.splits, r.act).is_none() {
+        let i = r.act.to_u64() - 1
+        r.splits[i] = .Some(e)
+        if began(r.splits, r.act) is .Some(from_ms) {
+            let seg = e.saturating_sub(from_ms)
+            if seg > 0 && (b.best[i] ?? std.u64.MAX) > seg { b.best[i] = .Some(seg) }
+        }
+    }
+    b.run = .Some(move r)
+}
+
+priv fn elapsed_at(b: Book, t: u64) -> u64 { if b.run is .Some(r) { r.elapsed(t) } else { 0 } }
+priv fn act_now(b: Book) -> u32 { if b.run is .Some(r) { r.act } else { 0 } }
+
+priv fn next_act(mut b: Book) {
+    let .Some(r) = std.mem.take(mut b.run) else { return }
+    r.act += 1
+    b.run = .Some(move r)
+}
+
+/// Closes every act before `to_act`. Closing the last one finishes the run.
+priv fn advance(mut b: Book, to_act: u32, t: u64) {
+    let e = elapsed_at(b, t)
+    while act_now(b) < to_act && act_now(b) <= ACTS {
+        close_act(mut b, e)
+        next_act(mut b)
+    }
+    if act_now(b) > ACTS { finish(mut b, t) }
+}
+
+pub fn split(mut b: Book, t: u64) {
+    if active(b) { advance(mut b, act_now(b) + 1, t) }
+}
+
+/// Ends the run and keeps it as the personal best if it is the fastest.
+pub fn finish(mut b: Book, t: u64) {
+    if !active(b) { return }
+    let e = elapsed_at(b, t)
+    close_act(mut b, e)
+    let .Some(r) = std.mem.take(mut b.run) else { return }
+    r.end = .Some(e)
+    r.paused_at = .None
+    let old = if b.pb is .Some(p) { p.total } else { std.u64.MAX }
+    if e < PB_LIMIT_MS && e < old {
+        b.pb = .Some(Pb { total: e, splits: r.splits.clone(), char: r.char.clone() })
+    }
+    b.run = .Some(move r)
+}
+
+/// The run just finished is the personal best.
+pub fn is_new_pb(b: Book) -> bool {
+    if b.run is .Some(r) { if b.pb is .Some(p) { return r.end == .Some(p.total) } }
+    false
+}
+
+/// An area load from the log at `t`. Never starts a run.
+pub fn on_area(mut b: Book, id: str, stamp: str, t: u64) {
+    if id.is_empty() { return }
+    let n = act_of(id) ?? 0
+    if n > 0 { b.seen_act = n }
+    if !active(b) { return }
+    let .Some(r) = std.mem.take(mut b.run) else { return }
+    if !stamp.is_empty() { r.last = stamp.clone(); r.last_ms = t }
+    b.run = .Some(move r)
+    if n > act_now(b) { advance(mut b, n, t) }
+    else if ends_campaign(id) && act_now(b) >= 5 { finish(mut b, t) }
+}
+
+/// The same for a line written before the app opened. Lines from before the run started, or that
+/// it already counted, only say which act you are in.
+pub fn on_area_replayed(mut b: Book, id: str, stamp: str, t: u64) {
+    let old = if b.run is .Some(r) { t + 999 < r.start || stamp < r.last } else { false }
+    if old {
+        if act_of(id) is .Some(n) { b.seen_act = n }
+        return
+    }
+    on_area(mut b, id, stamp, t)
+}
+
+/// A level-up names the character on the run.
+pub fn on_level(mut b: Book, name: str) {
+    if !active(b) { return }
+    let .Some(r) = std.mem.take(mut b.run) else { return }
+    if r.char.is_empty() { r.char = name.clone() }
+    b.run = .Some(move r)
+}
+
+/// After catching up with the log: drops a run that went quiet for over 12 hours unpaused.
+pub fn drop_abandoned(mut b: Book, now: u64) {
+    if !running(b) { return }
+    let stale = if b.run is .Some(r) { !r.last.is_empty() && now.saturating_sub(r.last_ms) > ABANDON_MS } else { false }
+    if stale { b.run = .None }
+}
+
+/// Sum of the fastest acts, once every act has one.
+pub fn sum_of_best(b: Book) -> Option<u64> {
+    let sum: u64 = 0
+    for x in b.best { if x is .Some(v) { sum += v } else { return .None } }
+    if b.best.is_empty() { .None } else { .Some(sum) }
+}
+
+/// One line of the splits table.
+@derive(Copy)
+pub struct Row {
+    pub act: u32
+    pub current: bool
+    pub done: bool
+    /// This act's own time.
+    pub segment: Option<u64>
+    /// Run time at the end of the act, or so far. For acts still ahead, the personal best's.
+    pub total: Option<u64>
+    pub total_is_pb: bool
+    /// Difference to the personal best in milliseconds; negative is ahead.
+    pub delta: Option<i64>
+    pub fastest: bool
+}
+
+pub fn row(b: Book, act: u32, now: u64) -> Row {
+    let pb: Option<u64> = if b.pb is .Some(p) { at(p.splits, act) } else { .None }
+    let out = Row {
+        act, current: false, done: false, segment: .None
+        total: pb, total_is_pb: true, delta: .None, fastest: false
+    }
+    if b.run is .Some(r) {
+        let mine = at(r.splits, act)
+        out.done = mine.is_some()
+        out.current = r.end.is_none() && r.act == act
+        let cum: Option<u64> = if out.done { mine } else if out.current { .Some(r.elapsed(now)) } else { .None }
+        if cum is .Some(c) {
+            out.total = .Some(c)
+            out.total_is_pb = false
+            if began(r.splits, act) is .Some(from_ms) { out.segment = .Some(c.saturating_sub(from_ms)) }
+            // An act in progress only shows a difference once it is within a minute of the best.
+            if pb is .Some(p) {
+                if out.done || c + 60_000 > p { out.delta = .Some(c.to_i64() - p.to_i64()) }
+            }
+            if out.done { if at(b.best, act) is .Some(v) {
+                if out.segment is .Some(s) { out.fastest = s < v + 1000 && v < s + 1000 }
+            } }
+        }
+    }
+    out
+}
+
+priv fn pad2(n: u64) -> str { if n < 10 { "0$n" } else { "$n" } }
+
+/// "1:23:45", or "3:45" under an hour.
+pub fn clock(ms: u64) -> str {
+    let t = ms / 1000
+    let h = t / 3600
+    let m = (t % 3600) / 60
+    if h > 0 { "$h:${pad2(m)}:${pad2(t % 60)}" } else { "$m:${pad2(t % 60)}" }
+}
+
+/// ".67"
+pub fn hundredths(ms: u64) -> str { ".${pad2((ms % 1000) / 10)}" }
+
+pub fn clock_cs(ms: u64) -> str { "${clock(ms)}${hundredths(ms)}" }
+
+/// "+0:12" behind, "−0:12" ahead.
+pub fn signed(ms: i64) -> str {
+    if ms < 0 { "−${clock((0 - ms).to_u64())}" } else { "+${clock(ms.to_u64())}" }
+}
+
+/// Restores a saved book. Bad or inconsistent JSON gives `.None`.
+pub fn decode(json: str) -> Option<Book> {
+    let b = std.json.decode<Book>(json) catch { _ => return .None }
+    if b.best.len() != ACTS.to_u64() { b.best = no_splits() }
+    let bad_run = if b.run is .Some(r) { r.splits.len() != ACTS.to_u64() || r.act == 0 || r.act > ACTS + 1 } else { false }
+    if bad_run { b.run = .None }
+    let bad_pb = if b.pb is .Some(p) { p.splits.len() != ACTS.to_u64() } else { false }
+    if bad_pb { b.pb = .None }
+    .Some(move b)
+}
+
+priv fn digits(b: Vec<u8>, from_ix: u64, n: u64) -> Option<u32> {
+    let out: u32 = 0
+    for i in from_ix..from_ix + n {
+        if b[i] < '0' || b[i] > '9' { return .None }
+        out = out * 10 + (b[i] - '0').to_u32()
+    }
+    .Some(out)
+}
+
+/// The stamp as seconds since 1970, read as if it were UTC.
+priv fn civil_seconds(stamp: str) -> Option<i64> {
+    let b = std.bytes.of_str(stamp)
+    if b.len() < 19 { return .None }
+    if b[4] != '/' || b[7] != '/' || b[10] != ' ' || b[13] != ':' || b[16] != ':' { return .None }
+    let .Some(y) = digits(b, 0, 4) else { return .None }
+    let .Some(mo) = digits(b, 5, 2) else { return .None }
+    let .Some(d) = digits(b, 8, 2) else { return .None }
+    let .Some(h) = digits(b, 11, 2) else { return .None }
+    let .Some(mi) = digits(b, 14, 2) else { return .None }
+    let .Some(s) = digits(b, 17, 2) else { return .None }
+    if h > 23 || mi > 59 || s > 59 { return .None }
+    let .Some(month) = std.time.Month.check(mo.to_u8()) else { return .None }
+    let .Some(day) = std.time.Day.check(d.to_u8()) else { return .None }
+    let date = std.time.date(y.to_i32(), month, day) catch { _ => return .None }
+    .Some(std.time.days_from_civil(date) * 86400 + (h * 3600 + mi * 60 + s).to_i64())
+}
+
+priv fn offset_at(secs: i64) -> i64 needs { std.sys.Clock } {
+    std.sys.Clock.zone_offset(std.time.Timestamp { ns: secs * 1_000_000_000 }) catch { _ => 0 }
+}
+
+/// A log stamp, "YYYY/MM/DD HH:MM:SS" in local time, as epoch milliseconds. A time that happens
+/// twice when clocks go back is the first one; a skipped time keeps the offset from before.
+pub fn stamp_ms(stamp: str) -> Option<u64> needs { std.sys.Clock } {
+    let .Some(local) = civil_seconds(stamp) else { return .None }
+    if local < 172_800 || local > 9_000_000_000 { return .None }
+    let before = offset_at(local - 86400)
+    let after = offset_at(local + 86400)
+    let first = local - before
+    let secs = if before == after || offset_at(first) == before { first }
+        else if offset_at(local - after) == after { local - after }
+        else { first }
+    if secs < 0 { .None } else { .Some(secs.to_u64() * 1000) }
+}

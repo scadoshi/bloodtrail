@@ -1,0 +1,152 @@
+/// Expected values come from running the original app's Campaign and Guide code in node.
+namespace waystone.route
+
+fn load_route() -> Route needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    let r = Route.parse(std.sys.Fs.read_text("data/route.json")?)?
+    r.set_guide(std.sys.Fs.read_text("data/levels.json")?)?
+    move r
+}
+
+/// The stop the player ends on after entering `name`.
+fn enter(r: Route, cur: u64, name: str, catchup: bool) -> u64 { r.stop_for(cur, name, catchup) ?? cur }
+
+fn texts(ss: Vec<Span>) -> str {
+    let out = ""
+    for s in ss { out.push(if s.strong { "[${s.text}]" } else { s.text }) }
+    out
+}
+
+test "zone names normalize" {
+    assert norm("The Grelwood") == "grelwood"
+    assert norm("Infested Barrens (Return)") == "infested barrens"
+    assert norm("Kingsmarch — Hideout") == "kingsmarch"
+    assert norm("A (x) B (y)") == "a b"
+    assert norm("Broken (paren") == "broken paren"
+    assert norm("Theopolis") == "theopolis"
+    assert norm("Traitor's Passage") == "traitor's passage"
+    assert norm("Queen’s Rest!") == "queens rest"
+    assert norm("  the  Lost City") == "the  lost city"
+    assert norm("") == ""
+}
+
+test "route loads" {
+    provide { std.sys.Host } {
+        let r = load_route()?
+        assert r.acts.len() == 6
+        assert r.len() == 98
+        assert r.zone(40).name == "Jiquani's Machinarium"
+        assert r.first_of(2) == .Some(32u64)
+        assert r.first_of(9) == .None
+    }
+}
+
+test "a zone name at several stops picks the right one" {
+    provide { std.sys.Host } {
+        let r = load_route()?
+        let town = "Ziggurat Encampment"
+        assert enter(r, 33, town, false) == 33
+        assert enter(r, 36, town, false) == 37
+        assert enter(r, 40, town, false) == 37
+        assert enter(r, 0, town, false) == 33
+        assert enter(r, 0, town, true) == 33
+        assert enter(r, 60, town, true) == 37
+        assert enter(r, 33, "Infested Barrens", false) == 35
+        assert enter(r, 41, "Infested Barrens", false) == 42
+        assert enter(r, 43, "Infested Barrens", false) == 42
+        assert enter(r, 54, "Kingsmarch", false) == 55
+        assert enter(r, 60, "Kingsmarch", false) == 55
+    }
+}
+
+test "unknown zones keep the current stop" {
+    provide { std.sys.Host } {
+        let r = load_route()?
+        assert r.stop_for(10, "Felled Hideout", false) == .None
+        assert r.stop_for(10, "Felled Hideout", true) == .None
+        assert r.stop_for(10, "", true) == .None
+    }
+}
+
+test "every stop, every zone name, live and catch-up match the original" {
+    provide { std.sys.Host } {
+        let r = load_route()?
+        let names: Vec<str> = []
+        for i in 0..r.len() { names.push(r.zone(i).name.clone()) }
+        for n in ["Felled Hideout", "The Grelwood (Cruel)", "the kingsmarch — old", "nowhere", ""] { names.push(n.clone()) }
+        let h: u64 = 0
+        for cur in 0..r.len() {
+            for n in names {
+                h = (h * 31 + enter(r, cur, n, false) + 1) % 1000000007
+                h = (h * 31 + enter(r, cur, n, true) + 1) % 1000000007
+            }
+        }
+        assert h == 670468247
+    }
+}
+
+test "act buffs" {
+    provide { std.sys.Host } {
+        let r = load_route()?
+        let want = [
+            "+4 Skill Points | +30 Spirit | +20 Max Life | +10% Cold Res"
+            "+4 Skill Points | +30% Charm Charges | +10% Lightning Res | First Ascendancy"
+            "+4 Skill Points | +30 Spirit | +10% Fire Res | Permanent buff (pick 1) | 2nd Ascendancy"
+            "+4 Skill Points | +5% Max Mana | +5% Fire/Cold/Lightning Res"
+            "+4 Weapon Set Passive Skill Points | +40 Spirit | 5% increased maximum Life"
+            "+4 Weapon Set Passive Skill Points"
+        ]
+        for i in 0..6u64 { assert std.text.join(r.acts[i].buffs(), " | ") == want[i] }
+    }
+}
+
+test "guide levels" {
+    provide { std.sys.Host } {
+        let r = load_route()?
+        let got = ""
+        for i in 0..r.len() {
+            if r.guide[i] is .Some(g) {
+                let lvl = if g.lvl is .Some(x) { level_text(x) } else { "-" }
+                got.push(" $i:$lvl${if g.great { "g" } else { "" }}")
+            }
+        }
+        assert got == " 3:2 4:2g 5:4 6:5g 7:7g 8:8 9:9 10:10 11:11g 12:12 13:13 15:14 16:15.5 17:16.5 18:17.5 19:18.5 20:19 21:19.5 22:20.5 23:21.5g 25:22.5 26:23.5 27:24g 28:25 29:25g 31:26g 32:28.5 34:29 35:30 36:29.5 42:30 45:-g 48:- 53:42 54:42 56:43 57:42 58:42 59:41g 60:41 61:44 62:44 64:40 67:46 68:46g 69:47"
+    }
+    assert level_status(29.5, 30u32) == .Good
+    assert level_status(30.0, 29u32) == .Close
+    assert level_status(29.5, 28u32) == .Under
+}
+
+test "power-ups" {
+    provide { std.sys.Host } {
+        let r = load_route()?
+        let got = ""
+        for i in 0..r.len() { got.push(match r.zone(i).power() { .Buff => "p", .Loot => "l", .None => "-" }) }
+        assert got == "-lpl-llpppllp--lll-llpll-plplpp-l-pllplpp--l-plll-p--llllllllplplp-l-l----p-pl-p----p---------p--p"
+        assert r.zone(6).power_tasks() == [3u64, 5, 1, 2, 4]
+        assert r.zone(10).power_tasks() == [2u64, 1, 0]
+        assert r.zone(21).power_tasks() == [1u64, 0]
+        assert r.zone(40).power_tasks() == [3u64]
+        assert r.zone(40).route_tasks() == [0u64, 1, 2, 4]
+    }
+}
+
+test "a zone is done when passed or fully ticked" {
+    provide { std.sys.Host } {
+        let r = load_route()?
+        let p = Progress { cur: 2 }
+        assert r.zone_done(p, 1)
+        assert !r.zone_done(p, 2)
+        for t in r.zone(4).tasks { p.toggle(t.id) }
+        assert r.zone_done(p, 4)
+        p.toggle(r.zone(4).tasks[0].id)
+        assert !r.zone_done(p, 4)
+    }
+}
+
+test "task markup" {
+    assert texts(spans("Kill {boss:Zicoatly} → loot")) == "Kill [Zicoatly] → loot"
+    assert texts(spans("{npc:Alva}, {npc:Rog}")) == "[Alva], [Rog]"
+    assert texts(spans("no names")) == "no names"
+    assert texts(spans("{odd:x} {npc:} {npc:open")) == "{odd:x} {npc:} {npc:open"
+    assert spans("").len() == 0
+}

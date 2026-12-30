@@ -1,0 +1,39 @@
+namespace waystone.who
+
+fn times(mut r: Roster, name: str, from: u32, count: u32) {
+    for i in 0..count { let _ = r.note(name, "Monk", from + i) }
+}
+
+test "a party member's level-up doesn't change whose level is shown" {
+    let r = Roster {}
+    times(mut r, "Mine", 10, 6)
+    assert !r.note("Friend", "Druid", 40)
+    assert r.me == "Mine"
+    let .Some(c) = r.current() else { assert false; return }
+    assert c.level == 15
+    assert r.note("Mine", "Monk", 16)
+}
+
+test "starting a new character takes over once it has leveled more" {
+    let r = Roster {}
+    times(mut r, "Old", 30, 5)
+    times(mut r, "New", 2, 12)
+    assert r.me == "New"
+}
+
+test "a picked character stays until another is picked" {
+    let r = Roster {}
+    times(mut r, "Mine", 10, 3)
+    times(mut r, "Friend", 10, 2)
+    r.pick_next()
+    assert r.me == "Mine" || r.me == "Friend"
+    let chosen = r.me.clone()
+    times(mut r, "Other", 2, 12)
+    assert r.me == chosen
+}
+
+test "picking with nobody seen does nothing" {
+    let r = Roster {}
+    r.pick_next()
+    assert r.me == "" && !r.picked
+}

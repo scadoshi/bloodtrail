@@ -1,0 +1,129 @@
+/// Drives the Item Search screen the way a player would.
+namespace waystone.search_tests
+
+priv fn on(mut s: waystone.search.State, move msg: waystone.Msg, move cmds: ui.Cmds<waystone.Msg>) -> ui.Cmds<waystone.Msg> {
+    match move msg {
+        .Search { msg } => waystone.search.update(mut s, move msg, mut cmds)
+        _ => {}
+    }
+    cmds
+}
+
+priv fn draw(s: waystone.search.State, mut v: ui.View<waystone.Msg>) { waystone.search.draw(s, mut v) }
+
+priv fn send(mut s: waystone.search.State, move msg: waystone.search.Msg) {
+    let cmds = ui.Cmds.new<waystone.Msg>()
+    waystone.search.update(mut s, move msg, mut cmds)
+}
+
+priv fn loaded() -> waystone.search.State needs { std.sys.Fs } fails { waystone.search.LoadError } {
+    let s = waystone.search.demo()
+    waystone.search.load(mut s, "data")?
+    s
+}
+
+priv const DEMO: str = "\"(1[5-9]|[2-9]\\d)% i.+mov|fire res|cold res|um life\""
+
+test "typing in the custom, leave-out and filter fields" {
+    provide { std.sys.Host } {
+        let s = loaded()?
+        assert waystone.search.result(s) == DEMO
+        let w = ui.Scene.open<waystone.Msg>(2048, 760.0, 2400.0)
+        w.prefer(.Instant)
+        let sh = ui.FakeShell {}
+        let _ = w.step_with(s, mut sh, ui.OutlineText {}, draw)
+        let words = ui.key("search").child("vendor").child("words")
+        let custom = words.child("include").child("custom")
+        let exclude = words.child("leave_out").child("exclude")
+        w.input_with(mut s, ui.Input.Focus { id: custom }, draw, on)
+        w.input_with(mut s, ui.Input.Commit { text: "ruby", composed: false }, draw, on)
+        assert s.custom.value == "ruby"
+        assert waystone.search.result(s) == "\"(1[5-9]|[2-9]\\d)% i.+mov|fire res|cold res|um life|ruby\""
+        w.input_with(mut s, ui.Input.Focus { id: exclude }, draw, on)
+        w.input_with(mut s, ui.Input.Commit { text: "wand", composed: false }, draw, on)
+        assert waystone.search.result(s) == "\"!wand\" \"(1[5-9]|[2-9]\\d)% i.+mov|fire res|cold res|um life|ruby\""
+
+        // The filter hides options without touching the result.
+        let before = waystone.search.result(s)
+        w.input_with(mut s, ui.Input.Focus { id: ui.key("search").child("tools").child("filter").child("field") }, draw, on)
+        w.input_with(mut s, ui.Input.Commit { text: "cold", composed: false }, draw, on)
+        let _ = w.step_with(s, mut sh, ui.OutlineText {}, draw)
+        assert s.filter.value == "cold" && waystone.search.result(s) == before
+        assert w.rect_of(custom) is .None
+    }
+}
+
+test "copy hands over the text once and the note ends with its own timer" {
+    provide { std.sys.Host } {
+        let s = loaded()?
+        send(mut s, .Copy)
+        assert s.copied == Option.Some(DEMO) && s.show_copied
+        send(mut s, .Copy)
+        send(mut s, .CopyShown { copy: 1 })
+        assert s.show_copied
+        send(mut s, .CopyShown { copy: 2 })
+        assert !s.show_copied
+        s.copied = .None
+        send(mut s, .Clear)
+        send(mut s, .Copy)
+        assert s.copied is .None && !s.show_copied
+    }
+}
+
+test "text over the limit can still be copied" {
+    provide { std.sys.Host } {
+        let s = loaded()?
+        let long = ""
+        for _ in 0..251u64 { long.push("a") }
+        s.custom.set(long)
+        send(mut s, .Copy)
+        assert s.copied is .Some(_)
+    }
+}
+
+test "clear only touches the mode on screen" {
+    provide { std.sys.Host } {
+        let s = loaded()?
+        send(mut s, .SetMode { mode: .Relics })
+        send(mut s, .MatchAll { on: true })
+        assert waystone.search.result(s) == "\"d maximum h\" \"ed mo\" \"to ho\""
+        send(mut s, .Clear)
+        assert waystone.search.result(s) == "" && !s.match_all
+        send(mut s, .SetMode { mode: .Vendor })
+        assert waystone.search.result(s) == DEMO
+    }
+}
+
+test "saved picks come back, and bad JSON changes nothing" {
+    provide { std.sys.Host } {
+        let s = loaded()?
+        s.custom.set("ruby|\"x\"")
+        s.exclude.set("wand")
+        send(mut s, .MatchAll { on: true })
+        let back = waystone.search.State {}
+        waystone.search.load(mut back, "data")?
+        waystone.search.restore(mut back, waystone.search.to_json(s))
+        assert waystone.search.result(back) == waystone.search.result(s)
+        assert back.match_all && back.relic_picks == s.relic_picks
+        for bad in ["", "{", "[]", "{\"picks\":7}", "null"] {
+            waystone.search.restore(mut back, bad)
+            assert waystone.search.result(back) == waystone.search.result(s)
+        }
+        // Positions a newer data file no longer has are ignored.
+        waystone.search.restore(mut back, "{\"picks\":[{\"group\":90,\"option\":1}]}")
+        assert waystone.search.result(back) == ""
+    }
+}
+
+test "missing and damaged data files are told apart" {
+    provide { std.sys.MemFs } {
+        let s = waystone.search.State {}
+        let r = try waystone.search.load(mut s, "data")
+        assert r is .Err(.Missing { .. })
+        std.sys.Fs.make_dir_all("data")?
+        std.sys.write_text("data/vendor.json", "{")?
+        std.sys.write_text("data/relics.json", "[]")?
+        let r2 = try waystone.search.load(mut s, "data")
+        assert r2 is .Err(.Damaged { .. })
+    }
+}

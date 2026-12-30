@@ -1,0 +1,41 @@
+namespace waystone.log
+
+const AREA: str = "2026/12/30 12:48:40 3367390871 8e51b7 [DEBUG Client 1674] Generating level 38 area \"G3_6_2\" with seed 1749796020"
+const SCENE: str = "2026/12/30 12:48:40 3367390976 e649ea4f [INFO Client 1674] [SCENE] Set Source [Jiquani's Sanctum]"
+const LEVEL: str = "2026/12/30 12:28:17 3366167938 fb80d93e [INFO Client 1674] : Someone (Martial Artist) is now level 40"
+
+test "reads area, zone and level lines" {
+    let .Some(.Area { level, id, time }) = parse(AREA) else { assert false; return }
+    assert level == 38 && id == "G3_6_2" && time == "2026/12/30 12:48:40"
+    let .Some(.Zone { name, .. }) = parse(SCENE) else { assert false; return }
+    assert name == "Jiquani's Sanctum"
+    let .Some(.LevelUp { name: who, class, level: lv, .. }) = parse(LEVEL) else { assert false; return }
+    assert who == "Someone" && class == "Martial Artist" && lv == 40
+}
+
+test "ignores loading screens and ordinary lines" {
+    assert parse("2026/12/30 12:48:40 1 e [INFO Client 1] [SCENE] Set Source [(null)]") is .None
+    assert parse("2026/12/30 12:38:32 1 e [INFO Client 1] [SCENE] Set Source [(unknown)]") is .None
+    assert parse("") is .None
+    assert parse("short") is .None
+}
+
+test "a line split across reads is seen once, whole" {
+    let t = Tail { path: "x" }
+    assert t.feed(SCENE[0..60]).is_empty()
+    assert t.feed("${SCENE[60..SCENE.len()]}\n").len() == 1
+    assert t.partial == ""
+}
+
+test "follows a growing file and survives it being cleared" {
+    provide { std.sys.MemFs } {
+        std.sys.write_text("c.txt", "$AREA\n$SCENE\n")?
+        let (t, old) = open("c.txt")?
+        assert old.len() == 2
+        assert t.poll()?.is_empty()
+        std.sys.write_text("c.txt", "$AREA\n$SCENE\n$LEVEL\n")?
+        assert t.poll()?.len() == 1
+        std.sys.write_text("c.txt", "$SCENE\n")?
+        assert t.poll()?.len() == 1
+    }
+}

@@ -1,0 +1,526 @@
+/// poe.ninja's public economy data: categories, parsing, number formats, sorting and the request book.
+/// Nothing here does IO; `waystone.ninja_fetch` runs the requests this file asks for.
+namespace waystone.ninja
+
+/// Exchange categories, in poe.ninja's order.
+pub const EXCHANGE: [str; 14] = [
+    "Currency", "Fragments", "Abyss", "UncutGems", "LineageSupportGems", "Essences", "SoulCores"
+    "Idols", "Runes", "Ritual", "Expedition", "Delirium", "Breach", "Verisium"
+]
+/// Item categories, in poe.ninja's order.
+pub const ITEMS: [str; 9] = [
+    "UniqueWeapons", "UniqueArmours", "UniqueAccessories", "UniqueFlasks", "UniqueCharms"
+    "UniqueJewels", "UniqueSanctumRelics", "UniqueTablets", "PrecursorTablets"
+]
+pub const CURRENCY: str = "ex:Currency"
+pub const ALL: str = "ALL"
+pub const WATCH: str = "watch"
+
+/// Prices stay good for ten minutes, the time poe.ninja's own cache headers give.
+pub const FRESH_MS: u64 = 600_000
+priv const LEAGUES_FRESH_MS: u64 = 21_600_000
+priv const KEEP: u64 = 40
+/// Rows without a change sort below every real one.
+priv const NO_CHANGE: f64 = -1.0e9
+
+pub struct League { pub id: str, pub name: str }
+pub struct Rate { pub id: str, pub rate: f64 }
+
+/// One priced thing. `value` and `volume` are in the league's primary currency.
+pub struct Row {
+    pub key: str
+    /// The category it came from, such as "ex:Currency".
+    pub cat: str
+    pub id: str
+    pub details: str
+    pub name: str
+    pub sub: str
+    pub value: f64
+    pub change: Option<f64>
+    /// Percent change against seven days ago, oldest first.
+    pub spark: Vec<f64>
+    pub volume: Option<f64>
+    pub listed: Option<f64>
+    pub level: Option<f64>
+    pub pair: str
+    pub pair_rate: f64
+}
+
+/// One category's answer.
+pub struct Table {
+    pub rows: Vec<Row> = []
+    pub primary: str = ""
+    pub secondary: str = ""
+    pub rates: Vec<Rate> = []
+    /// Names of the reference currencies.
+    pub names: Vec<League> = []
+}
+
+// Categories
+
+/// The name people use for a poe.ninja type.
+pub fn pretty(t: str) -> str {
+    match t {
+        "Abyss" => "Abyssal Bones"
+        "UncutGems" => "Uncut Gems"
+        "LineageSupportGems" => "Lineage Supports"
+        "SoulCores" => "Soul Cores"
+        "Ritual" => "Omens"
+        "Delirium" => "Liquid Emotions"
+        "Breach" => "Catalysts"
+        "UniqueSanctumRelics" => "Unique Relics"
+        "UniqueTablets" => "Unique Tablets"
+        "PrecursorTablets" => "Precursor Tablets"
+        _ => split_camel(t, " ")
+    }
+}
+
+/// Puts `gap` between a lower-case letter and the capital after it.
+priv fn split_camel(t: str, gap: str) -> str {
+    let out: str = ""
+    for i in 0..t.len() {
+        if i > 0 && is_lower(t.byte(i - 1)) && is_upper(t.byte(i)) { out.push(gap) }
+        out.push(t[i..i + 1])
+    }
+    out
+}
+
+priv fn is_lower(b: u8) -> bool { b >= 'a' && b <= 'z' }
+priv fn is_upper(b: u8) -> bool { b >= 'A' && b <= 'Z' }
+
+/// "ex:Currency" gives "Currency".
+pub fn type_of(cat: str) -> str {
+    if cat.starts_with("ex:") || cat.starts_with("st:") { cat[3..cat.len()].clone() } else { cat.clone() }
+}
+
+pub fn title_of(cat: str) -> str {
+    match cat {
+        "ALL" => "All exchange"
+        "watch" => "Watchlist"
+        _ => pretty(type_of(cat))
+    }
+}
+
+/// Whether `cat` is one this app knows, so a stale setting can't ask for nonsense.
+pub fn known(cat: str) -> bool {
+    if cat == ALL || cat == WATCH { return true }
+    if cat.starts_with("ex:") { for t in EXCHANGE { if t == cat[3..cat.len()] { return true } } }
+    if cat.starts_with("st:") { for t in ITEMS { if t == cat[3..cat.len()] { return true } } }
+    false
+}
+
+/// The path under poe.ninja's economy API that serves `cat` in `league`.
+pub fn path_of(cat: str, league: str) -> str {
+    let base = if cat.starts_with("st:") { "/stash/current/item/overview" } else { "/exchange/current/overview" }
+    let l: str = ""
+    std.url.encode_component(mut l, league)
+    "${base}?league=${l}&type=${type_of(cat)}"
+}
+
+/// poe.ninja's own page for `r`.
+pub fn page_url(league: str, r: Row) -> str {
+    let slug: str = ""
+    let low = std.text.ascii_lower_str(league)
+    for i in 0..low.len() {
+        let b = low.byte(i)
+        if is_lower(b) || (b >= '0' && b <= '9') { slug.push(low[i..i + 1]) }
+    }
+    let kebab = std.text.ascii_lower_str(split_camel(type_of(r.cat), "-"))
+    let url = "https://poe.ninja/poe2/economy/${slug}/${kebab}"
+    if r.details.len() > 0 {
+        url.push("/")
+        std.url.encode_component(mut url, r.details)
+    }
+    url
+}
+
+// Parsing
+
+priv fn text_at(v: std.json.Value, key: str) -> str {
+    let .Some(x) = v.get_view(key) else { return "" }
+    if x.is_number() { return x.encode() }
+    x.as_str() ?? ""
+}
+
+priv fn num_at(v: std.json.Value, key: str) -> Option<f64> {
+    let .Some(x) = v.get_view(key) else { return .None }
+    x.as_f64()
+}
+
+priv fn first_text(a: str, b: str, c: str) -> str {
+    if a.len() > 0 { a.clone() } else if b.len() > 0 { b.clone() } else { c.clone() }
+}
+
+/// The league list, current league first. Takes a bare list or one under `leagues`/`economyLeagues`.
+pub fn parse_leagues(json: str) -> Vec<League> fails { std.json.Bad } {
+    let root = std.json.Value.parse(json)?
+    let out: Vec<League> = []
+    if root.is_array() { push_leagues(root, mut out) }
+    else if root.get_view("leagues") is .Some(l) { push_leagues(l, mut out) }
+    else if root.get_view("economyLeagues") is .Some(l) { push_leagues(l, mut out) }
+    out
+}
+
+priv fn push_leagues(list: std.json.Value, mut out: Vec<League>) {
+    for i in 0..list.len() {
+        let .Some(l) = list.at_view(i) else { break }
+        if l.is_str() {
+            let id = l.as_str() ?? ""
+            out.push(League { id: id.clone(), name: id })
+            continue
+        }
+        let id = first_text(text_at(l, "id"), text_at(l, "name"), "")
+        if id.len() == 0 { continue }
+        let name = first_text(text_at(l, "name"), text_at(l, "displayName"), id)
+        out.push(League { id, name })
+    }
+}
+
+priv struct Item { name: str, details: str }
+
+priv fn push_items(v: std.json.Value, mut items: Map<str, Item>, mut names: Vec<League>, core: bool) {
+    let .Some(list) = v.get_view("items") else { return }
+    for i in 0..list.len() {
+        let .Some(it) = list.at_view(i) else { break }
+        let id = text_at(it, "id")
+        let name = text_at(it, "name")
+        if core { names.push(League { id: id.clone(), name: name.clone() }) }
+        items.insert(id, Item { name, details: text_at(it, "detailsId") })
+    }
+}
+
+/// Reads one overview answer. `cat` says which category it is, such as "st:UniqueWeapons".
+pub fn parse_overview(json: str, cat: str) -> Table fails { std.json.Bad } {
+    let root = std.json.Value.parse(json)?
+    let t = Table {}
+    let items = Map.new<str, Item>()
+    if root.get_view("core") is .Some(core) {
+        push_items(core, mut items, mut t.names, true)
+        t.primary = text_at(core, "primary")
+        t.secondary = text_at(core, "secondary")
+        if core.get_view("rates") is .Some(rates) {
+            for n in t.names { if num_at(rates, n.id) is .Some(rate) { t.rates.push(Rate { id: n.id.clone(), rate }) } }
+        }
+    }
+    push_items(root, mut items, mut t.names, false)
+    let .Some(lines) = root.get_view("lines") else { return t }
+    for i in 0..lines.len() {
+        let .Some(l) = lines.at_view(i) else { break }
+        t.rows.push(parse_line(l, cat, items))
+    }
+    t
+}
+
+priv fn parse_line(l: std.json.Value, cat: str, items: Map<str, Item>) -> Row {
+    let id = text_at(l, "id")
+    let item_name: str = ""
+    let item_details: str = ""
+    if items.get_view(id) is .Some(it) { item_name = it.name.clone(); item_details = it.details.clone() }
+    let name = first_text(text_at(l, "name"), item_name, id)
+    let details = text_at(l, "detailsId")
+    let sub = text_at(l, "baseType")
+    let variant = text_at(l, "variant")
+    if variant.len() > 0 { if sub.len() > 0 { sub.push(" · ") }; sub.push(variant) }
+    if l.get_view("corrupted") is .Some(c) && (c.as_bool() ?? false) { if sub.len() > 0 { sub.push(" · ") }; sub.push("Corrupted") }
+    let spark: Vec<f64> = []
+    let change: Option<f64> = .None
+    let line = if l.get_view("sparkline") is .Some(_) { "sparkline" } else { "sparkLine" }
+    if l.get_view(line) is .Some(sp) {
+        change = num_at(sp, "totalChange")
+        if sp.get_view("data") is .Some(data) {
+            for k in 0..data.len() { if data.at_view(k) is .Some(x) && x.as_f64() is .Some(f) { spark.push(f) } }
+        }
+    }
+    let tail = first_text(details, id, name)
+    Row {
+        key: "${cat}:${tail}", cat: cat.clone(), id, name, sub, spark, change
+        details: first_text(details, item_details, "")
+        value: num_at(l, "primaryValue") ?? num_at(l, "divineValue") ?? 0.0
+        volume: num_at(l, "volumePrimaryValue")
+        listed: num_at(l, "listingCount")
+        level: num_at(l, "levelRequired")
+        pair: text_at(l, "maxVolumeCurrency")
+        pair_rate: num_at(l, "maxVolumeRate") ?? 0.0
+    }
+}
+
+/// "Utility Belt" for a belt, or the category's name when the row says nothing more.
+pub fn Row.caption(r: Row) -> str { if r.sub.len() > 0 { r.sub.clone() } else { pretty(type_of(r.cat)) } }
+
+// Numbers
+
+/// JavaScript's `replace(/\.?0+$/, '')`.
+priv fn trim_zeros(s: str) -> str {
+    let n = s.len()
+    while n > 0 && s.byte(n - 1) == '0' { n -= 1 }
+    if n == s.len() { return s.clone() }
+    if n > 0 && s.byte(n - 1) == '.' { n -= 1 }
+    s[0..n].clone()
+}
+
+/// `Math.round(v).toLocaleString()` in American English.
+pub fn grouped(v: f64) -> str {
+    let r = std.f64.floor(v + 0.5)
+    let digits = std.text.fmt_f64_fixed(std.f64.abs(r), 0)
+    let out: str = if r < 0.0 { "-" } else { "" }
+    for i in 0..digits.len() {
+        if i > 0 && (digits.len() - i) % 3 == 0 { out.push(",") }
+        out.push(digits[i..i + 1])
+    }
+    out
+}
+
+/// JavaScript's `v.toPrecision(2)`.
+priv fn precision2(v: f64) -> str {
+    if v == 0.0 { return "0.0" }
+    let a = std.f64.abs(v)
+    let sign = if v < 0.0 { "-" } else { "" }
+    let e: i64 = 0
+    let m = a
+    while m >= 10.0 { m = m / 10.0; e += 1 }
+    while m < 1.0 { m = m * 10.0; e -= 1 }
+    if e >= 0 - 6 && e < 2 {
+        let places = (1 - e).to_u64()
+        let s = std.text.fmt_f64_fixed(a, places)
+        // 0.000996 rounds up to 0.0010: one more leading digit, so one fewer place.
+        let first: u64 = 0
+        while first < s.len() && (s.byte(first) == '0' || s.byte(first) == '.') { first += 1 }
+        let shown = s.len() - first
+        if s[first..s.len()].contains(".") { shown -= 1 }
+        if shown > 2 && places > 0 { s = std.text.fmt_f64_fixed(a, places - 1) }
+        return "${sign}${s}"
+    }
+    let d = std.text.fmt_f64_fixed(m, 1)
+    if d == "10.0" { d = "1.0"; e += 1 }
+    "${sign}${d}e${if e < 0 { "-" } else { "+" }}${std.num.max(e, 0 - e)}"
+}
+
+/// The price format, digit for digit what the original app shows.
+pub fn fmt(v: f64) -> str {
+    if !std.f64.is_finite(v) { return "—" }
+    if v >= 100.0 { return grouped(v) }
+    if v >= 1.0 { return trim_zeros(std.text.fmt_f64_fixed(v, 2)) }
+    if v >= 0.01 { return trim_zeros(std.text.fmt_f64_fixed(v, 3)) }
+    precision2(v)
+}
+
+/// The economy window's shorter format, for volumes.
+pub fn fmt_short(v: f64) -> str {
+    if !std.f64.is_finite(v) { return "—" }
+    let a = std.f64.abs(v)
+    if a >= 10000.0 { return "${std.text.fmt_f64_fixed(v / 1000.0, if a >= 100000.0 { 0 } else { 1 })}k" }
+    if a >= 100.0 { return grouped(v) }
+    if a >= 10.0 {
+        let s = std.text.fmt_f64_fixed(v, 1)
+        return if s.ends_with(".0") { s[0..s.len() - 2].clone() } else { s }
+    }
+    if a >= 1.0 { return trim_zeros(std.text.fmt_f64_fixed(v, 2)) }
+    if a >= 0.01 { return trim_zeros(std.text.fmt_f64_fixed(v, 3)) }
+    if v == 0.0 { "0" } else { precision2(v) }
+}
+
+/// "+12%", "-3%" or "0%".
+pub fn fmt_change(ch: f64) -> str {
+    let s = std.text.fmt_f64_fixed(std.f64.floor(ch + 0.5), 0)
+    if s == "-0" { s = "0" }
+    if ch > 0.0 { "+${s}%" } else { "${s}%" }
+}
+
+/// "just now", "3 min ago", "2 h ago".
+pub fn age(at_ms: u64, now_ms: u64) -> str {
+    let min = if now_ms > at_ms { (now_ms - at_ms) / 60_000 } else { 0 }
+    if min == 0 { "just now" } else if min < 60 { "${min} min ago" } else if min < 2880 { "${min / 60} h ago" } else { "${min / 1440} days ago" }
+}
+
+// Units
+
+/// What one `id` is worth in the primary currency, 1 when nothing says.
+pub fn unit_value(currency: Table, id: str) -> f64 {
+    if id.len() == 0 || id == currency.primary { return 1.0 }
+    for r in currency.rows { if r.id == id && r.value > 0.0 { return r.value } }
+    for r in currency.rates { if r.id == id && r.rate > 0.0 { return 1.0 / r.rate } }
+    1.0
+}
+
+pub fn unit_name(currency: Table, id: str) -> str {
+    for r in currency.rows { if r.id == id { return r.name.clone() } }
+    for n in currency.names { if n.id == id { return n.name.clone() } }
+    id.clone()
+}
+
+/// The currencies prices can be shown in: the primary first, then its secondary, divine, exalted and chaos.
+pub fn units(currency: Table) -> Vec<str> {
+    let out: Vec<str> = []
+    for id in [currency.primary.clone(), currency.secondary.clone(), "divine", "exalted", "chaos"] {
+        if id.len() == 0 || out.contains(id) { continue }
+        let has = id == currency.primary
+        for r in currency.rows { if r.id == id { has = true } }
+        if has { out.push(id.clone()) }
+    }
+    out
+}
+
+// Sorting and search
+
+@derive(Copy, Eq, Show)
+pub enum Column { Name, Value, Change }
+
+/// The rows matching `query`, sorted. Ties keep poe.ninja's order either way, as the original does.
+pub fn arrange(rows: [Row], query: str, by: Column, up: bool) -> Vec<u64> {
+    let q = std.text.ascii_lower_str(query.trim())
+    let out: Vec<u64> = []
+    let low: Vec<str> = []
+    for i in 0..rows.len() {
+        low.push(std.text.ascii_lower_str(rows[i].name))
+        if q.len() > 0 && !std.text.ascii_lower_str("${rows[i].name} ${rows[i].caption()}").contains(q) { continue }
+        out.push(i)
+    }
+    out.sort_by { (a: u64, b: u64) -> std.Ordering =>
+        let o = match by {
+            .Name => low[a].cmp(low[b])
+            .Value => cmp_f64(rows[a].value, rows[b].value)
+            .Change => cmp_f64(rows[a].change ?? NO_CHANGE, rows[b].change ?? NO_CHANGE)
+        }
+        let d = if up { o } else { flip(o) }
+        if d is .Equal { a.cmp(b) } else { d }
+    }
+    out
+}
+
+priv fn cmp_f64(a: f64, b: f64) -> std.Ordering { if a < b { .Less } else if a > b { .Greater } else { .Equal } }
+priv fn flip(o: std.Ordering) -> std.Ordering { match o { .Less => .Greater, .Greater => .Less, .Equal => .Equal } }
+
+// Cross rates
+
+/// A busy item whose main trading pair disagrees with its average price.
+pub struct Gap { pub row: u64, pub implied: f64, pub gap: f64, pub pair: str }
+
+/// Compares each average with the rate in the item's most traded pair, largest gaps first, 15 at most.
+pub fn gaps(rows: [Row], currency: Table) -> Vec<Gap> {
+    let vols: Vec<f64> = []
+    for r in rows { if (r.volume ?? 0.0) > 0.0 && r.value > 0.0 { vols.push(r.volume ?? 0.0) } }
+    vols.sort_by { (a: f64, b: f64) -> std.Ordering => cmp_f64(a, b) }
+    let median = if vols.len() > 0 { vols[vols.len() / 2] } else { 0.0 }
+    let out: Vec<Gap> = []
+    for i in 0..rows.len() {
+        let r = rows[i]
+        let vol = r.volume ?? 0.0
+        if !(vol > 0.0 && r.value > 0.0) || vol < median { continue }
+        if r.pair.len() == 0 || r.pair_rate == 0.0 || r.pair == r.id { continue }
+        let worth: f64 = if r.pair == currency.primary { 1.0 } else { 0.0 }
+        let pair = r.pair.clone()
+        for c in currency.rows { if c.id == r.pair { if worth == 0.0 { worth = c.value }; pair = c.name.clone() } }
+        if worth == 0.0 { continue }
+        // poe.ninja doesn't document the rate's direction, so take the reading nearer the average.
+        let a = r.pair_rate * worth
+        let b = worth / r.pair_rate
+        let near_a = std.f64.abs(std.f64.ln(a / r.value)) < std.f64.abs(std.f64.ln(b / r.value))
+        let implied = if near_a { a } else { b }
+        let gap = implied / r.value - 1.0
+        let size = std.f64.abs(gap)
+        if size >= 0.03 && size < 1.0 { out.push(Gap { row: i, implied, gap, pair }) }
+    }
+    out.sort_by { (a: Gap, b: Gap) -> std.Ordering =>
+        let o = cmp_f64(std.f64.abs(b.gap), std.f64.abs(a.gap))
+        if o is .Equal { a.row.cmp(b.row) } else { o }
+    }
+    out.truncate(15)
+    out
+}
+
+// The request book: what is known, what is on its way and what to ask for next
+
+pub struct Entry { pub cat: str, pub league: str, pub table: Table, pub at_ms: u64, pub etag: str }
+pub struct Fault { pub cat: str, pub league: str, pub until_ms: u64, pub text: str }
+
+/// One request. An empty `cat` asks for the league list.
+pub struct Ask { pub cat: str, pub league: str, pub path: str, pub etag: str }
+
+pub enum Answer {
+    Leagues { list: Vec<League> }
+    Prices { table: Table, etag: str }
+    NotModified
+    Failed { text: str, wait_ms: u64 }
+}
+pub struct Reply { pub cat: str, pub league: str, pub answer: Answer }
+
+pub struct Book {
+    pub leagues: Vec<League> = []
+    pub leagues_at: u64 = 0
+    pub entries: Vec<Entry> = []
+    pub faults: Vec<Fault> = []
+    pub busy: bool = false
+}
+
+pub fn Book.find(b: Book, cat: str, league: str) -> Option<u64> {
+    for i in 0..b.entries.len() { if b.entries[i].cat == cat && b.entries[i].league == league { return .Some(i) } }
+    .None
+}
+
+pub fn Book.fault(b: Book, cat: str, league: str) -> Option<str> {
+    for f in b.faults { if f.cat == cat && f.league == league { return .Some(f.text.clone()) } }
+    .None
+}
+
+priv fn waiting(b: Book, cat: str, league: str, now_ms: u64) -> bool {
+    for f in b.faults { if f.cat == cat && f.league == league && now_ms < f.until_ms { return true } }
+    false
+}
+
+/// The next request worth making, or none. Only one is ever out at a time.
+pub fn Book.next(mut b: Book, wanted: [str], league: str, now_ms: u64) -> Option<Ask> {
+    if b.busy { return .None }
+    if (b.leagues.is_empty() || now_ms > b.leagues_at + LEAGUES_FRESH_MS) && !waiting(b, "", "", now_ms) {
+        b.busy = true
+        return .Some(Ask { cat: "", league: "", path: "/leagues", etag: "" })
+    }
+    if league.len() == 0 { return .None }
+    for cat in wanted {
+        if waiting(b, cat, league, now_ms) { continue }
+        let etag: str = ""
+        if b.find(cat, league) is .Some(i) {
+            if now_ms < b.entries[i].at_ms + FRESH_MS { continue }
+            etag = b.entries[i].etag.clone()
+        }
+        b.busy = true
+        return .Some(Ask { cat: cat.clone(), league: league.clone(), path: path_of(cat, league), etag })
+    }
+    .None
+}
+
+/// Files a reply. A failure keeps the last good prices and holds the next try for a while.
+pub fn Book.accept(mut b: Book, move reply: Reply, now_ms: u64) {
+    b.busy = false
+    let Reply { cat, league, answer } = move reply
+    b.faults.retain { f => !(f.cat == cat && f.league == league) }
+    match move answer {
+        .Leagues { list } => { if list.len() > 0 { b.leagues = list }; b.leagues_at = now_ms }
+        .Prices { table, etag } => {
+            let at = b.find(cat, league)
+            let e = Entry { cat, league, table, at_ms: now_ms, etag }
+            if at is .Some(i) { b.entries[i] = e } else { b.entries.push(e) }
+            while b.entries.len() > KEEP {
+                let old: u64 = 0
+                for i in 0..b.entries.len() { if b.entries[i].at_ms < b.entries[old].at_ms { old = i } }
+                let _ = b.entries.remove(old) catch { _ => break }
+            }
+        }
+        .NotModified => { if b.find(cat, league) is .Some(i) { b.entries[i].at_ms = now_ms } }
+        .Failed { text, wait_ms } => b.faults.push(Fault { cat, league, until_ms: now_ms + wait_ms, text })
+    }
+}
+
+priv fn has(xs: [str], x: str) -> bool {
+    for y in xs { if y == x { return true } }
+    false
+}
+
+/// Lets a refresh the user asked for go out now, unless prices are under a minute old.
+pub fn Book.hurry(mut b: Book, wanted: [str], league: str, now_ms: u64) {
+    b.faults.clear()
+    for e in mut b.entries {
+        if e.league == league && has(wanted, e.cat) && now_ms > e.at_ms + 60_000 {
+            e.at_ms = if now_ms > FRESH_MS { std.num.min(e.at_ms, now_ms - FRESH_MS) } else { 0 }
+        }
+    }
+}

@@ -1,0 +1,63 @@
+/// Works out which character is the player's. The game logs party members' level-ups too.
+namespace waystone.who
+
+@derive(std.Json, Eq)
+pub struct Character { pub name: str, pub class: str, pub level: u32 }
+
+/// How many recent level-ups vote on who the player is.
+const RECENT: u64 = 12
+
+@derive(std.Json)
+pub struct Roster {
+    /// Most recent level-up last, one entry per character.
+    pub seen: Vec<Character> = []
+    /// Names behind the latest level-ups, oldest first.
+    pub recent: Vec<str> = []
+    pub me: str = ""
+    /// True once the player has picked a character; then nothing changes it but another pick.
+    pub picked: bool = false
+}
+
+pub fn Roster.current(r: Roster) -> Option<Character> {
+    for c in r.seen { if c.name == r.me { return .Some(c.clone()) } }
+    .None
+}
+
+/// Records a level-up. Returns true when it belongs to the player.
+pub fn Roster.note(mut r: Roster, name: str, class: str, level: u32) -> bool {
+    let kept: Vec<Character> = []
+    for c in r.seen { if c.name != name { kept.push(c.clone()) } }
+    kept.push(Character { name: name.clone(), class: class.clone(), level })
+    r.seen = move kept
+    r.recent.push(name.clone())
+    if r.recent.len() > RECENT { r.recent = r.recent.slice(r.recent.len() - RECENT, r.recent.len()) }
+    if !r.picked { r.me = r.likely() }
+    r.me == name
+}
+
+/// The character with the most recent level-ups; a tie keeps the current one.
+fn Roster.likely(r: Roster) -> str {
+    let best = r.me.clone()
+    let most = r.votes(best)
+    for n in r.recent {
+        let v = r.votes(n)
+        if v > most { most = v; best = n.clone() }
+    }
+    best
+}
+
+fn Roster.votes(r: Roster, name: str) -> u64 {
+    let n: u64 = 0
+    for x in r.recent { if x == name { n += 1 } }
+    n
+}
+
+/// Switches to the next most recent character.
+pub fn Roster.pick_next(mut r: Roster) {
+    let n = r.seen.len()
+    if n == 0 { return }
+    let at: u64 = 0
+    for i in 0..n { if r.seen[i].name == r.me { at = i } }
+    r.me = r.seen[if at == 0 { n - 1 } else { at - 1 }].name.clone()
+    r.picked = true
+}

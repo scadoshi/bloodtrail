@@ -1,0 +1,170 @@
+/// Builds the text the player pastes into the game's item search box.
+namespace waystone.search_text
+
+/// The longest search the game accepts.
+pub const LIMIT: u64 = 250
+
+@derive(std.Json)
+pub struct Choice {
+    pub label: str
+    pub re: str
+}
+
+/// `kind` is "single" when only one choice may be on at a time.
+@derive(std.Json)
+pub struct Group {
+    pub name: str
+    pub r#type: str
+    pub options: Vec<Choice>
+}
+
+/// `presets` maps a name to "Group|Label" entries, in the order they're shown.
+@derive(std.Json)
+pub struct Vendor {
+    pub groups: Vec<Group> = []
+    pub presets: Map<str, Vec<str>> = Map.new()
+}
+
+@derive(std.Json)
+pub struct Relic {
+    pub mod: str
+    pub kind: str
+    pub sizes: Vec<str>
+    pub re: str
+}
+
+/// One vendor choice, by position in the data file.
+@derive(Copy, Eq, Show, std.Json)
+pub struct Pick {
+    pub group: u32
+    pub option: u32
+}
+
+priv fn position(picks: [Pick], p: Pick) -> Option<u64> {
+    for i in 0..picks.len() { if picks[i] == p { return .Some(i) } }
+    .None
+}
+
+pub fn has(picks: [Pick], p: Pick) -> bool { position(picks, p).is_some() }
+
+pub fn Group.is_single(g: Group) -> bool { g.r#type == "single" }
+
+/// Turns a choice on or off. Order matters: the text lists choices in the order they were picked.
+pub fn toggle(mut picks: Vec<Pick>, groups: [Group], p: Pick) {
+    let was_on = has(picks, p)
+    let g = p.group.to_u64()
+    if g < groups.len() && groups[g].is_single() {
+        picks.retain { x => x.group != p.group || x == p }
+    }
+    if was_on { picks.retain { x => x != p } } else { picks.push(p) }
+}
+
+/// The choices a preset turns on. Entries that name nothing are skipped.
+pub fn preset_picks(v: Vendor, name: str) -> Vec<Pick> {
+    let out: Vec<Pick> = []
+    let .Some(refs) = v.presets.get_view(name) else { return out }
+    for i in 0..refs.len() {
+        let entry: str = refs[i].clone()
+        let parts = entry.split("|")
+        if parts.len() < 2 { continue }
+        for g in 0..v.groups.len() {
+            if v.groups[g].name != parts[0] { continue }
+            for o in 0..v.groups[g].options.len() {
+                if v.groups[g].options[o].label != parts[1] { continue }
+                let p = Pick { group: g.to_u32(), option: o.to_u32() }
+                if !has(out, p) { out.push(p) }
+                break
+            }
+            break
+        }
+    }
+    out
+}
+
+/// The first preset whose choices are exactly the ones picked.
+pub fn active_preset(v: Vendor, picks: [Pick]) -> Option<str> {
+    if picks.len() == 0 { return .None }
+    for name in v.presets.keys_view() {
+        let want = preset_picks(v, name)
+        if want.len() != picks.len() { continue }
+        let same = true
+        for p in want { if !has(picks, p) { same = false } }
+        if same { return .Some(name.clone()) }
+    }
+    .None
+}
+
+/// Replaces the picks with a preset's, or clears them when that preset is already on.
+pub fn apply_preset(mut picks: Vec<Pick>, v: Vendor, name: str) {
+    let was_on = active_preset(v, picks) is .Some(on) && on == name
+    if was_on { picks.clear(); return }
+    let want = preset_picks(v, name)
+    picks.clear()
+    for p in want { picks.push(p) }
+}
+
+/// JavaScript's idea of white space, which the original trimmed with.
+priv fn is_blank(c: std.text.Char) -> bool {
+    c == 0xFEFF || (c != 0x85 && std.text.is_whitespace(c))
+}
+
+priv fn trimmed(s: str) -> str {
+    let start: u64 = s.len()
+    let end: u64 = 0
+    let at: u64 = 0
+    while at < s.len() {
+        let d = std.text.decode_char(s, at)
+        let next = at + d.len
+        if !is_blank(d.c) {
+            if start == s.len() { start = at }
+            end = next
+        }
+        at = next
+    }
+    if end == 0 { "" } else { s[start..end].clone() }
+}
+
+priv fn terms(s: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for part in s.split("|") {
+        let t = trimmed(part)
+        if !t.is_empty() { out.push(move t) }
+    }
+    out
+}
+
+/// Any choice or custom term may match; excluded terms go first behind a "!".
+pub fn vendor_text(groups: [Group], picks: [Pick], custom: str, exclude: str) -> str {
+    let parts: Vec<str> = []
+    for p in picks {
+        let g = p.group.to_u64()
+        let o = p.option.to_u64()
+        if g >= groups.len() || o >= groups[g].options.len() { continue }
+        let re = groups[g].options[o].re.clone()
+        if !parts.contains(re) { parts.push(move re) }
+    }
+    for t in terms(custom) { if !parts.contains(t) { parts.push(t.clone()) } }
+    let out = if parts.len() == 0 { "" } else { "\"${std.text.join(parts, "|")}\"" }
+    let not = terms(exclude)
+    if not.len() == 0 { return out }
+    let head = "\"!${std.text.join(not, "|")}\""
+    if out.is_empty() { head } else { "$head $out" }
+}
+
+/// `all` asks for every pick on one relic; otherwise any one will do. Picks follow data file order.
+pub fn relic_text(relics: [Relic], picks: Vec<u32>, all: bool) -> str {
+    let parts: Vec<str> = []
+    for i in 0..relics.len() {
+        if !picks.contains(i.to_u32()) { continue }
+        parts.push(if all { "\"${relics[i].re}\"" } else { relics[i].re.clone() })
+    }
+    if parts.len() == 0 { return "" }
+    if all { std.text.join(parts, " ") } else { "\"${std.text.join(parts, "|")}\"" }
+}
+
+/// Characters as the original counted them (UTF-16 units).
+pub fn length(s: str) -> u64 {
+    let n: u64 = 0
+    for c in s.chars() { n += if c > 0xFFFF { 2 } else { 1 } }
+    n
+}

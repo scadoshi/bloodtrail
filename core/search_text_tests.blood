@@ -1,0 +1,119 @@
+/// Expected texts come from running the original app's own `Regex` code on the same clicks.
+namespace waystone.search_text_tests
+
+priv enum Step {
+    Pick { group: u32, option: u32 }
+    Preset { name: str }
+    Custom { text: str }
+    Exclude { text: str }
+}
+
+priv struct Case { name: str, steps: Vec<Step>, want: str, len: u64, preset: str }
+priv struct RelicCase { name: str, picks: Vec<u32>, all: bool, want: str, len: u64 }
+
+priv fn vendor() -> waystone.search_text.Vendor needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    std.json.decode<waystone.search_text.Vendor>(std.sys.Fs.read_text("data/vendor.json")?)?
+}
+
+priv fn relics() -> Vec<waystone.search_text.Relic> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    std.json.decode<Vec<waystone.search_text.Relic>>(std.sys.Fs.read_text("data/relics.json")?)?
+}
+
+priv fn vendor_cases() -> Vec<Case> { [
+    Case { name: "empty", steps: [], want: "", len: 0, preset: "" },
+    Case { name: "one", steps: [.Pick { group: 3, option: 0 }], want: "\"um life\"", len: 9, preset: "" },
+    Case { name: "demo", steps: [.Pick { group: 0, option: 2 }, .Pick { group: 4, option: 1 }, .Pick { group: 4, option: 2 }, .Pick { group: 3, option: 0 }], want: "\"(1[5-9]|[2-9]\\d)% i.+mov|fire res|cold res|um life\"", len: 52, preset: "" },
+    Case { name: "order", steps: [.Pick { group: 4, option: 2 }, .Pick { group: 0, option: 2 }, .Pick { group: 3, option: 0 }, .Pick { group: 4, option: 1 }], want: "\"cold res|(1[5-9]|[2-9]\\d)% i.+mov|um life|fire res\"", len: 52, preset: "" },
+    Case { name: "single", steps: [.Pick { group: 0, option: 1 }, .Pick { group: 3, option: 0 }, .Pick { group: 0, option: 4 }], want: "\"um life|(2[5-9]|[3-9]\\d)% i.+mov\"", len: 34, preset: "" },
+    Case { name: "single_off", steps: [.Pick { group: 0, option: 1 }, .Pick { group: 0, option: 1 }], want: "", len: 0, preset: "" },
+    Case { name: "toggle_back", steps: [.Pick { group: 3, option: 0 }, .Pick { group: 4, option: 1 }, .Pick { group: 3, option: 0 }, .Pick { group: 3, option: 0 }], want: "\"fire res|um life\"", len: 18, preset: "" },
+    Case { name: "act1", steps: [.Preset { name: "Act 1" }], want: "\"\\d+% i.+mov|^\\+.*ills$$|^adds.*phys|d physical dam|cold res|lacquered|studded\"", len: 78, preset: "Act 1" },
+    Case { name: "act2", steps: [.Preset { name: "Act 2" }], want: "\"\\d+% i.+mov|^\\+.*ills$$|ning res|^adds.*fire|^adds.*cold|^adds.*light|nymph's|o-wisp's|sylph's\"", len: 95, preset: "Act 2" },
+    Case { name: "act3", steps: [.Preset { name: "Act 3" }], want: "\"\\d+% i.+mov|^\\+.*ills$$|resist|^adds.*fire|^adds.*cold|^adds.*light|nymph's|sylph's|cherub's\"", len: 93, preset: "Act 3" },
+    Case { name: "act4", steps: [.Preset { name: "Act 4" }], want: "\"\\d+% i.+mov|^\\+.*ills$$|resist|^adds.*phys|d physical dam|^adds.*fire|^adds.*cold|^adds.*light|nymph's|sylph's|cherub's\"", len: 120, preset: "Act 4" },
+    Case { name: "preset_twice", steps: [.Preset { name: "Act 2" }, .Preset { name: "Act 2" }], want: "", len: 0, preset: "" },
+    Case { name: "preset_swap", steps: [.Pick { group: 7, option: 3 }, .Preset { name: "Act 1" }, .Preset { name: "Act 3" }], want: "\"\\d+% i.+mov|^\\+.*ills$$|resist|^adds.*fire|^adds.*cold|^adds.*light|nymph's|sylph's|cherub's\"", len: 93, preset: "Act 3" },
+    Case { name: "preset_kept_text", steps: [.Custom { text: "ruby" }, .Exclude { text: "quiver" }, .Pick { group: 7, option: 0 }, .Preset { name: "Act 1" }], want: "\"!quiver\" \"\\d+% i.+mov|^\\+.*ills$$|^adds.*phys|d physical dam|cold res|lacquered|studded|ruby\"", len: 93, preset: "Act 1" },
+    Case { name: "preset_plus", steps: [.Preset { name: "Act 1" }, .Pick { group: 3, option: 0 }], want: "\"\\d+% i.+mov|^\\+.*ills$$|^adds.*phys|d physical dam|cold res|lacquered|studded|um life\"", len: 86, preset: "" },
+    Case { name: "preset_by_hand", steps: [.Pick { group: 8, option: 1 }, .Pick { group: 8, option: 0 }, .Pick { group: 4, option: 2 }, .Pick { group: 5, option: 4 }, .Pick { group: 2, option: 0 }, .Pick { group: 1, option: 0 }, .Pick { group: 0, option: 0 }], want: "\"studded|lacquered|cold res|d physical dam|^adds.*phys|^\\+.*ills$$|\\d+% i.+mov\"", len: 78, preset: "Act 1" },
+    Case { name: "custom", steps: [.Custom { text: "lacquered|ruby" }], want: "\"lacquered|ruby\"", len: 16, preset: "" },
+    Case { name: "custom_messy", steps: [.Custom { text: "  lacquered | | ruby||lacquered " }], want: "\"lacquered|ruby\"", len: 16, preset: "" },
+    Case { name: "custom_blank", steps: [.Custom { text: " | " }], want: "", len: 0, preset: "" },
+    Case { name: "custom_dupe", steps: [.Pick { group: 3, option: 0 }, .Custom { text: "um life|spirit" }], want: "\"um life|spirit\"", len: 16, preset: "" },
+    Case { name: "custom_first", steps: [.Custom { text: "ruby" }, .Pick { group: 3, option: 0 }], want: "\"um life|ruby\"", len: 14, preset: "" },
+    Case { name: "custom_quote", steps: [.Custom { text: "\"a b\"" }], want: "\"\"a b\"\"", len: 7, preset: "" },
+    Case { name: "custom_unicode", steps: [.Custom { text: "\u{a0}caf\u{e9}\u{3000}|\u{1f600}\u{feff}" }], want: "\"caf\u{e9}|\u{1f600}\"", len: 9, preset: "" },
+    Case { name: "excl", steps: [.Exclude { text: "quiver" }], want: "\"!quiver\"", len: 9, preset: "" },
+    Case { name: "excl_many", steps: [.Exclude { text: " quiver| bow |quiver|" }], want: "\"!quiver|bow|quiver\"", len: 20, preset: "" },
+    Case { name: "excl_blank", steps: [.Pick { group: 4, option: 0 }, .Exclude { text: " | " }], want: "\"resist\"", len: 8, preset: "" },
+    Case { name: "both", steps: [.Pick { group: 4, option: 0 }, .Custom { text: "ruby" }, .Exclude { text: "quiver|wand" }], want: "\"!quiver|wand\" \"resist|ruby\"", len: 28, preset: "" },
+    Case { name: "everything", steps: [.Pick { group: 0, option: 0 }, .Pick { group: 0, option: 1 }, .Pick { group: 0, option: 2 }, .Pick { group: 0, option: 3 }, .Pick { group: 0, option: 4 }, .Pick { group: 1, option: 0 }, .Pick { group: 1, option: 1 }, .Pick { group: 1, option: 2 }, .Pick { group: 1, option: 3 }, .Pick { group: 1, option: 4 }, .Pick { group: 1, option: 5 }, .Pick { group: 1, option: 6 }, .Pick { group: 1, option: 7 }, .Pick { group: 1, option: 8 }, .Pick { group: 1, option: 9 }, .Pick { group: 2, option: 0 }, .Pick { group: 2, option: 1 }, .Pick { group: 2, option: 2 }, .Pick { group: 2, option: 3 }, .Pick { group: 2, option: 4 }, .Pick { group: 3, option: 0 }, .Pick { group: 3, option: 1 }, .Pick { group: 3, option: 2 }, .Pick { group: 3, option: 3 }, .Pick { group: 3, option: 4 }, .Pick { group: 3, option: 5 }, .Pick { group: 3, option: 6 }, .Pick { group: 4, option: 0 }, .Pick { group: 4, option: 1 }, .Pick { group: 4, option: 2 }, .Pick { group: 4, option: 3 }, .Pick { group: 4, option: 4 }, .Pick { group: 4, option: 5 }, .Pick { group: 5, option: 0 }, .Pick { group: 5, option: 1 }, .Pick { group: 5, option: 2 }, .Pick { group: 5, option: 3 }, .Pick { group: 5, option: 4 }, .Pick { group: 5, option: 5 }, .Pick { group: 6, option: 0 }, .Pick { group: 6, option: 1 }, .Pick { group: 6, option: 2 }, .Pick { group: 6, option: 3 }, .Pick { group: 7, option: 0 }, .Pick { group: 7, option: 1 }, .Pick { group: 7, option: 2 }, .Pick { group: 7, option: 3 }, .Pick { group: 7, option: 4 }, .Pick { group: 7, option: 5 }, .Pick { group: 7, option: 6 }, .Pick { group: 7, option: 7 }, .Pick { group: 7, option: 8 }, .Pick { group: 7, option: 9 }, .Pick { group: 7, option: 10 }, .Pick { group: 7, option: 11 }, .Pick { group: 7, option: 12 }, .Pick { group: 7, option: 13 }, .Pick { group: 7, option: 14 }, .Pick { group: 8, option: 0 }, .Pick { group: 8, option: 1 }, .Pick { group: 8, option: 2 }, .Pick { group: 8, option: 3 }, .Pick { group: 8, option: 4 }, .Pick { group: 8, option: 5 }], want: "\"(2[5-9]|[3-9]\\d)% i.+mov|^\\+.*ills$$|all spell|all melee|all proj|all minion|all fire|all cold|all light|all chaos|all phys|^adds.*phys|^adds.*fire|^adds.*cold|^adds.*light|to attacks$$|um life|um mana|gy shield|spirit|armour$$|evasion r|life regen|resist|fire res|cold res|ning res|chaos res|all elem|attack sp|cast sp|critical hit ch|spell dam|d physical dam|accura|rarity of|light rad|mana regen|^\\+\\d+ to (str|dex|int|all a)|wand|staff|quarterst|sceptre|focus|[^s]bow|crossbow|spear|mace|quiver|shield$$|buckler|talisman|hand sword|one hand sw|two hand sw|lacquered|studded|nymph's|o-wisp's|sylph's|cherub's\"", len: 609, preset: "" },
+] }
+
+priv fn relic_cases() -> Vec<RelicCase> { [
+    RelicCase { name: "empty", picks: [], all: false, want: "", len: 0 },
+    RelicCase { name: "one", picks: [3], all: false, want: "\"mum l\"", len: 7 },
+    RelicCase { name: "any", picks: [10, 2, 5], all: false, want: "\"d maximum h|ed mo|to ho\"", len: 25 },
+    RelicCase { name: "all", picks: [10, 2, 5], all: true, want: "\"d maximum h\" \"ed mo\" \"to ho\"", len: 29 },
+    RelicCase { name: "all_one", picks: [21], all: true, want: "\"^monsters.*take\"", len: 17 },
+    RelicCase { name: "off", picks: [4, 4], all: false, want: "", len: 0 },
+    RelicCase { name: "every_any", picks: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32], all: false, want: "\"traps|ter a|d maximum h|mum l|sed h|ed mo|ed de|to dr|of ke|metre|to ho|ced s|its a|of re|fount|e monsters t|e monsters d|ses t|ses d|the m|on ve|^monsters.*take|^monsters.*deal|nce f|nce i|ced a|you g|an ad|on pi|on ro|to av|ter w|to ma\"", len: 239 },
+    RelicCase { name: "every_all", picks: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32], all: true, want: "\"traps\" \"ter a\" \"d maximum h\" \"mum l\" \"sed h\" \"ed mo\" \"ed de\" \"to dr\" \"of ke\" \"metre\" \"to ho\" \"ced s\" \"its a\" \"of re\" \"fount\" \"e monsters t\" \"e monsters d\" \"ses t\" \"ses d\" \"the m\" \"on ve\" \"^monsters.*take\" \"^monsters.*deal\" \"nce f\" \"nce i\" \"ced a\" \"you g\" \"an ad\" \"on pi\" \"on ro\" \"to av\" \"ter w\" \"to ma\"", len: 303 },
+] }
+
+test "vendor text matches the original for the same clicks" {
+    provide { std.sys.Host } {
+        let v = vendor()?
+        for c in vendor_cases() {
+            let picks: Vec<waystone.search_text.Pick> = []
+            let custom = ""
+            let exclude = ""
+            for s in c.steps {
+                match s {
+                    .Pick { group, option } => waystone.search_text.toggle(mut picks, v.groups, .{ group, option })
+                    .Preset { name } => waystone.search_text.apply_preset(mut picks, v, name)
+                    .Custom { text } => custom = text.clone()
+                    .Exclude { text } => exclude = text.clone()
+                }
+            }
+            let got = waystone.search_text.vendor_text(v.groups, picks, custom, exclude)
+            std.r#test.assert_eq(c.name, got, c.want)
+            std.r#test.assert_eq(c.name, waystone.search_text.length(got), c.len)
+            std.r#test.assert_eq(c.name, waystone.search_text.active_preset(v, picks) ?? "", c.preset)
+        }
+    }
+}
+
+test "relic text matches the original for the same clicks" {
+    provide { std.sys.Host } {
+        let all = relics()?
+        for c in relic_cases() {
+            let picks: Vec<u32> = []
+            for p in c.picks {
+                if picks.contains(p) { picks.retain { x => x != p } } else { picks.push(p) }
+            }
+            let got = waystone.search_text.relic_text(all, picks, c.all)
+            std.r#test.assert_eq(c.name, got, c.want)
+            std.r#test.assert_eq(c.name, waystone.search_text.length(got), c.len)
+        }
+    }
+}
+
+test "every preset entry names a real choice" {
+    provide { std.sys.Host } {
+        let v = vendor()?
+        assert v.groups.len() == 9 && v.presets.len() == 4
+        for name in v.presets.keys_view() {
+            let .Some(refs) = v.presets.get_view(name) else { assert false; return }
+            assert waystone.search_text.preset_picks(v, name).len() == refs.len()
+        }
+    }
+}
+
+test "picks that no longer exist are ignored" {
+    provide { std.sys.Host } {
+        let v = vendor()?
+        assert waystone.search_text.vendor_text(v.groups, [.{ group: 99, option: 0 }, .{ group: 3, option: 50 }], "", "") == ""
+        assert waystone.search_text.relic_text(relics()?, [500], true) == ""
+    }
+}

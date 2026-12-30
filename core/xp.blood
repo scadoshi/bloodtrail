@@ -1,0 +1,101 @@
+/// Path of Exile 2's experience penalty: how much XP a character gets in an area.
+namespace waystone.xp
+
+pub const MAX_LEVEL: u32 = 100
+/// Levels the bar chart shows past each end of the full-XP range.
+pub const CHART_MARGIN: u32 = 6
+/// Waystones start to matter from this character level.
+pub const ENDGAME_LEVEL: u32 = 55
+/// The formula is only confirmed up to this character level.
+pub const CONFIRMED_LEVEL: u32 = 65
+
+@derive(Copy, Eq, Show)
+pub enum Tone { Good, Warn, Bad }
+
+priv fn gap(a: u32, b: u32) -> u32 { if a > b { a - b } else { b - a } }
+
+/// How many levels an area can be above or below the character with no penalty.
+pub fn safe(level: u32) -> u32 { 3 + level / 16 }
+
+/// The share of XP a character gets, from 0.01 to 1.
+/// ((L + 5) / (L + 5 + d^2.5))^1.3, where d is the levels outside the safe range.
+pub fn mult(level: u32, area: u32) -> f64 {
+    let g = gap(level, area)
+    let s = safe(level)
+    if g <= s { return 1.0 }
+    let d = (g - s).to_f64()
+    let base = level.to_f64() + 5.0
+    let m = std.f64.pow(base / (base + std.f64.pow(d, 2.5)), 1.3)
+    if m < 0.01 { 0.01 } else { m }
+}
+
+pub fn percent(m: f64) -> u32 { std.f64.floor(m * 100.0 + 0.5).to_u32() }
+
+pub fn tone(m: f64) -> Tone {
+    if m >= 0.999 { .Good } else if m >= 0.7 { .Warn } else { .Bad }
+}
+
+/// Lowest and highest area level with full XP.
+pub fn full_range(level: u32) -> (u32, u32) {
+    let s = safe(level)
+    (if level > s + 1 { level - s } else { 1 }, std.num.min(MAX_LEVEL, level + s))
+}
+
+/// First and last area level on the bar chart.
+pub fn chart_range(level: u32) -> (u32, u32) {
+    let r = safe(level) + CHART_MARGIN
+    (if level > r + 1 { level - r } else { 1 }, std.num.min(MAX_LEVEL, level + r))
+}
+
+/// Area level of a waystone tier: tier 1 is 65, tier 16 is 80.
+pub fn tier_area(tier: u32) -> u32 { 64 + tier }
+
+/// First and last waystone tier with full XP.
+pub fn full_tiers(level: u32) -> Option<(u32, u32)> {
+    let first: u32 = 0
+    let last: u32 = 0
+    for t in 1..=16u32 {
+        if tone(mult(level, tier_area(t))) == .Good {
+            if first == 0 { first = t }
+            last = t
+        }
+    }
+    if first == 0 { .None } else { .Some((first, last)) }
+}
+
+/// Levels the character can still gain before an area below them starts to cost XP.
+pub fn levels_left(level: u32, area: u32) -> u32 {
+    let n: u32 = 0
+    while level + n < MAX_LEVEL && mult(level + n + 1, area) >= 0.999 { n += 1 }
+    n
+}
+
+priv fn levels(n: u32) -> str { if n == 1 { "1 level" } else { "$n levels" } }
+priv fn more_levels(n: u32) -> str { if n == 1 { "1 more level" } else { "$n more levels" } }
+
+/// One plain sentence on what the multiplier means.
+pub fn verdict(level: u32, area: u32) -> str {
+    let g = gap(level, area)
+    let s = safe(level)
+    if g <= s {
+        if area == level { return "Full XP. This area matches your level." }
+        if area > level { return "Full XP. This area is ${levels(g)} above you." }
+        let left = levels_left(level, area)
+        if left == 0 { return "Full XP for now. It drops at your next level." }
+        return "Full XP for ${more_levels(left)}. This area is ${levels(g)} below you."
+    }
+    if area > level { "This area is ${levels(g - s)} too high for full XP. Level up a bit first." }
+    else { "This area is ${levels(g - s)} too low for full XP. Move on to a higher one." }
+}
+
+/// Towns and hideouts. The log gives them a level, but nothing there gives XP.
+pub fn is_rest_area(id: str) -> bool {
+    let low = std.text.ascii_lower_str(id)
+    low.ends_with("_town") || low.starts_with("hideout")
+}
+
+/// Reads a typed level: digits only, 1 to 100. Anything else is `.None`.
+pub fn parse_level(text: str) -> Option<u32> {
+    let n = std.num.parse_u64(text.trim()) catch { _ => return .None }
+    if n == 0 { .None } else { .Some(std.num.min(n, 100).to_u32()) }
+}

@@ -1,0 +1,115 @@
+/// The card for the selected price: a larger chart, conversions and trading facts.
+namespace waystone.prices
+
+priv const CHART_H: f32 = 112.0
+
+pub fn detail_card(s: State, d: Detail, w: f32, mut v: ui.View<waystone.Msg>) {
+    let card = v.style(ui.Style { pad: ui.Insets.all(16.0), ..waystone.theme.card() })
+    let inner = w - 32.0
+    let title = v.style(waystone.theme.text(15.0, ui.FACE_SEMIBOLD, waystone.theme.ink()))
+    let small = v.style(waystone.theme.text(11.0, ui.FACE_REGULAR, waystone.theme.muted()))
+    let big = v.style(ui.Style { font: ui.Font.sized(24.0, ui.FACE_TABULAR_MONO), color: .Some(waystone.theme.ink()) })
+    let unit = v.style(waystone.theme.text(13.0, ui.FACE_REGULAR, waystone.theme.muted()))
+    let change = v.style(ui.Style { font: ui.Font.sized(13.0, ui.FACE_TABULAR_MONO), color: .Some(tone_color(d.line.tone)) })
+    let shown = fit(mut v, d.line.name, ui.Font.sized(15.0, ui.FACE_SEMIBOLD), inner - 92.0)
+    v.col("detail", ui.Box { style: card, gap: 12.0 }) { mut v =>
+        v.row("head", ui.Box { gap: 4.0 }) { mut v =>
+            v.col("who", ui.Box { gap: 2.0 }) { mut v =>
+                v.text("name", shown, title)
+                v.text("sub", d.line.sub, small)
+            }
+            let star = if d.line.watched { "star.fill" } else { "star" }
+            icon_button(mut v, "watch", star, if d.line.watched { "Stop watching" } else { "Watch" }, 16.0, waystone.theme.muted(), .Watch { key: d.line.key.clone() })
+            icon_button(mut v, "site", "safari", "Open on poe.ninja", 16.0, waystone.theme.muted(), .Site { key: d.line.key.clone() })
+            icon_button(mut v, "close", "xmark", "Close", 16.0, waystone.theme.muted(), .Pick { key: s.picked.clone() })
+        }
+        v.row("price", ui.Box { align: .Baseline, gap: 6.0 }) { mut v =>
+            v.text("v", d.line.value, big)
+            v.text("u", d.unit, unit)
+            v.space()
+            v.text("c", d.line.change, change)
+            v.text("d", "in 7 days", small)
+        }
+        if d.line.spark.len() >= 2 { chart(d, inner, mut v) }
+        facts(d, inner, mut v)
+    }
+}
+
+/// Percent change against seven days ago, with the zero line for reference.
+priv fn chart(d: Detail, w: f32, mut v: ui.View<waystone.Msg>) {
+    let small = v.style(ui.Style { font: ui.Font.sized(11.0, ui.FACE_TABULAR_MONO), color: .Some(waystone.theme.muted()) })
+    let right = v.style(ui.Style { font: ui.Font.aligned(11.0, ui.FACE_TABULAR_MONO, .Right), color: .Some(waystone.theme.muted()) })
+    let data = d.line.spark.view_of()
+    let (a, b) = range_of(data)
+    let lo = std.f64.min(a, 0.0)
+    let hi = std.f64.max(b, 0.0)
+    let span = if hi > lo { hi - lo } else { 1.0 }
+    let color = tone_color(d.line.tone)
+    let axis: f32 = 48.0
+    let plot = w - axis
+    v.col("chart", ui.Box { gap: 4.0 }) { mut v =>
+        v.row("plot", ui.Box { h: .Fixed { pt: CHART_H } }) { mut v =>
+            v.canvas_static("lines", ui.Size.new(plot, CHART_H)) { mut c =>
+                let top: f32 = 6.0
+                let room = CHART_H - 12.0
+                let step = (plot - 6.0) / (data.len() - 1).to_f32()
+                let zero = top + ((hi - 0.0) / span).to_f32() * room
+                let fill = color.with_alpha(0.06)
+                let line = ui.canvas.StrokeStyle { width: 2.0, ink: color, caps: ui.CAP_ROUND }
+                let guide = ui.canvas.StrokeStyle { width: 1.0, ink: waystone.theme.hairline() }
+                for i in 1..data.len() {
+                    let x0 = 3.0 + step * (i - 1).to_f32()
+                    let x1 = 3.0 + step * i.to_f32()
+                    let p0 = ui.canvas.Pt.new(x0, top + ((hi - data[i - 1]) / span).to_f32() * room)
+                    let p1 = ui.canvas.Pt.new(x1, top + ((hi - data[i]) / span).to_f32() * room)
+                    let q0 = ui.canvas.Pt.new(x0, CHART_H)
+                    let q1 = ui.canvas.Pt.new(x1, CHART_H)
+                    c.tri_solid(p0, p1, q0, fill, 0)
+                    c.tri_solid(p1, q1, q0, fill, 0)
+                    c.line(p0, p1, line)
+                }
+                c.line(ui.canvas.Pt.new(0.0, zero), ui.canvas.Pt.new(plot, zero), guide)
+            }
+            v.col("axis", ui.Box { w: .Fixed { pt: axis }, h: .Fill }) { mut v =>
+                v.text_box("hi", waystone.ninja.fmt_change(hi), .Fill, .Hug, right)
+                v.space()
+                v.text_box("lo", waystone.ninja.fmt_change(lo), .Fill, .Hug, right)
+            }
+        }
+        v.row("when", ui.Box { w: .Fixed { pt: plot } }) { mut v =>
+            v.text("then", "7 days ago", small)
+            v.space()
+            v.text("now", "Now", small)
+        }
+    }
+}
+
+/// Facts in one or two columns.
+priv fn facts(d: Detail, w: f32, mut v: ui.View<waystone.Msg>) {
+    let label = v.style(waystone.theme.text(13.0, ui.FACE_REGULAR, waystone.theme.muted()))
+    let per: u64 = if w >= 420.0 { 2 } else { 1 }
+    let gap: f32 = 24.0
+    let each = if per == 2 { (w - gap) / 2.0 } else { w }
+    let rows = (d.facts.len() + per - 1) / per
+    v.col("facts", ui.Box {}) { mut v =>
+        for r in 0..rows {
+            v.row_ix(r, ui.Box { gap }) { mut v =>
+                for k in 0..per {
+                    let i = r * per + k
+                    if i >= d.facts.len() { break }
+                    let f = d.facts[i]
+                    let is_number = f.value.len() > 0 && f.value.byte(0) >= '0' && f.value.byte(0) <= '9'
+                    let val = v.style(ui.Style { font: ui.Font.sized(13.0, if is_number { ui.FACE_TABULAR_MONO } else { ui.FACE_REGULAR }), color: .Some(waystone.theme.ink()) })
+                    v.col(f.label, ui.Box { w: .Fixed { pt: each } }) { mut v =>
+                        rule(mut v, "rule", 0.0)
+                        v.row("fact", ui.Box { h: .Fixed { pt: 28.0 }, align: .Center, gap: 8.0 }) { mut v =>
+                            v.text("l", f.label, label)
+                            v.space()
+                            v.text("v", f.value, val)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,363 @@
+/// Experience screen: how much XP the current area gives at your level.
+namespace waystone.experience
+
+pub enum Msg {
+    TypeLevel { text: str }
+    TypeArea { text: str }
+    PickArea { level: u32 }
+    UseLog
+}
+
+pub struct State {
+    /// From the last level-up in the log. 0 is unknown.
+    pub char_name: str = ""
+    pub char_level: u32 = 0
+    /// The last area with monsters. Towns and hideouts never replace it. 0 is unknown.
+    pub area_name: str = ""
+    pub area_level: u32 = 0
+    /// You are in a town or hideout right now.
+    pub resting: bool = false
+    /// The next zone name belongs to `area_level`.
+    pub name_pending: bool = false
+    /// Typed values, kept as typed. They win over the log until its next level-up or area.
+    pub level_text: Option<str> = .None
+    pub area_text: Option<str> = .None
+}
+
+/// The part of the state worth keeping between launches.
+@derive(std.Json)
+priv struct Saved {
+    char_name: str = ""
+    char_level: u32 = 0
+    area_name: str = ""
+    area_level: u32 = 0
+    resting: bool = false
+}
+
+/// The sidebar's XP badge.
+@derive(Copy, Eq)
+pub struct Pill { pub percent: u32, pub tone: waystone.xp.Tone }
+
+/// Sample state for offscreen screenshots.
+pub fn demo() -> State {
+    State {
+        char_name: "Kestrel", char_level: 34, area_name: "Jiquani's Machinarium", area_level: 38
+        level_text: .None, area_text: .None
+    }
+}
+
+priv fn typed(t: Option<str>) -> Option<u32> {
+    if t is .Some(x) { waystone.xp.parse_level(x) } else { .None }
+}
+
+/// The character level in use, typed or from the log.
+pub fn level(s: State) -> Option<u32> {
+    if typed(s.level_text) is .Some(n) { return .Some(n) }
+    if s.char_level > 0 { .Some(s.char_level) } else { .None }
+}
+
+/// The area level in use, typed or from the log.
+pub fn area(s: State) -> Option<u32> {
+    if typed(s.area_text) is .Some(n) { return .Some(n) }
+    if s.area_level > 0 { .Some(s.area_level) } else { .None }
+}
+
+/// XP share for the sidebar, once both levels are known.
+pub fn pill(s: State) -> Option<Pill> {
+    let .Some(l) = level(s) else { return .None }
+    let .Some(a) = area(s) else { return .None }
+    let m = waystone.xp.mult(l, a)
+    .Some(Pill { percent: waystone.xp.percent(m), tone: waystone.xp.tone(m) })
+}
+
+pub fn to_json(s: State) -> str {
+    std.json.encode(Saved {
+        char_name: s.char_name.clone(), char_level: s.char_level
+        area_name: s.area_name.clone(), area_level: s.area_level, resting: s.resting
+    })
+}
+
+/// Loads what `to_json` wrote. Bad JSON changes nothing.
+pub fn restore(mut s: State, json: str) {
+    let x = std.json.decode<Saved>(json) catch { _ => return }
+    if x.char_level > waystone.xp.MAX_LEVEL || x.area_level > waystone.xp.MAX_LEVEL { return }
+    s.char_name = x.char_name.clone()
+    s.char_level = x.char_level
+    s.area_name = x.area_name.clone()
+    s.area_level = x.area_level
+    s.resting = x.resting
+}
+
+priv fn only_digits(text: str) -> str {
+    let out = ""
+    for i in 0..text.len() {
+        let b = text.byte(i)
+        if b >= '0' && b <= '9' && out.len() < 3 { out.push_byte(b) }
+    }
+    out
+}
+
+pub fn update(mut s: State, move msg: Msg, mut _cmds: ui.Cmds<waystone.Msg>) {
+    match move msg {
+        .TypeLevel { text } => s.level_text = .Some(only_digits(text))
+        .TypeArea { text } => s.area_text = .Some(only_digits(text))
+        .PickArea { level } => s.area_text = .Some("$level")
+        .UseLog => { s.level_text = .None; s.area_text = .None }
+    }
+}
+
+/// `catchup` is true while replaying lines written before the app opened.
+pub fn on_log(mut s: State, e: waystone.log.Event, _catchup: bool) {
+    match e {
+        .LevelUp { name, level, .. } => {
+            s.char_name = name.clone()
+            s.char_level = level
+            s.level_text = .None
+        }
+        .Area { level, id, .. } => {
+            s.resting = waystone.xp.is_rest_area(id)
+            s.name_pending = !s.resting
+            if !s.resting {
+                s.area_level = level
+                s.area_name = ""
+                s.area_text = .None
+            }
+        }
+        .Zone { name, .. } => {
+            if s.name_pending { s.area_name = name.clone(); s.name_pending = false }
+        }
+    }
+}
+
+priv const PAGE_MAX: f32 = 760.0
+/// What the sidebar and page padding take from the window's width.
+priv const CHROME_W: f32 = 232.0
+priv const PLOT_H: f32 = 112.0
+
+priv fn tone_color(t: waystone.xp.Tone) -> ui.Color {
+    match t {
+        .Good => waystone.theme.green()
+        .Warn => waystone.theme.orange()
+        .Bad => waystone.theme.red()
+    }
+}
+
+priv fn hairline(mut v: ui.View<waystone.Msg>, key: str) {
+    let st = v.style(ui.Style { bg: .Some(waystone.theme.hairline()) })
+    v.rect(key, ui.Box { h: .Fixed { pt: 1.0 }, style: st })
+}
+
+/// `text` cut to `width` with an ellipsis.
+priv fn fit(mut v: ui.View<waystone.Msg>, text: str, width: f32, font: ui.Font) -> str {
+    if v.measure_text(text, font) <= width { return text.clone() }
+    let n = text.len()
+    while n > 0 {
+        n = text.floor_char_boundary(n - 1)
+        let cut = "${text[0..n]}…"
+        if v.measure_text(cut, font) <= width { return cut }
+    }
+    ""
+}
+
+priv fn section(mut v: ui.View<waystone.Msg>, key: str, title: str, note: str) {
+    let head = v.style(waystone.theme.text(15.0, ui.FACE_SEMIBOLD, waystone.theme.ink()))
+    let sub = v.style(waystone.theme.text(12.0, ui.FACE_REGULAR, waystone.theme.muted()))
+    v.row(key, ui.Box { align: .Center, pad: ui.Insets.xy(2.0, 0.0) }) { mut v =>
+        v.text("t", title, head)
+        v.describe_heading()
+        v.space()
+        v.text("n", note, sub)
+    }
+}
+
+priv fn hero(s: State, mut v: ui.View<waystone.Msg>) {
+    let pad = v.style(ui.Style { pad: ui.Insets.xy(16.0, 14.0) })
+    let body = v.style(waystone.theme.text(13.0, ui.FACE_REGULAR, waystone.theme.ink()))
+    let sub = v.style(waystone.theme.text(11.0, ui.FACE_REGULAR, waystone.theme.muted()))
+    v.col("hero", ui.Box { gap: 4.0, style: pad }) { mut v =>
+        let l = level(s) ?? 0
+        let a = area(s) ?? 0
+        let number = if pill(s) is .Some(p) { "${p.percent}%" } else { "–" }
+        let ink = if pill(s) is .Some(p) { tone_color(p.tone) } else { waystone.theme.faint() }
+        let big = v.style(waystone.theme.text(44.0, ui.FACE_BOLD, ink))
+        v.text("pct", number, big)
+        v.describe_label("XP multiplier")
+        let line = if l > 0 && a > 0 { waystone.xp.verdict(l, a) }
+            else if l == 0 && a == 0 { "Waiting for the game log. Level up once and enter an area, or type both levels below." }
+            else if l == 0 { "Waiting for your level. Level up once, or type it below." }
+            else if s.resting { "You're in town. Enter an area with monsters to see its XP." }
+            else { "Waiting for an area. Enter one in the game, or type its level below." }
+        v.text("line", line, body)
+        if a > 0 && s.resting && typed(s.area_text) is .None {
+            v.text("town", "You're in town, so this is for the last area you were in.", sub)
+        }
+        if l > waystone.xp.CONFIRMED_LEVEL && a > 0 {
+            v.text("rough", "This is an estimate. The formula is only confirmed up to level 65.", sub)
+        }
+    }
+}
+
+priv fn level_row(mut v: ui.View<waystone.Msg>, key: str, title: str, detail: str, shown: str, name_w: f32, send: |move str| -> waystone.Msg) {
+    let pad = v.style(ui.Style { pad: ui.Insets.xy(16.0, 0.0) })
+    let label = v.style(waystone.theme.text(13.0, ui.FACE_REGULAR, waystone.theme.ink()))
+    let sub_font = waystone.theme.text(11.0, ui.FACE_REGULAR, waystone.theme.muted())
+    let sub = v.style(sub_font)
+    v.row(key, ui.Box { h: .Fixed { pt: 44.0 }, align: .Center, gap: 12.0, style: pad }) { mut v =>
+        v.col("names", ui.Box { gap: 1.0 }) { mut v =>
+            v.text("t", title, label)
+            if !detail.is_empty() {
+                let cut = fit(mut v, detail, name_w, sub_font.font)
+                v.text("d", cut, sub)
+            }
+        }
+        let id = v.scope_id().child("field")
+        let field = v.style(ui.Style {
+            font: ui.Font { align: .Right, ..ui.Font.sized(13.0, ui.FACE_TABULAR_MONO) }
+            color: .Some(if shown.is_empty() { waystone.theme.faint() } else { waystone.theme.ink() })
+            bg: .Some(waystone.theme.hover_bg())
+            border_w: 1.0, border: .Some(waystone.theme.hairline())
+            radius: 6.0, corners: .Squircle, pad: ui.Insets.xy(8.0, 4.0), focus_for: id
+        })
+        v.field("field", "Level", shown, .{ w: .Fixed { pt: 60.0 }, h: .Fixed { pt: 26.0 }, style: field }, send)
+        v.describe_label(title)
+    }
+}
+
+priv fn known(n: u32) -> str { if n > 0 { "$n" } else { "" } }
+
+priv fn levels_card(s: State, mut v: ui.View<waystone.Msg>, body_w: f32) {
+    let card = v.style(waystone.theme.card())
+    let name_w = body_w - 32.0 - 72.0
+    v.col("levels", ui.Box { style: card }) { mut v =>
+        hero(s, mut v)
+        hairline(mut v, "h1")
+        let who = if typed(s.level_text).is_some() { "Typed in" }
+            else if s.char_level > 0 { s.char_name.clone() } else { "Fills in at your next level-up" }
+        level_row(mut v, "level", "Character level", who, s.level_text.clone() ?? known(s.char_level), name_w) { move t =>
+            .Experience { msg: .TypeLevel { text: move t } }
+        }
+        hairline(mut v, "h2")
+        let from_log = typed(s.area_text) is .None
+        let where_ = if !from_log { "Typed in" }
+            else if s.area_level == 0 { "Fills in when you enter an area" }
+            else if s.resting { if s.area_name.is_empty() { "Last area" } else { "Last area: ${s.area_name}" } }
+            else { s.area_name.clone() }
+        level_row(mut v, "area", "Area level", where_, s.area_text.clone() ?? known(s.area_level), name_w) { move t =>
+            .Experience { msg: .TypeArea { text: move t } }
+        }
+        if s.level_text.is_some() || s.area_text.is_some() {
+            hairline(mut v, "h3")
+            let st = v.style(ui.Style {
+                font: ui.Font.sized(13.0, ui.FACE_REGULAR), color: .Some(waystone.theme.accent()), bg: .Some(ui.Color.clear())
+                hover_bg: .Some(waystone.theme.hover_bg()), pad: ui.Insets.xy(16.0, 8.0)
+            })
+            v.button_box("log", "Use levels from the game log", .Fill, .Fixed { pt: 36.0 }, st, .Experience { msg: .UseLog })
+        }
+    }
+}
+
+/// Bars from `lo` to `hi`, with level numbers under them wherever they fit.
+priv fn chart(mut v: ui.View<waystone.Msg>, l: u32, a: u32, body_w: f32) {
+    let (lo, hi) = waystone.xp.chart_range(l)
+    let n = hi - lo + 1
+    let gap: f32 = 2.0
+    let bar_w = (body_w - 32.0 - gap * (n - 1).to_f32()) / n.to_f32()
+    let base = v.scope_id().child("bars")
+    let looked: u32 = if a >= lo && a <= hi { a } else { 0 }
+    for x in lo..=hi { if v.is_hovered(base.child("a$x")) { looked = x } }
+    let note = if looked == 0 { "" } else {
+        let p = waystone.xp.percent(waystone.xp.mult(l, looked))
+        if looked == a { "Your area, level $looked: $p%" } else { "Level $looked: $p%" }
+    }
+    let info = v.style(waystone.theme.text(11.0, ui.FACE_REGULAR, waystone.theme.muted()))
+    v.text("note", if note.is_empty() { "Your area is off this chart." } else { note }, info)
+    v.row("bars", ui.Box { h: .Fixed { pt: PLOT_H }, gap }) { mut v =>
+        for x in lo..=hi {
+            let m = waystone.xp.mult(l, x)
+            let c = tone_color(waystone.xp.tone(m))
+            let strong = x == a || x == looked
+            let col = v.style(ui.Style { hover_bg: .Some(waystone.theme.hover_bg()), radius: 3.0 })
+            let bar = v.style(ui.Style {
+                bg: .Some(if strong { c } else { c.with_alpha(0.24) })
+                radii: .Some(ui.CornerRadii { tl: 3.0, tr: 3.0, br: 0.0, bl: 0.0 })
+            })
+            v.col("a$x", ui.Box { h: .Fill, style: col }) { mut v =>
+                v.spacer("up", .Fill, .Fill)
+                v.rect("bar", ui.Box { h: .Fixed { pt: std.num.max<f32>(2.0, m.to_f32() * PLOT_H) }, style: bar })
+            }
+            v.on_click(.Experience { msg: .PickArea { level: x } })
+            v.describe_click_label("Area level $x, ${waystone.xp.percent(m)}% XP")
+        }
+    }
+    let dim = v.style(ui.Style { text_align: .Some(.Center), ..waystone.theme.text(11.0, ui.FACE_TABULAR_MONO, waystone.theme.muted()) })
+    let lit = v.style(ui.Style { text_align: .Some(.Center), ..waystone.theme.text(11.0, ui.FACE_TABULAR_MONO, waystone.theme.ink()) })
+    let label_w: f32 = 24.0
+    let all = bar_w + gap >= 18.0
+    v.row("axis", ui.Box { h: .Fixed { pt: 14.0 } }) { mut v =>
+        let used: f32 = 0.0
+        for x in lo..=hi {
+            let near = x != a && a >= lo && a <= hi && (if x > a { x - a } else { a - x }) < 3
+            if x != a && !all && (x % 5 != 0 || near) { continue }
+            let left = (x - lo).to_f32() * (bar_w + gap) + bar_w * 0.5 - label_w * 0.5
+            if left > used { v.spacer("s$x", .Fixed { pt: left - used }, .Fill) }
+            let w = if left > used { label_w } else { left + label_w - used }
+            if w > 0.0 { v.text_box("n$x", "$x", .Fixed { pt: w }, .Hug, if x == a { lit } else { dim }) }
+            used = left + label_w
+        }
+    }
+}
+
+priv fn waystones(mut v: ui.View<waystone.Msg>, l: u32) {
+    let card = v.style(ui.Style { pad: ui.Insets.all(16.0), ..waystone.theme.card() })
+    let body = v.style(waystone.theme.text(13.0, ui.FACE_REGULAR, waystone.theme.ink()))
+    let sub = v.style(waystone.theme.text(11.0, ui.FACE_REGULAR, waystone.theme.muted()))
+    v.col("tiers", ui.Box { gap: 12.0, style: card }) { mut v =>
+        if l < waystone.xp.ENDGAME_LEVEL {
+            v.text("later", "Waystones start at area level 65. Their tiers show up here from character level 55.", sub)
+            return
+        }
+        let line = if waystone.xp.full_tiers(l) is .Some(r) {
+            if r.0 == r.1 { "Tier ${r.0} gives full XP." } else { "Tiers ${r.0} to ${r.1} give full XP." }
+        } else { "No waystone tier gives full XP at level $l." }
+        v.text("line", line, body)
+        v.col("grid", ui.Box { gap: 6.0 }) { mut v =>
+            for r in 0..2u32 {
+                v.row_ix(r.to_u64(), ui.Box { gap: 6.0 }) { mut v =>
+                    for i in 1..=8u32 { tier_cell(mut v, l, r * 8 + i) }
+                }
+            }
+        }
+    }
+}
+
+priv fn tier_cell(mut v: ui.View<waystone.Msg>, l: u32, t: u32) {
+    let m = waystone.xp.mult(l, waystone.xp.tier_area(t))
+    let c = tone_color(waystone.xp.tone(m))
+    let cell = v.style(ui.Style { bg: .Some(c.with_alpha(0.16)), radius: 6.0, corners: .Squircle, pad: ui.Insets.xy(0.0, 5.0) })
+    let name = v.style(ui.Style { text_align: .Some(.Center), ..waystone.theme.text(11.0, ui.FACE_MEDIUM, waystone.theme.ink()) })
+    let pct = v.style(ui.Style { text_align: .Some(.Center), ..waystone.theme.text(11.0, ui.FACE_REGULAR, waystone.theme.muted()) })
+    v.col("t$t", ui.Box { gap: 1.0, style: cell }) { mut v =>
+        v.text_box("n", "T$t", .Fill, .Hug, name)
+        v.text_box("p", "${waystone.xp.percent(m)}%", .Fill, .Hug, pct)
+    }
+}
+
+pub fn draw(s: State, mut v: ui.View<waystone.Msg>) {
+    let body_w = std.num.min<f32>(v.width() - CHROME_W, PAGE_MAX)
+    v.scroll("scroll", ui.Box { h: .Fill }) { mut v =>
+        v.col("body", ui.Box { gap: 20.0, max_w: PAGE_MAX }) { mut v =>
+            levels_card(s, mut v, body_w)
+            let .Some(l) = level(s) else { return }
+            let (lo, hi) = waystone.xp.full_range(l)
+            v.col("chart", ui.Box { gap: 8.0 }) { mut v =>
+                section(mut v, "head", "XP by area level", "Full XP from $lo to $hi")
+                let card = v.style(ui.Style { pad: ui.Insets { left: 16.0, top: 12.0, right: 16.0, bottom: 12.0 }, ..waystone.theme.card() })
+                v.col("card", ui.Box { gap: 8.0, style: card }) { mut v => chart(mut v, l, area(s) ?? 0, body_w) }
+            }
+            v.col("maps", ui.Box { gap: 8.0 }) { mut v =>
+                section(mut v, "head", "Waystone tiers", if l < waystone.xp.ENDGAME_LEVEL { "" } else { "Areas 65 to 80" })
+                waystones(mut v, l)
+            }
+        }
+    }
+}

@@ -1,0 +1,367 @@
+/// The campaign route: its data, zone matching against the game log, and progress.
+namespace waystone.route
+
+@derive(std.Json)
+pub struct Reward {
+    pub text: str
+    /// "perm", "gem", "item", "currency" or "unlock".
+    pub kind: str = ""
+}
+
+@derive(std.Json)
+pub struct Note {
+    /// "tip", "warning", "success" or "info".
+    @std.Json(rename: "type") pub kind: str = "tip"
+    pub text: str
+}
+
+@derive(std.Json)
+pub struct Task {
+    pub id: str
+    pub text: str
+    pub optional: bool = false
+    pub rewards: Vec<Reward> = []
+    @std.Json(rename: "notesAfter") pub notes_after: Vec<Note> = []
+    pub note: str = ""
+}
+
+@derive(std.Json)
+pub struct Zone {
+    pub id: str
+    pub name: str
+    pub level: str = ""
+    pub tags: Vec<str> = []
+    pub tasks: Vec<Task> = []
+    pub notes: Vec<Note> = []
+}
+
+@derive(std.Json)
+pub struct Act {
+    pub id: str
+    pub label: str
+    pub title: str = ""
+    pub zones: Vec<Zone> = []
+}
+
+/// What the leveling guide says about one zone.
+@derive(std.Json)
+pub struct GuideEntry {
+    pub lvl: Option<f64>
+    pub great: bool = false
+    pub note: str = ""
+}
+
+@derive(std.Json)
+pub struct GuideFile { pub zones: Map<str, GuideEntry> }
+
+/// One zone's place in the whole route.
+@derive(Copy)
+pub struct Stop { pub act: u64, pub zone: u64 }
+
+pub struct Route {
+    pub acts: Vec<Act> = []
+    pub stops: Vec<Stop> = []
+    /// `norm` of each stop's name, in stop order.
+    pub names: Vec<str> = []
+    /// Each stop's guide entry, in stop order; filled by `set_guide`.
+    pub guide: Vec<Option<GuideEntry>> = []
+}
+
+/// Where the player is, and which tasks they've ticked.
+pub struct Progress {
+    pub cur: u64 = 0
+    pub done: Set<str> = Set.new<str>()
+}
+
+@derive(Copy, Eq, Show)
+pub enum ZonePower { None, Loot, Buff }
+
+@derive(Copy, Eq, Show)
+pub enum LevelStatus { Good, Close, Under }
+
+/// A stretch of task text; `strong` marks a name from `{npc:..}`, `{boss:..}`, `{loc:..}` or `{item:..}`.
+@derive(Eq, Show)
+pub struct Span { pub text: str, pub strong: bool }
+
+pub fn Route.parse(json: str) -> Route fails { std.json.Bad } {
+    Route.from_acts(std.json.decode<Vec<Act>>(json)?)
+}
+
+pub fn Route.from_acts(move acts: Vec<Act>) -> Route {
+    let stops: Vec<Stop> = []
+    let names: Vec<str> = []
+    let guide: Vec<Option<GuideEntry>> = []
+    for a in 0..acts.len() {
+        for z in 0..acts[a].zones.len() {
+            stops.push(Stop { act: a, zone: z })
+            names.push(norm(acts[a].zones[z].name))
+            guide.push(.None)
+        }
+    }
+    Route { acts: move acts, stops: move stops, names: move names, guide: move guide }
+}
+
+/// Reads `levels.json` and matches its entries to the route's stops by name.
+pub fn Route.set_guide(mut r: Route, json: str) fails { std.json.Bad } {
+    let file = std.json.decode<GuideFile>(json)?
+    let guide: Vec<Option<GuideEntry>> = []
+    for name in r.names {
+        let hit: Option<GuideEntry> = .None
+        for k in file.zones.keys_view() {
+            if hit is .None && norm(k) == name { hit = file.zones.lookup(k) }
+        }
+        guide.push(move hit)
+    }
+    r.guide = move guide
+}
+
+pub fn Route.len(r: Route) -> u64 { r.stops.len() }
+
+pub fn Route.zone(r: Route, i: u64) -> view Zone {
+    let s = r.stops[i]
+    r.acts[s.act].zones[s.zone]
+}
+
+/// The first stop of an act, if it has any zones.
+pub fn Route.first_of(r: Route, act: u64) -> Option<u64> {
+    for i in 0..r.stops.len() { if r.stops[i].act == act { return .Some(i) } }
+    .None
+}
+
+priv fn is_blank(b: u8) -> bool { b == 32u8 || (b >= 9u8 && b <= 13u8) }
+
+/// Zone names compare without case, punctuation, a leading "the", "(...)" and anything after a long dash.
+pub fn norm(name: str) -> str {
+    // Drop "(...)" with the blanks around it, leaving one space.
+    let flat = std.bytes.Bytes.new()
+    let i: u64 = 0
+    while i < name.len() {
+        let b = name.byte(i)
+        let close = if b == 40u8 { name.find_from(")", i) ?? name.len() } else { name.len() }
+        if close < name.len() {
+            trim_blanks(mut flat)
+            flat.push_byte(32u8)
+            i = close + 1
+            while i < name.len() && is_blank(name.byte(i)) { i += 1 }
+        } else {
+            flat.push_byte(if b >= 65u8 && b <= 90u8 { b + 32u8 } else { b })
+            i += 1
+        }
+    }
+    let end = flat.len()
+    // The long dash is E2 80 94.
+    let k: u64 = 0
+    while k + 2 < end {
+        if flat.view_of()[k] == 0xe2u8 && flat.view_of()[k + 1] == 0x80u8 && flat.view_of()[k + 2] == 0x94u8 { end = k }
+        k += 1
+    }
+    let start: u64 = 0
+    if end >= 4 && flat.view_of()[0] == 116u8 && flat.view_of()[1] == 104u8 && flat.view_of()[2] == 101u8 && is_blank(flat.view_of()[3]) {
+        start = 4
+    }
+    let out = ""
+    for j in start..end {
+        let b = flat.view_of()[j]
+        if (b >= 97u8 && b <= 122u8) || (b >= 48u8 && b <= 57u8) || b == 39u8 || b == 32u8 { out.push_byte(b) }
+    }
+    out.trim()
+}
+
+priv fn trim_blanks(mut b: std.bytes.Bytes) {
+    let n = b.len()
+    while n > 0 && is_blank(b.view_of()[n - 1]) { n -= 1 }
+    let kept = b.view_of()[0..n].to_vec()
+    b.clear()
+    b.push_bytes(kept)
+}
+
+/// How many stops ahead a zone still counts as normal progress.
+pub const FORWARD: u64 = 8
+
+/// The stop to move to after entering `name`, or `.None` to stay: the zone is unknown (a hideout,
+/// a map) or already the current one. Towns and return trips put one name at several stops.
+pub fn Route.stop_for(r: Route, cur: u64, name: str, catchup: bool) -> Option<u64> {
+    let n = norm(name)
+    let next: Option<u64> = .None
+    let back: Option<u64> = .None
+    for i in 0..r.names.len() {
+        if r.names[i] != n { continue }
+        if i == cur { return .None }
+        if i < cur { back = .Some(i) } else if next is .None { next = .Some(i) }
+    }
+    if next is .Some(i) { if catchup || i <= cur + FORWARD { return .Some(i) } }
+    if back is .Some(i) { .Some(i) } else { next }
+}
+
+pub fn Route.zone_done(r: Route, p: Progress, i: u64) -> bool {
+    if i < p.cur { return true }
+    let z = r.zone(i)
+    if z.tasks.is_empty() { return false }
+    for t in z.tasks { if !p.done.contains(t.id) { return false } }
+    true
+}
+
+pub fn Progress.toggle(mut p: Progress, id: str) {
+    if !p.done.remove(id) { let _ = p.done.insert(id.clone()) }
+}
+
+/// Permanent buffs first, then gems, items, currency and unlocks.
+pub fn kind_rank(kind: str) -> u64 {
+    match kind {
+        "perm" => 0
+        "gem" => 1
+        "item" => 2
+        "currency" => 3
+        "unlock" => 4
+        _ => 9
+    }
+}
+
+/// The best reward kind a task gives; "" when it gives nothing.
+pub fn Task.best_kind(t: Task) -> str {
+    let best = ""
+    let rank: u64 = 99
+    for r in t.rewards {
+        if kind_rank(r.kind) < rank { rank = kind_rank(r.kind); best = r.kind.clone() }
+    }
+    best
+}
+
+/// Tasks that make the character stronger, best first; ties keep route order.
+pub fn Zone.power_tasks(z: Zone) -> Vec<u64> {
+    let out: Vec<u64> = []
+    for rank in 0..10u64 {
+        for i in 0..z.tasks.len() {
+            if !z.tasks[i].rewards.is_empty() && kind_rank(z.tasks[i].best_kind()) == rank { out.push(i) }
+        }
+    }
+    out
+}
+
+pub fn Zone.route_tasks(z: Zone) -> Vec<u64> {
+    let out: Vec<u64> = []
+    for i in 0..z.tasks.len() { if z.tasks[i].rewards.is_empty() { out.push(i) } }
+    out
+}
+
+pub fn Zone.power(z: Zone) -> ZonePower {
+    let p: ZonePower = .None
+    for t in z.tasks {
+        for r in t.rewards {
+            if r.kind == "perm" { return .Buff }
+            p = .Loot
+        }
+    }
+    p
+}
+
+pub fn Zone.has_tag(z: Zone, tag: str) -> bool {
+    for t in z.tags { if t == tag { return true } }
+    false
+}
+
+struct Sum { pct: bool, label: str, total: u64 }
+
+/// "+10% Fire Res (note)" as its amount, percent sign and label without the note.
+fn parse_buff(text: str) -> Option<Sum> {
+    if !text.starts_with("+") { return .None }
+    let i: u64 = 1
+    let total: u64 = 0
+    while i < text.len() && i < 10 && text.byte(i) >= 48u8 && text.byte(i) <= 57u8 {
+        total = total * 10 + (text.byte(i) - 48u8).to_u64()
+        i += 1
+    }
+    if i == 1 { return .None }
+    let pct = i < text.len() && text.byte(i) == 37u8
+    if pct { i += 1 }
+    if i + 1 >= text.len() || text.byte(i) != 32u8 { return .None }
+    let end = text.len()
+    if text.ends_with(")") {
+        // The label keeps at least one character.
+        end = text.find_from(" (", i + 2) ?? end
+    }
+    .Some(Sum { pct, label: text[i + 1..end].clone(), total })
+}
+
+/// Everything permanent an act gives, summed: skill points, Spirit, Life, then the rest.
+pub fn Act.buffs(a: Act) -> Vec<str> {
+    let sums: Vec<Sum> = []
+    let other: Vec<str> = []
+    for z in a.zones {
+        for t in z.tasks {
+            for r in t.rewards {
+                if r.kind != "perm" || r.text.contains("(alt)") { continue }
+                if parse_buff(r.text) is .Some(b) {
+                    let found = false
+                    for s in mut sums {
+                        if s.pct == b.pct && s.label == b.label { s.total += b.total; found = true }
+                    }
+                    if !found { sums.push(move b) }
+                } else if !other.contains(r.text) {
+                    other.push(r.text.clone())
+                }
+            }
+        }
+    }
+    let out: Vec<str> = []
+    for rank in 0..4u64 {
+        for s in sums {
+            if buff_rank(s.label) == rank {
+                let pct = if s.pct { "%" } else { "" }
+                out.push("+${s.total}${pct} ${s.label}")
+            }
+        }
+    }
+    for o in other { out.push(o.clone()) }
+    out
+}
+
+fn buff_rank(label: str) -> u64 {
+    if label.contains("Skill Points") { 0 } else if label.contains("Spirit") { 1 } else if label.contains("Life") { 2 } else { 3 }
+}
+
+/// Splits task text into plain and named stretches, removing the `{kind:..}` markup.
+pub fn spans(text: str) -> Vec<Span> {
+    let out: Vec<Span> = []
+    let plain = ""
+    let i: u64 = 0
+    while i < text.len() {
+        let open = text.find_from("{", i) ?? text.len()
+        plain.push(text[i..open])
+        if open == text.len() { break }
+        let close = text.find_from("}", open) ?? text.len()
+        let at = markup_name(text, open, close)
+        if at == 0 {
+            plain.push("{")
+            i = open + 1
+        } else {
+            if !plain.is_empty() { out.push(Span { text: move plain, strong: false }) }
+            plain = ""
+            out.push(Span { text: text[at..close].clone(), strong: true })
+            i = close + 1
+        }
+    }
+    if !plain.is_empty() { out.push(Span { text: move plain, strong: false }) }
+    out
+}
+
+/// Where the name starts in a `{kind:name}` at `open`, or 0 when it isn't markup.
+fn markup_name(text: str, open: u64, close: u64) -> u64 {
+    if close == text.len() { return 0 }
+    for tag in ["{npc:", "{boss:", "{loc:", "{item:"] {
+        if text[open..text.len()].starts_with(tag) && open + tag.len() < close { return open + tag.len() }
+    }
+    0
+}
+
+/// The player's level against the guide's; one level short still counts as close.
+pub fn level_status(want: f64, player: u32) -> LevelStatus {
+    let diff = player.to_f64() - want
+    if diff >= 0.0 { .Good } else if diff >= -1.0 { .Close } else { .Under }
+}
+
+/// A guide level without a needless ".0": 25 or 28.5.
+pub fn level_text(lvl: f64) -> str {
+    let s = "$lvl"
+    if s.ends_with(".0") { s[0..s.len() - 2].clone() } else { move s }
+}

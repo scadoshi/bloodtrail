@@ -1,0 +1,196 @@
+/// The Prices screen's state, driven the way the app drives it but without a network.
+namespace waystone.prices
+
+priv fn send(mut s: State, move m: Msg) {
+    let c = ui.Cmds.new<waystone.Msg>()
+    update(mut s, move m, mut c)
+}
+
+test "the demo shows a list with one row picked" {
+    let s = demo()
+    assert s.lines.len() == 35
+    assert s.lines[0].name == "Mirror of Kalandra"
+    assert s.units.len() == 3
+    assert s.detail is .Some(d) && d.line.name == "Fracturing Orb"
+}
+
+test "units reprice every row" {
+    let s = demo()
+    send(mut s, .Unit { id: "divine" })
+    // poe.ninja's own value for a mirror in the saved answer.
+    assert s.lines[0].value == "3,755"
+    assert s.dirty
+}
+
+test "a heading sorts, then turns round" {
+    let s = demo()
+    send(mut s, .Sort { by: .Name })
+    assert s.up
+    assert s.lines[0].name == "Ancient Infuser"
+    send(mut s, .Sort { by: .Name })
+    assert !s.up
+    send(mut s, .Sort { by: .Change })
+    assert !s.up
+}
+
+test "the watchlist gathers rows from several categories" {
+    let s = demo()
+    send(mut s, .Show { cat: "watch" })
+    assert s.lines.len() == 2
+    assert wanted(s).len() == 2
+    send(mut s, .Watch { key: "ex:Currency:divine" })
+    assert s.lines.len() == 1
+    assert s.lines[0].name == "Mageblood"
+}
+
+test "search narrows and clears" {
+    let s = demo()
+    send(mut s, .Search { text: "jeweller" })
+    assert s.lines.len() == s.total && s.total > 0 && s.total < 5
+    send(mut s, .Search { text: "zzz" })
+    assert s.lines.is_empty()
+    send(mut s, .Search { text: "" })
+    assert s.lines.len() == 35
+}
+
+test "settings survive a round trip and bad ones are ignored" {
+    let s = demo()
+    send(mut s, .League { id: "Standard" })
+    send(mut s, .Sort { by: .Name })
+    send(mut s, .Show { cat: "st:UniqueJewels" })
+    let t = State {}
+    restore(mut t, to_json(s))
+    assert t.cat == "st:UniqueJewels"
+    assert t.pinned == .Some("Standard")
+    assert t.unit == "chaos"
+    assert t.watch.len() == 2
+    assert t.by == .Name && t.up
+    let before = to_json(t)
+    restore(mut t, "{oops")
+    restore(mut t, "")
+    assert to_json(t) == before
+    restore(mut t, "{\"cat\":\"ex:Nope\",\"watch\":[\"junk\",\"ex:Runes:a\"]}")
+    assert t.cat == "st:UniqueJewels"
+    assert t.watch.len() == 1
+}
+
+test "a poe.ninja page opens for the picked row" {
+    let s = demo()
+    send(mut s, .Site { key: "ex:Currency:divine" })
+    assert s.open_url == .Some("https://poe.ninja/poe2/economy/conquerorsofwraeclast/currency/divine-orb")
+}
+
+priv fn run_until_loaded(mut s: State, net: waystone.ninja_fetch.Net) needs { std.sys.Clock } {
+    for i in 0..400u64 {
+        let _ = pump(mut s, net, 1_000_000 + i, true)
+        if s.lines.len() > 0 && !s.book.busy { return }
+        std.sys.Clock.sleep(std.time.millis(10))
+    }
+}
+
+test "the worker fetches the league list, then the prices, in the first league" {
+    provide { std.sys.Host, std.tasks.PoolTasks, http.Client.Stub(.empty()) } {
+        http.ClientStubCtrl.on_get("/poe2/api/economy/leagues", 200, DEMO_LEAGUES)
+        http.ClientStubCtrl.on_get("/poe2/api/economy/exchange/current/overview", 200, DEMO_CURRENCY)
+        let s = State {}
+        waystone.ninja_fetch.with_worker { net => run_until_loaded(mut s, net) }
+        assert s.league == "Conquerors of Wraeclast"
+        assert s.lines.len() == 35
+        assert s.book.faults.is_empty()
+    }
+}
+
+test "nothing is fetched while the screen is hidden" {
+    provide { std.sys.Host, std.tasks.PoolTasks, http.Client.Stub(.empty()) } {
+        let s = State {}
+        waystone.ninja_fetch.with_worker { net => let _ = pump(mut s, net, 1_000_000, false) }
+        assert !s.book.busy
+    }
+}
+
+test "answers map to sentences" {
+    provide { http.Client.Stub(.empty()) } {
+        http.ClientStubCtrl.on_get("/poe2/api/economy/a", 503, "down")
+        http.ClientStubCtrl.on_get("/poe2/api/economy/b", 200, "<html>")
+        http.ClientStubCtrl.on_get("/poe2/api/economy/c", 304, "")
+        http.ClientStubCtrl.on_get("/poe2/api/economy/d", 429, "")
+        let a = waystone.ninja_fetch.fetch(waystone.ninja.Ask { cat: "ex:Runes", league: "L", path: "/a", etag: "" })
+        assert a is .Failed { text, wait_ms } && text == "poe.ninja answered with error 503" && wait_ms == 60_000
+        let b = waystone.ninja_fetch.fetch(waystone.ninja.Ask { cat: "ex:Runes", league: "L", path: "/b", etag: "" })
+        assert b is .Failed { text, .. } && text == "poe.ninja sent something unexpected"
+        let c = waystone.ninja_fetch.fetch(waystone.ninja.Ask { cat: "ex:Runes", league: "L", path: "/c", etag: "W/1" })
+        assert c is .NotModified
+        let d = waystone.ninja_fetch.fetch(waystone.ninja.Ask { cat: "ex:Runes", league: "L", path: "/d", etag: "" })
+        assert d is .Failed { wait_ms, .. } && wait_ms == 600_000
+    }
+}
+
+test "a failure is reported and the worker still stops at once" {
+    provide { std.sys.Host, std.tasks.PoolTasks, http.Client.Stub(.empty()) } {
+        http.ClientStubCtrl.on_get("/poe2/api/economy/leagues", 503, "down")
+        let s = State {}
+        waystone.ninja_fetch.with_worker { net =>
+            for i in 0..100u64 {
+                let _ = pump(mut s, net, 1_000_000 + i, true)
+                if !s.book.busy { break }
+                std.sys.Clock.sleep(std.time.millis(10))
+            }
+        }
+        assert trouble_of(s) == "poe.ninja answered with error 503"
+    }
+}
+
+priv fn paint(s: waystone.State, mut w: ui.Scene<waystone.Msg>, mut sh: ui.Window) needs { ui.WindowHost } {
+    let _ = w.step_with(s, mut sh, ui.OutlineText {}, |s, mut v| waystone.draw(.Main, s, mut v))
+}
+
+priv fn input(mut s: waystone.State, mut w: ui.Scene<waystone.Msg>, mut sh: ui.Window, ev: ui.Input) needs { ui.WindowHost } {
+    w.input_with(mut s, ev, |s, mut v| waystone.draw(.Main, s, mut v), |mut s, move msg, move cmds| {
+        waystone.update(mut s, move msg, mut cmds)
+        cmds
+    })
+    paint(s, mut w, mut sh)
+}
+
+priv fn click(mut s: waystone.State, mut w: ui.Scene<waystone.Msg>, mut sh: ui.Window, x: f32, y: f32) needs { ui.WindowHost } {
+    input(mut s, mut w, mut sh, .Move { x, y })
+    input(mut s, mut w, mut sh, .Down { x, y })
+    input(mut s, mut w, mut sh, .Up { x, y })
+}
+
+test "clicks, typing and Escape reach the screen" {
+    provide { ui.WindowHost } {
+        let s = waystone.State { screen: .Prices, prices: demo() }
+        let w = ui.Scene.open<waystone.Msg>(512, 760.0, 900.0)
+        w.prefer(.Instant)
+        let sh = ui.Window.headless(.Dark)
+        paint(s, mut w, mut sh)
+        // The second row, then its star.
+        click(mut s, mut w, mut sh, 300.0, 221.0)
+        assert s.prices.picked == "ex:Currency:hinekoras-lock"
+        click(mut s, mut w, mut sh, 231.0, 221.0)
+        assert s.prices.watch.contains("ex:Currency:hinekoras-lock")
+        assert s.prices.picked == "ex:Currency:hinekoras-lock"
+        // Escape closes the detail card.
+        input(mut s, mut w, mut sh, .Key { key: .Escape })
+        assert s.prices.picked == ""
+        // The Name heading, the Divine unit.
+        click(mut s, mut w, mut sh, 265.0, 154.0)
+        assert s.prices.by == .Name
+        click(mut s, mut w, mut sh, 587.0, 74.0)
+        assert s.prices.unit == "divine"
+        // Typing in the search field.
+        click(mut s, mut w, mut sh, 320.0, 114.0)
+        input(mut s, mut w, mut sh, .Commit { text: "mirror" })
+        assert s.prices.query == "mirror"
+        // The category menu opens; Escape closes it; a click outside does too.
+        click(mut s, mut w, mut sh, 300.0, 74.0)
+        assert s.prices.menu == .Category
+        input(mut s, mut w, mut sh, .Key { key: .Escape })
+        assert s.prices.menu == .None
+        click(mut s, mut w, mut sh, 620.0, 114.0)
+        assert s.prices.menu == .League
+        click(mut s, mut w, mut sh, 400.0, 850.0)
+        assert s.prices.menu == .None
+    }
+}

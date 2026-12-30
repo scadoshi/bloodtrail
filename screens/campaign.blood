@@ -1,0 +1,142 @@
+/// Campaign screen: its state, messages and how they change it. The view is in campaign_view.blood.
+namespace waystone.campaign
+
+pub enum Msg {
+    ShowAct { act: u64 }
+    /// Look at a stop without moving the player there.
+    Preview { stop: u64 }
+    SetCurrent { stop: u64 }
+    Step { by: i64 }
+    ToggleTask { id: str }
+    ToggleSteps
+    ToggleZones
+    AskReset
+    CancelReset
+    Reset
+}
+
+pub struct State {
+    pub route: waystone.route.Route = waystone.route.Route {}
+    pub progress: waystone.route.Progress = waystone.route.Progress {}
+    /// The act on show.
+    pub act: u64 = 0
+    /// The stop being previewed; `.None` shows the current zone.
+    pub preview: Option<u64> = .None
+    pub steps_open: bool = false
+    pub zones_open: bool = false
+    pub asking_reset: bool = false
+    /// From the last level-up seen in the log.
+    pub player_level: Option<u32> = .None
+}
+
+pub enum LoadError {
+    /// The file is missing or can't be read.
+    Unreadable { path: str }
+    /// The file isn't the JSON this screen expects.
+    BadData { path: str, why: str }
+}
+
+@derive(std.Json)
+struct Saved {
+    cur: u64 = 0
+    done: Vec<str> = []
+    steps_open: bool = false
+    player_level: Option<u32>
+}
+
+/// Reads `route.json` and `levels.json` from `dir`. If only the levels fail, the route still works.
+pub fn load(mut s: State, dir: str) needs { std.sys.Fs } fails { LoadError } {
+    let path = std.path.join(dir, "route.json")
+    let text = read(path)?
+    s.route = waystone.route.Route.parse(text) catch { b => fail LoadError.BadData { path, why: b.format() } }
+    s.settle()
+    let levels = std.path.join(dir, "levels.json")
+    let guide = read(levels)?
+    s.route.set_guide(guide) catch { b => fail LoadError.BadData { path: levels, why: b.format() } }
+}
+
+fn read(path: str) -> str needs { std.sys.Fs } fails { LoadError } {
+    std.sys.Fs.read_text(path) catch { _ => fail LoadError.Unreadable { path: path.clone() } }
+}
+
+pub fn to_json(s: State) -> str {
+    std.json.encode(Saved {
+        cur: s.progress.cur
+        done: s.progress.done.items_view().to_vec()
+        steps_open: s.steps_open
+        player_level: s.player_level
+    })
+}
+
+/// Puts saved progress back; text it can't read changes nothing. Works before or after `load`.
+pub fn restore(mut s: State, json: str) {
+    let saved = std.json.decode<Saved>(json) catch { _ => return }
+    s.progress.cur = saved.cur
+    s.progress.done = Set.new<str>()
+    for id in saved.done { let _ = s.progress.done.insert(id.clone()) }
+    s.steps_open = saved.steps_open
+    if saved.player_level is .Some(l) { s.player_level = .Some(l) }
+    s.settle()
+}
+
+/// Keeps the current stop inside the route and shows its act.
+fn State.settle(mut s: State) {
+    let n = s.route.len()
+    if n == 0 { return }
+    s.progress.cur = std.num.min(s.progress.cur, n - 1)
+    s.act = s.route.stops[s.progress.cur].act
+    s.preview = .None
+}
+
+pub fn State.go(mut s: State, stop: u64) {
+    s.progress.cur = stop
+    s.settle()
+}
+
+/// The stop on show: the preview, else the current zone, else the first zone of the act on show.
+pub fn State.shown(s: State) -> Option<u64> {
+    if s.preview is .Some(i) { return .Some(i) }
+    if s.route.len() == 0 { return .None }
+    if s.route.stops[s.progress.cur].act == s.act { return .Some(s.progress.cur) }
+    s.route.first_of(s.act)
+}
+
+pub fn update(mut s: State, move msg: Msg, mut _cmds: ui.Cmds<waystone.Msg>) {
+    match move msg {
+        .ShowAct { act } => { s.act = act; s.preview = .None }
+        .Preview { stop } => s.show(stop)
+        .SetCurrent { stop } => s.go(stop)
+        .Step { by } => {
+            let cur = s.progress.cur
+            if by < 0 && cur > 0 { s.go(cur - 1) } else if by > 0 { s.go(cur + 1) } else { s.go(cur) }
+        }
+        .ToggleTask { id } => s.progress.toggle(id)
+        .ToggleSteps => s.steps_open = !s.steps_open
+        .ToggleZones => s.zones_open = !s.zones_open
+        .AskReset => s.asking_reset = true
+        .CancelReset => s.asking_reset = false
+        .Reset => {
+            s.progress = waystone.route.Progress {}
+            s.asking_reset = false
+            s.act = 0
+            s.preview = .None
+        }
+    }
+}
+
+fn State.show(mut s: State, stop: u64) {
+    if stop >= s.route.len() { return }
+    s.act = s.route.stops[stop].act
+    s.preview = if stop == s.progress.cur { .None } else { .Some(stop) }
+}
+
+/// `catchup` is true while replaying lines written before the app opened.
+pub fn on_log(mut s: State, e: waystone.log.Event, catchup: bool) {
+    match e {
+        .Zone { name, .. } => {
+            if s.route.stop_for(s.progress.cur, name, catchup) is .Some(i) { s.go(i) }
+        }
+        .LevelUp { level, .. } => s.player_level = .Some(level)
+        .Area { .. } => {}
+    }
+}

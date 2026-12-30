@@ -1,0 +1,282 @@
+/// Item Search: the filter, chips, relic rows and small controls under the result.
+namespace waystone.search
+
+/// Width the sidebar and page padding take from the window; keep in step with main.blood.
+priv const PAGE_CHROME_W: f32 = 184.0 + 48.0
+priv const CHIP_CHROME_W: f32 = PAGE_CHROME_W + 24.0
+priv const CHIP_GAP: f32 = 6.0
+priv const CHIP_PAD: f32 = 10.0
+
+priv fn white() -> ui.Color { ui.Color.srgb(255, 255, 255, 1.0) }
+
+/// The game's data uses British spelling. These are only headings, so show the American one.
+priv fn american(s: str) -> str {
+    s.replace("Defence", "Defense").replace("Offence", "Offense").replace("jewellery", "jewelry")
+}
+
+/// "Movement speed (boots)" becomes "Movement speed" and "boots".
+priv fn title_and_note(name: str) -> (str, str) {
+    let full = american(name)
+    if !full.ends_with(")") { return (full, "") }
+    let at = full.find(" (") catch { NotFound { .. } => { return (full.clone(), "") } }
+    (full[0..at].clone(), full[at + 2..full.len() - 1].clone())
+}
+
+priv fn matches(filter: str, text: str) -> bool {
+    std.text.lower(text).contains(std.text.lower(filter))
+}
+
+priv fn push_button(mut v: ui.View<waystone.Msg>, key: str, label: str, primary: bool, enabled: bool, move msg: waystone.Msg) {
+    let ink = if enabled { if primary { white() } else { waystone.theme.ink() } } else { waystone.theme.faint() }
+    let blue = waystone.theme.accent()
+    let st = v.style(ui.Style {
+        font: ui.Font.aligned(13.0, if primary { ui.FACE_MEDIUM } else { ui.FACE_REGULAR }, .Center)
+        color: .Some(ink)
+        bg: .Some(if primary && enabled { blue } else { waystone.theme.lift(0.15) })
+        hover_bg: .Some(if !enabled { waystone.theme.lift(0.15) } else if primary { ui.Color.over_srgb(blue, white(), 0.10) } else { waystone.theme.lift(0.21) })
+        radius: 6.0, corners: .Squircle, pad: ui.Insets.xy(12.0, 5.0)
+    })
+    let w: ui.Sizing = .Fixed { pt: 72.0 }
+    let h: ui.Sizing = .Fixed { pt: 28.0 }
+    if enabled {
+        v.button_box(key, label, w, h, st, move msg)
+    } else {
+        let words = v.style(ui.Style { font: ui.Font.aligned(13.0, ui.FACE_REGULAR, .Center), color: .Some(ink) })
+        v.row(key, ui.Box { w, h, align: .Center, style: st }) { mut v =>
+            v.text_box("label", label, .Fill, .Hug, words)
+        }
+        v.describe(ui.DISABLED, "")
+    }
+}
+
+priv fn segments(mut v: ui.View<waystone.Msg>, key: str, labels: [str], on: u64, width: f32, pick: |u64| -> waystone.Msg) {
+    let track = v.style(ui.Style { bg: .Some(waystone.theme.lift(0.08)), radius: 7.0, corners: .Squircle, pad: ui.Insets.all(2.0) })
+    let each = (width - 4.0) / labels.len().to_f32()
+    v.row(key, ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: 28.0 }, style: track }) { mut v =>
+        for i in 0..labels.len() {
+            let st = v.style(ui.Style {
+                font: ui.Font.aligned(13.0, if i == on { ui.FACE_MEDIUM } else { ui.FACE_REGULAR }, .Center)
+                color: .Some(waystone.theme.ink())
+                bg: .Some(if i == on { waystone.theme.lift(0.27) } else { ui.Color.clear() })
+                hover_bg: .Some(if i == on { waystone.theme.lift(0.27) } else { waystone.theme.lift(0.12) })
+                radius: 5.0, corners: .Squircle, pad: ui.Insets.xy(4.0, 3.0)
+            })
+            v.button_box(labels[i], labels[i], .Fixed { pt: each }, .Fill, st, pick(i))
+            v.describe(if i == on { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")
+        }
+    }
+}
+
+priv fn filter_field(s: State, mut v: ui.View<waystone.Msg>) {
+    let shell = v.style(ui.Style {
+        bg: .Some(waystone.theme.lift(0.08)), radius: 7.0, corners: .Squircle
+        pad: ui.Insets { left: 8.0, top: 0.0, right: 6.0, bottom: 0.0 }
+    })
+    let st = v.style(ui.Style { font: ui.Font.sized(13.0, ui.FACE_REGULAR), bg: .Some(ui.Color.clear()), pad: ui.Insets.xy(2.0, 2.0) })
+    let room = v.width() - PAGE_CHROME_W - SEGMENTS_W - 24.0
+    let w: ui.Sizing = .Fixed { pt: std.num.clamp(room, 100.0, 180.0) }
+    v.row("filter", ui.Box { w, h: .Fixed { pt: 28.0 }, gap: 4.0, align: .Center, style: shell }) { mut v =>
+        v.system_symbol("glass", "magnifyingglass", 16.0, 12.0, ui.FACE_MEDIUM, .Color { color: waystone.theme.muted() })
+        v.text_field("field", "Filter options", s.filter, ui.FieldSpec { h: .Fixed { pt: 22.0 }, style: st }) { move c =>
+            .Search { msg: .Filter { change: move c } }
+        }
+        if !s.filter.value.is_empty() {
+            v.row("x", ui.Box { w: .Fixed { pt: 18.0 }, h: .Fixed { pt: 22.0 }, align: .Center }) { mut v =>
+                v.system_symbol("i", "xmark.circle.fill", 16.0, 12.0, ui.FACE_MEDIUM, .Color { color: waystone.theme.muted() })
+            }
+            v.on_click(.Search { msg: .ClearFilter })
+            v.describe_click_label("Clear filter")
+        }
+    }
+}
+
+priv fn chip(mut v: ui.View<waystone.Msg>, key: str, label: str, on: bool, move msg: waystone.Msg) {
+    let blue = waystone.theme.accent()
+    let st = v.style(ui.Style {
+        font: ui.Font.aligned(13.0, ui.FACE_REGULAR, .Center)
+        color: .Some(if on { white() } else { waystone.theme.ink() })
+        bg: .Some(if on { blue } else { waystone.theme.lift(0.13) })
+        hover_bg: .Some(if on { ui.Color.over_srgb(blue, white(), 0.10) } else { waystone.theme.lift(0.19) })
+        radius: 6.0, corners: .Squircle, pad: ui.Insets.xy(CHIP_PAD, 4.0)
+    })
+    v.button_box(key, label, .Hug, .Fixed { pt: 26.0 }, st, move msg)
+    v.describe(if on { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")
+}
+
+priv struct Chip { label: str, on: bool, pick: waystone.search_text.Pick }
+
+/// Lays chips out left to right, starting a new line when the next one won't fit.
+priv fn chip_lines(mut v: ui.View<waystone.Msg>, chips: [Chip]) {
+    let room = v.width() - CHIP_CHROME_W
+    let font = ui.Font.sized(13.0, ui.FACE_REGULAR)
+    let from: u64 = 0
+    let line: u64 = 0
+    while from < chips.len() {
+        let end = from
+        let used: f32 = 0.0
+        while end < chips.len() {
+            let w = v.measure_text(chips[end].label, font) + CHIP_PAD * 2.0 + 1.0
+            if end > from && used + CHIP_GAP + w > room { break }
+            used += w + if end > from { CHIP_GAP } else { 0.0 }
+            end += 1
+        }
+        v.row_ix(line, ui.Box { gap: CHIP_GAP }) { mut v =>
+            for i in from..end {
+                chip(mut v, "o${chips[i].pick.option}", chips[i].label, chips[i].on, .Search { msg: .Pick { pick: chips[i].pick } })
+            }
+        }
+        from = end
+        line += 1
+    }
+}
+
+priv fn section(mut v: ui.View<waystone.Msg>, key: str, title: str, note: str) {
+    let head = v.style(waystone.theme.text(15.0, ui.FACE_SEMIBOLD, waystone.theme.ink()))
+    let small = v.style(waystone.theme.text(11.0, ui.FACE_REGULAR, waystone.theme.muted()))
+    v.row(key, ui.Box { gap: 8.0, align: .Center }) { mut v =>
+        v.text("t", title, head)
+        if !note.is_empty() { v.text("n", note, small) }
+    }
+    v.describe_heading()
+}
+
+priv fn nothing_found(mut v: ui.View<waystone.Msg>, filter: str) {
+    let st = v.style(waystone.theme.text(13.0, ui.FACE_REGULAR, waystone.theme.muted()))
+    v.text_box("none", "No options match \u{201c}$filter\u{201d}.", .Fill, .Hug, st)
+}
+
+priv fn not_loaded(mut v: ui.View<waystone.Msg>) {
+    let st = v.style(waystone.theme.text(13.0, ui.FACE_REGULAR, waystone.theme.muted()))
+    v.text_box("missing", "The option list didn't load. Reinstall Waystone to restore its data files.", .Fill, .Hug, st)
+}
+
+priv fn vendor_options(s: State, mut v: ui.View<waystone.Msg>) {
+    let filter = std.text.trim(s.filter.value)
+    v.scroll("vendor", ui.Box { h: .Fill, gap: 10.0 }) { mut v =>
+        if s.vendor.groups.len() == 0 { not_loaded(mut v) }
+        if filter.is_empty() && s.vendor.groups.len() > 0 {
+            section(mut v, "presets_head", "Presets", "Replaces your picks. Click again to clear.")
+            let active = waystone.search_text.active_preset(s.vendor, s.picks) ?? ""
+            v.row("presets", ui.Box { gap: CHIP_GAP }) { mut v =>
+                for name in s.vendor.presets.keys_view() {
+                    chip(mut v, name, name, name == active, .Search { msg: .Preset { name: name.clone() } })
+                }
+            }
+            section(mut v, "options_head", "Options", "Finds items with at least one of these.")
+        }
+        let shown: u64 = 0
+        for g in 0..s.vendor.groups.len() {
+            let name = s.vendor.groups[g].name.clone()
+            let whole = matches(filter, american(name))
+            let chips: Vec<Chip> = []
+            for o in 0..s.vendor.groups[g].options.len() {
+                let label = american(s.vendor.groups[g].options[o].label)
+                if !whole && !matches(filter, label) { continue }
+                let pick = waystone.search_text.Pick { group: g.to_u32(), option: o.to_u32() }
+                chips.push(Chip { label: move label, on: waystone.search_text.has(s.picks, pick), pick })
+            }
+            if chips.len() == 0 { continue }
+            shown += 1
+            group_card(mut v, g, name, s.vendor.groups[g].is_single(), chips)
+        }
+        if shown == 0 && !filter.is_empty() { nothing_found(mut v, filter) }
+        if filter.is_empty() && s.vendor.groups.len() > 0 {
+            section(mut v, "words_head", "Your own words", "Separate words with |")
+            word_fields(s, mut v)
+        }
+    }
+}
+
+priv fn group_card(mut v: ui.View<waystone.Msg>, ix: u64, name: str, single: bool, chips: [Chip]) {
+    let card = v.style(ui.Style { pad: ui.Insets { left: 12.0, top: 9.0, right: 12.0, bottom: 12.0 }, ..waystone.theme.card() })
+    let head = v.style(waystone.theme.text(13.0, ui.FACE_MEDIUM, waystone.theme.ink()))
+    let small = v.style(waystone.theme.text(11.0, ui.FACE_REGULAR, waystone.theme.muted()))
+    let (title, note) = title_and_note(name)
+    if single { note = if note.is_empty() { "Pick one" } else { "$note, pick one" } }
+    v.col_at("group", ix, ui.Box { gap: 8.0, style: card }) { mut v =>
+        v.row("head", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+            v.text("t", title, head)
+            if !note.is_empty() { v.text("n", note, small) }
+        }
+        v.col("chips", ui.Box { gap: CHIP_GAP }) { mut v => chip_lines(mut v, chips) }
+    }
+}
+
+priv fn word_fields(s: State, mut v: ui.View<waystone.Msg>) {
+    let card = v.style(waystone.theme.card())
+    let line = v.style(ui.Style { bg: .Some(waystone.theme.hairline()) })
+    let row = v.style(ui.Style { pad: ui.Insets.xy(12.0, 5.0) })
+    let name = v.style(waystone.theme.text(13.0, ui.FACE_REGULAR, waystone.theme.ink()))
+    let field = v.style(ui.Style {
+        font: ui.Font.sized(13.0, ui.FACE_REGULAR), bg: .Some(waystone.theme.lift(0.08)), radius: 6.0, corners: .Squircle
+        pad: ui.Insets.xy(8.0, 4.0)
+    })
+    let spec = ui.FieldSpec { h: .Fixed { pt: 26.0 }, style: field }
+    v.col("words", ui.Box { style: card }) { mut v =>
+        v.row("include", ui.Box { h: .Fixed { pt: 40.0 }, align: .Center, style: row }) { mut v =>
+            v.text_box("t", "Also find", .Fixed { pt: 84.0 }, .Hug, name)
+            v.text_field("custom", "lacquered|ruby", s.custom, spec) { move c => .Search { msg: .Custom { change: move c } } }
+            v.describe_label("Also find")
+        }
+        v.rect("line", ui.Box { h: .Fixed { pt: 1.0 }, style: line })
+        v.row("leave_out", ui.Box { h: .Fixed { pt: 40.0 }, align: .Center, style: row }) { mut v =>
+            v.text_box("t", "Leave out", .Fixed { pt: 84.0 }, .Hug, name)
+            v.text_field("exclude", "quiver", s.exclude, spec) { move c => .Search { msg: .Exclude { change: move c } } }
+            v.describe_label("Leave out")
+        }
+    }
+}
+
+priv fn relic_options(s: State, mut v: ui.View<waystone.Msg>) {
+    let filter = std.text.trim(s.filter.value)
+    let small = v.style(waystone.theme.text(11.0, ui.FACE_REGULAR, waystone.theme.muted()))
+    v.scroll("relics", ui.Box { h: .Fill, gap: 10.0 }) { mut v =>
+        if s.relics.len() == 0 { not_loaded(mut v); return }
+        v.row("join", ui.Box { gap: 10.0, align: .Center }) { mut v =>
+            segments(mut v, "seg", ["Any of", "All of"], if s.match_all { 1 } else { 0 }, 160.0) { i =>
+                .Search { msg: .MatchAll { on: i == 1 } }
+            }
+            let note = if s.match_all { "Relics with every pick." } else { "Relics with at least one pick." }
+            v.text("note", note, small)
+        }
+        let before = relic_card(s, mut v, "prefix", "Prefixes", filter)
+        let after = relic_card(s, mut v, "suffix", "Suffixes", filter)
+        if !before && !after { nothing_found(mut v, filter) }
+    }
+}
+
+/// Returns whether any relic of this kind passed the filter.
+priv fn relic_card(s: State, mut v: ui.View<waystone.Msg>, kind: str, title: str, filter: str) -> bool {
+    let show: Vec<u64> = []
+    for i in 0..s.relics.len() {
+        if s.relics[i].kind == kind && matches(filter, s.relics[i].mod) { show.push(i) }
+    }
+    if show.len() == 0 { return false }
+    section(mut v, "${kind}_head", title, "")
+    let card = v.style(waystone.theme.card())
+    let line = v.style(ui.Style { bg: .Some(waystone.theme.hairline()) })
+    v.col(kind, ui.Box { style: card }) { mut v =>
+        for n in 0..show.len() {
+            if n > 0 { v.rect("line$n", ui.Box { h: .Fixed { pt: 1.0 }, style: line }) }
+            relic_row(s, mut v, show[n])
+        }
+    }
+    true
+}
+
+priv fn relic_row(s: State, mut v: ui.View<waystone.Msg>, i: u64) {
+    let on = s.relic_picks.contains(i.to_u32())
+    let row = v.style(ui.Style { bg: .Some(ui.Color.clear()), hover_bg: .Some(waystone.theme.hover_bg()), pad: ui.Insets.xy(12.0, 7.0) })
+    let name = v.style(waystone.theme.text(13.0, ui.FACE_REGULAR, waystone.theme.ink()))
+    let small = v.style(waystone.theme.text(11.0, ui.FACE_REGULAR, waystone.theme.muted()))
+    let label = s.relics[i].mod.replace("#", "x")
+    v.row_ix(i, ui.Box { min_h: 32.0, gap: 8.0, align: .Center, style: row }) { mut v =>
+        let symbol = if on { "checkmark.circle.fill" } else { "circle" }
+        let tint = if on { waystone.theme.accent() } else { waystone.theme.faint() }
+        v.system_symbol("check", symbol, 18.0, 15.0, ui.FACE_REGULAR, .Color { color: tint })
+        v.text_box("mod", label, .Fill, .Hug, name)
+        v.text("size", std.text.join(s.relics[i].sizes, " or "), small)
+    }
+    v.on_click(.Search { msg: .Relic { index: i.to_u32() } })
+    v.describe(if on { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")
+}

@@ -1,0 +1,109 @@
+/// Events read from the game's Client.txt, and a reader that follows the file as it grows.
+namespace waystone.log
+
+/// `time` is the log's own stamp, "YYYY/MM/DD HH:MM:SS".
+pub enum Event {
+    Area { level: u32, id: str, time: str }
+    Zone { name: str, time: str }
+    LevelUp { name: str, class: str, level: u32, time: str }
+}
+
+pub fn Event.time(e: Event) -> str {
+    match e {
+        .Area { time, .. } => time.clone()
+        .Zone { time, .. } => time.clone()
+        .LevelUp { time, .. } => time.clone()
+    }
+}
+
+/// How far back to look for the last level-up when the app opens.
+const CATCH_UP_BYTES: u64 = 16_777_216
+/// The most one poll reads, so a huge burst can't stall a frame.
+const POLL_BYTES: u64 = 1_048_576
+
+/// Where the reader is in the file. `partial` holds a last line that has no newline yet.
+pub struct Tail {
+    pub path: str
+    pub pos: u64 = 0
+    pub partial: str = ""
+}
+
+fn between(line: str, from: str, to: str) -> Option<str> {
+    let a = line.find(from) catch { NotFound => return .None }
+    let start = a + from.len()
+    let b = line.find_from(to, start) catch { NotFound => return .None }
+    .Some(line[start..b].clone())
+}
+
+fn stamp(line: str) -> str {
+    if line.len() >= 19 && line.is_char_boundary(19) { line[0..19].clone() } else { "" }
+}
+
+fn small(text: str) -> Option<u32> {
+    let n = std.num.parse_u64(text.trim()) catch { _ => return .None }
+    if n > 1000 { .None } else { .Some(n.to_u32()) }
+}
+
+/// The event in one log line, if there is one.
+pub fn parse(line: str) -> Option<Event> {
+    if between(line, "Generating level ", " area \"") is .Some(lv) {
+        let level = small(lv) ?? return .None
+        let id = between(line, " area \"", "\"") ?? return .None
+        return .Some(.Area { level, id, time: stamp(line) })
+    }
+    if between(line, "[SCENE] Set Source [", "]") is .Some(name) {
+        // "(null)" and "(unknown)" are loading screens, not places.
+        if name.is_empty() || name.starts_with("(") { return .None }
+        return .Some(.Zone { name, time: stamp(line) })
+    }
+    if between(line, "You have entered ", ".") is .Some(name) {
+        return .Some(.Zone { name, time: stamp(line) })
+    }
+    if line.contains(") is now level ") {
+        // Player chat can contain the same words; only the client's own line has "] : Name (Class)".
+        let name = between(line, "] : ", " (") ?? return .None
+        let class = between(line, " (", ") is now level ") ?? return .None
+        let at = line.find(") is now level ") catch { NotFound => return .None }
+        let level = small(line[at + 15..line.len()]) ?? return .None
+        return .Some(.LevelUp { name, class, level, time: stamp(line) })
+    }
+    .None
+}
+
+/// Splits `chunk` into whole lines, keeping an unfinished last line for the next read.
+pub fn Tail.feed(mut t: Tail, chunk: str) -> Vec<Event> {
+    let text = "${t.partial}$chunk"
+    let out: Vec<Event> = []
+    let start: u64 = 0
+    loop {
+        let nl = text.find_from("\n", start) catch { NotFound => break }
+        if parse(text[start..nl].trim()) is .Some(e) { out.push(move e) }
+        start = nl + 1
+    }
+    t.partial = text[start..text.len()].clone()
+    out
+}
+
+/// Opens the log and returns the events already in it, oldest first.
+pub fn open(path: str) -> (Tail, Vec<Event>) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let size = std.sys.Fs.stat(path)?.len
+    let t = Tail { path: path.clone(), pos: if size > CATCH_UP_BYTES { size - CATCH_UP_BYTES } else { 0 } }
+    let all: Vec<Event> = []
+    while t.pos < size {
+        for e in t.poll()? { all.push(e.clone()) }
+    }
+    (move t, move all)
+}
+
+/// Reads whatever the game has written since the last call.
+pub fn Tail.poll(mut t: Tail) -> Vec<Event> needs { std.sys.Fs } fails { std.sys.IoError } {
+    let size = std.sys.Fs.stat(t.path)?.len
+    if size < t.pos { t.pos = 0; t.partial = "" }
+    if size == t.pos { return [] }
+    let fd = std.sys.Fs.open(t.path, .Read)?
+    defer { std.sys.Fs.close(move fd) catch { _ => {} } }
+    let bytes = std.bytes.Bytes.new()
+    let n = std.sys.Fs.read_at(fd, t.pos, std.num.min<u64>(size - t.pos, POLL_BYTES), mut bytes)?
+    t.pos += n
+    t.feed(std.text.from_utf8_lossy(bytes.view_of()))
+}

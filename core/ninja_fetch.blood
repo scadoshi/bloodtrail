@@ -1,0 +1,86 @@
+/// Runs poe.ninja requests on a worker thread so the window never waits for the network.
+///
+/// The UI thread owns the request book. Two channels join it to the worker: questions out, answers back.
+/// One worker answers one question at a time, so requests never overlap.
+namespace waystone.ninja_fetch
+
+priv const BASE: str = "https://poe.ninja/poe2/api/economy"
+priv const AGENT: str = "Waystone/0.1"
+/// Quiet time between two requests.
+priv const GAP_MS: i64 = 400
+priv const RETRY_MS: u64 = 60_000
+priv const BUSY_RETRY_MS: u64 = 600_000
+
+/// The UI thread's end of the line to the worker.
+pub struct Net {
+    asks: view std.sync.Channel<waystone.ninja.Ask>
+    replies: view std.sync.Channel<waystone.ninja.Reply>
+}
+
+/// Hands a question to the worker. False means the queue was full or closed.
+pub fn Net.ask(n: Net, move a: waystone.ninja.Ask) -> bool { n.asks.try_send(move a).is_ok() }
+
+/// An answer that has arrived, if any. Never waits.
+pub fn Net.poll(n: Net) -> Option<waystone.ninja.Reply> { n.replies.try_recv().ok() }
+
+/// Runs `body` on this thread with a worker beside it, then stops the worker.
+/// Quitting cancels a request that is still out, so the app doesn't wait for it.
+@inline
+pub fn with_worker(body: |Net| -> ()) needs { http.Client, std.tasks.Tasks } {
+    let asks = std.sync.Channel.new<waystone.ninja.Ask>(4)
+    defer std.sync.Channel.release(move asks)
+    let replies = std.sync.Channel.new<waystone.ninja.Reply>(4)
+    defer std.sync.Channel.release(move replies)
+    scope {
+        let worker = fork { serve(asks, replies) }
+        body(Net { asks, replies })
+        std.sync.Channel.close(asks)
+        std.sync.Channel.close(replies)
+        worker.cancel()
+    }
+}
+
+/// Answers questions until the channels close.
+priv fn serve(asks: std.sync.Channel<waystone.ninja.Ask>, replies: std.sync.Channel<waystone.ninja.Reply>)
+    needs { http.Client, std.tasks.Tasks } {
+    while true {
+        let a = asks.recv() catch { std.sync.ChannelClosed {} => return }
+        let answer = fetch(a)
+        if replies.send(waystone.ninja.Reply { cat: a.cat.clone(), league: a.league.clone(), answer }).is_err() { return }
+        std.tasks.sleep(std.time.millis(GAP_MS)) catch { std.tasks.Cancelled {} => return }
+    }
+}
+
+priv fn failed(text: str, wait_ms: u64) -> waystone.ninja.Answer { .Failed { text: text.clone(), wait_ms } }
+
+/// Makes one request and reads the answer. Every failure comes back as a sentence to show.
+pub fn fetch(a: waystone.ninja.Ask) -> waystone.ninja.Answer needs { http.Client } {
+    try {
+        let req = http.ClientRequest.get("${BASE}${a.path}")
+            .with_timeout(http.ClientTimeout { connect_ms: 8_000, headers_ms: 12_000, total_ms: 20_000, idle_ms: 8_000 })
+            .with_max_response_bytes(4 * 1024 * 1024)
+            .with_header("User-Agent", AGENT)?
+            .with_header("Accept", "application/json")?
+        if a.etag.len() > 0 { req = req.with_header("If-None-Match", a.etag)? }
+        let resp = http.Client.execute(req)?
+        if resp.status == 304 { return .NotModified }
+        if resp.status == 429 { return failed("poe.ninja is asking for fewer requests", BUSY_RETRY_MS) }
+        if resp.status != 200 { return failed("poe.ninja answered with error ${resp.status}", RETRY_MS) }
+        let body = resp.text()?
+        if a.cat.len() == 0 { return .Leagues { list: waystone.ninja.parse_leagues(body)? } }
+        .Prices { table: waystone.ninja.parse_overview(body, a.cat)?, etag: resp.header("ETag") ?? "" }
+    } catch {
+        http.ClientError.Request { kind, .. } => failed(request_text(kind), RETRY_MS)
+        http.ClientError.Response { .. } => failed("poe.ninja sent something unexpected", RETRY_MS)
+        _ => failed("poe.ninja sent something unexpected", RETRY_MS)
+    }
+}
+
+priv fn request_text(kind: http.RequestError) -> str {
+    match kind {
+        .Timeout { .. } => "poe.ninja took too long to answer"
+        .Connect { .. } | .Dns { .. } => "Can't reach poe.ninja"
+        .Tls { .. } => "Couldn't open a secure connection to poe.ninja"
+        _ => "The connection to poe.ninja failed"
+    }
+}
