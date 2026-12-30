@@ -126,6 +126,7 @@ pub fn on_log(mut s: State, e: waystone.log.Event, _catchup: bool) {
         .Zone { name, .. } => {
             if s.name_pending { s.area_name = name.clone(); s.name_pending = false }
         }
+        _ => {}
     }
 }
 
@@ -225,7 +226,7 @@ priv fn level_row(mut v: ui.View<waystone.Msg>, key: str, title: str, detail: st
 
 priv fn known(n: u32) -> str { if n > 0 { "$n" } else { "" } }
 
-priv fn levels_card(s: State, mut v: ui.View<waystone.Msg>, body_w: f32) {
+priv fn levels_card(tint: waystone.theme.Accent, s: State, mut v: ui.View<waystone.Msg>, body_w: f32) {
     let card = v.style(waystone.theme.card())
     let name_w = body_w - 32.0 - 72.0
     v.col("levels", ui.Box { style: card }) { mut v =>
@@ -248,7 +249,7 @@ priv fn levels_card(s: State, mut v: ui.View<waystone.Msg>, body_w: f32) {
         if s.level_text.is_some() || s.area_text.is_some() {
             hairline(mut v, "h3")
             let st = v.style(ui.Style {
-                font: ui.Font.sized(13.0, ui.FACE_REGULAR), color: .Some(waystone.theme.accent_ink()), bg: .Some(ui.Color.clear())
+                font: ui.Font.sized(13.0, ui.FACE_REGULAR), color: .Some(waystone.theme.accent_ink(tint)), bg: .Some(ui.Color.clear())
                 hover_bg: .Some(waystone.theme.hover_bg()), pad: ui.Insets.xy(16.0, 8.0)
             })
             v.button_box("log", "Use levels from the game log", .Fill, .Fixed { pt: 36.0 }, st, .Experience { msg: .UseLog })
@@ -342,11 +343,11 @@ priv fn tier_cell(mut v: ui.View<waystone.Msg>, l: u32, t: u32) {
     }
 }
 
-pub fn draw(s: State, mut v: ui.View<waystone.Msg>) {
+pub fn draw(tint: waystone.theme.Accent, s: State, mut v: ui.View<waystone.Msg>) {
     let body_w = std.num.min<f32>(v.width() - CHROME_W, PAGE_MAX)
-    v.scroll("scroll", ui.Box { h: .Fill }) { mut v =>
+    v.scroll("scroll", ui.Box { h: .Fill, style: v.style(waystone.theme.page_scroll()) }) { mut v =>
         v.col("body", ui.Box { gap: 20.0, max_w: PAGE_MAX }) { mut v =>
-            levels_card(s, mut v, body_w)
+            levels_card(tint, s, mut v, body_w)
             let .Some(l) = level(s) else { return }
             let (lo, hi) = waystone.xp.full_range(l)
             v.col("chart", ui.Box { gap: 8.0 }) { mut v =>

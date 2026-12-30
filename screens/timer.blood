@@ -91,7 +91,6 @@ pub fn update(mut s: State, move msg: Msg, mut _cmds: ui.Cmds<waystone.Msg>) {
 pub fn on_log(mut s: State, e: waystone.log.Event, catchup: bool) needs { std.sys.Clock } {
     match e {
         .LevelUp { name, .. } => { if !catchup || running(s) { waystone.run_timer.on_level(mut s.book, name) } }
-        .Zone { .. } => {}
         .Area { id, time, .. } => {
             let at = waystone.run_timer.stamp_ms(time) ?? s.now_ms
             if catchup { waystone.run_timer.on_area_replayed(mut s.book, id, time, at); return }
@@ -99,6 +98,7 @@ pub fn on_log(mut s: State, e: waystone.log.Event, catchup: bool) needs { std.sy
             let t = if off < waystone.run_timer.LIVE_MS { s.now_ms } else { at }
             waystone.run_timer.on_area(mut s.book, id, time, t)
         }
+        _ => {}
     }
 }
 
@@ -124,11 +124,11 @@ priv enum Push { Primary, Plain, Danger }
 
 priv fn send(msg: Msg) -> waystone.Msg { .Timer { msg: msg.clone() } }
 
-priv fn push(mut v: ui.View<waystone.Msg>, key: str, label: str, kind: Push, on: bool, msg: Msg) {
+priv fn push(tint: waystone.theme.Accent, mut v: ui.View<waystone.Msg>, key: str, label: str, kind: Push, on: bool, msg: Msg) {
     let white = ui.Color.srgb(255, 255, 255, 1.0)
-    let accent = waystone.theme.accent()
+    let accent = waystone.theme.accent(tint)
     let bg = if kind == .Primary { accent } else { white.with_alpha(FILL) }
-    let over = if kind == .Primary { waystone.theme.accent_hover() } else { white.with_alpha(FILL_OVER) }
+    let over = if kind == .Primary { waystone.theme.accent_hover(tint) } else { white.with_alpha(FILL_OVER) }
     let ink = match kind {
         .Primary => white
         .Plain => waystone.theme.ink()
@@ -188,7 +188,7 @@ pub fn status(s: State) -> str {
 
 priv fn delta_ink(ms: i64) -> ui.Color { if ms <= 0 { waystone.theme.green() } else { waystone.theme.orange() } }
 
-priv fn clock_card(s: State, mut v: ui.View<waystone.Msg>, body_w: f32) {
+priv fn clock_card(tint: waystone.theme.Accent, s: State, mut v: ui.View<waystone.Msg>, body_w: f32) {
     let card = v.style(ui.Style { pad: ui.Insets.all(16.0), ..waystone.theme.card() })
     let sub = waystone.theme.text(13.0, ui.FACE_REGULAR, waystone.theme.muted())
     let total = if s.book.run is .Some(r) { r.elapsed(s.now_ms) } else { 0 }
@@ -208,26 +208,26 @@ priv fn clock_card(s: State, mut v: ui.View<waystone.Msg>, body_w: f32) {
             v.text("status", line, v.style(sub))
         }
         if s.confirm == .Reset && has_run {
-            confirm_row(mut v, "Reset this run? Its splits are lost.", "Reset", .Reset)
+            confirm_row(tint, mut v, "Reset this run? Its splits are lost.", "Reset", .Reset)
             return
         }
         v.row("buttons", ui.Box { gap: 8.0, align: .Center }) { mut v =>
-            push(mut v, "go", if !active { "Start" } else if live { "Pause" } else { "Resume" }, .Primary, true, .Toggle)
-            push(mut v, "split", "Split", .Plain, active, .Split)
-            push(mut v, "finish", "Finish", .Plain, active, .Finish)
+            push(tint, mut v, "go", if !active { "Start" } else if live { "Pause" } else { "Resume" }, .Primary, true, .Toggle)
+            push(tint, mut v, "split", "Split", .Plain, active, .Split)
+            push(tint, mut v, "finish", "Finish", .Plain, active, .Finish)
             v.space()
-            push(mut v, "reset", "Reset", .Plain, has_run, .AskReset)
+            push(tint, mut v, "reset", "Reset", .Plain, has_run, .AskReset)
         }
     }
 }
 
-priv fn confirm_row(mut v: ui.View<waystone.Msg>, ask: str, yes: str, msg: Msg) {
+priv fn confirm_row(tint: waystone.theme.Accent, mut v: ui.View<waystone.Msg>, ask: str, yes: str, msg: Msg) {
     let body = v.style(waystone.theme.text(13.0, ui.FACE_REGULAR, waystone.theme.ink()))
     v.row("confirm", ui.Box { gap: 8.0, align: .Center }) { mut v =>
         v.text_box("ask", ask, .Fill, .Hug, body)
         v.key(.Escape, ui.Mods {}, send(.Cancel))
-        push(mut v, "no", "Cancel", .Plain, true, .Cancel)
-        push(mut v, "yes", yes, .Danger, true, msg)
+        push(tint, mut v, "no", "Cancel", .Plain, true, .Cancel)
+        push(tint, mut v, "yes", yes, .Danger, true, msg)
     }
 }
 
@@ -240,10 +240,10 @@ priv const SEG_W: f32 = 76.0
 priv const TOTAL_W: f32 = 76.0
 priv const DELTA_W: f32 = 58.0
 
-priv fn split_row(s: State, mut v: ui.View<waystone.Msg>, act: u32) {
+priv fn split_row(tint: waystone.theme.Accent, s: State, mut v: ui.View<waystone.Msg>, act: u32) {
     let r = waystone.run_timer.row(s.book, act, s.now_ms)
     let mono = ui.FACE_TABULAR_MONO
-    let bg = if r.current { waystone.theme.accent().with_alpha(0.14) } else { ui.Color.clear() }
+    let bg = if r.current { waystone.theme.accent(tint).with_alpha(0.14) } else { ui.Color.clear() }
     let st = v.style(ui.Style { bg: .Some(bg), pad: ui.Insets.xy(16.0, 0.0) })
     let ink = if r.done || r.current { waystone.theme.ink() } else { waystone.theme.muted() }
     let name = v.style(waystone.theme.text(13.0, if r.current { ui.FACE_SEMIBOLD } else { ui.FACE_REGULAR }, ink))
@@ -262,7 +262,7 @@ priv fn split_row(s: State, mut v: ui.View<waystone.Msg>, act: u32) {
     }
 }
 
-priv fn splits_card(s: State, mut v: ui.View<waystone.Msg>) {
+priv fn splits_card(tint: waystone.theme.Accent, s: State, mut v: ui.View<waystone.Msg>) {
     let card = v.style(waystone.theme.card())
     let bar = v.style(ui.Style { pad: ui.Insets.xy(16.0, 0.0) })
     let muted = waystone.theme.muted()
@@ -277,7 +277,7 @@ priv fn splits_card(s: State, mut v: ui.View<waystone.Msg>) {
             }
             for act in 1..=waystone.run_timer.ACTS {
                 hairline(mut v, "h$act")
-                split_row(s, mut v, act)
+                split_row(tint, s, mut v, act)
             }
         }
     }
@@ -295,7 +295,7 @@ priv fn fact(mut v: ui.View<waystone.Msg>, key: str, title: str, value: str, fac
     }
 }
 
-priv fn best_card(s: State, mut v: ui.View<waystone.Msg>, body_w: f32) {
+priv fn best_card(tint: waystone.theme.Accent, s: State, mut v: ui.View<waystone.Msg>, body_w: f32) {
     let card = v.style(waystone.theme.card())
     let any_best = s.book.pb.is_some() || s.book.best.view_of() != waystone.run_timer.no_splits().view_of()
     let pad = v.style(ui.Style { pad: ui.Insets.xy(16.0, 10.0) })
@@ -322,10 +322,10 @@ priv fn best_card(s: State, mut v: ui.View<waystone.Msg>, body_w: f32) {
             hairline(mut v, "h3")
             v.col("clear", ui.Box { style: pad }) { mut v =>
                 if s.confirm == .ClearBest {
-                    confirm_row(mut v, "Clear your personal best and fastest acts?", "Clear", .ClearBest)
+                    confirm_row(tint, mut v, "Clear your personal best and fastest acts?", "Clear", .ClearBest)
                 } else {
                     v.row("row", ui.Box { justify: .End }) { mut v =>
-                        push(mut v, "ask", "Clear personal best…", .Plain, true, .AskClearBest)
+                        push(tint, mut v, "ask", "Clear personal best…", .Plain, true, .AskClearBest)
                     }
                 }
             }
@@ -333,13 +333,13 @@ priv fn best_card(s: State, mut v: ui.View<waystone.Msg>, body_w: f32) {
     }
 }
 
-pub fn draw(s: State, mut v: ui.View<waystone.Msg>) {
+pub fn draw(tint: waystone.theme.Accent, s: State, mut v: ui.View<waystone.Msg>) {
     let body_w = std.num.min<f32>(v.width() - CHROME_W, PAGE_MAX)
-    v.scroll("scroll", ui.Box { h: .Fill }) { mut v =>
+    v.scroll("scroll", ui.Box { h: .Fill, style: v.style(waystone.theme.page_scroll()) }) { mut v =>
         v.col("body", ui.Box { gap: 20.0, max_w: PAGE_MAX }) { mut v =>
-            clock_card(s, mut v, body_w)
-            splits_card(s, mut v)
-            best_card(s, mut v, body_w)
+            clock_card(tint, s, mut v, body_w)
+            splits_card(tint, s, mut v)
+            best_card(tint, s, mut v, body_w)
         }
     }
 }

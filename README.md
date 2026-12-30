@@ -10,6 +10,12 @@ Besides the campaign route there's a run timer with act splits, a chart of how m
 
 ![Prices screen](docs/prices.png)
 
+The Character screen shows how a character has been played: hours, deaths, the zones that killed you most, time per level and the passives you've taken. All of that comes from the game's log, which doesn't say how much damage you did or which skill got a kill, so neither does Waystone. The rare monster count is a minimum, because the game only logs some of them.
+
+![Character screen](docs/character.png)
+
+Appearance, at the bottom of the sidebar, has eight accent colors and a switch for the glass sidebar.
+
 The log also records your party's level-ups. Waystone works out which character is yours, so a friend hitting 40 doesn't change your level.
 
 ## Building it
@@ -23,7 +29,7 @@ open out/Waystone.app
 
 Ctrl+Shift+Space shows or hides the window.
 
-I left out the original's price check, compact overlay and wiki pictures. There's no settings screen either, so the log has to be where the Mac game puts it, in `~/Library/Application Support/Path of Exile 2/Cache/Logs`.
+I left out the original's price check, compact overlay and wiki pictures. You can't change where it looks for the log either, so it has to be where the Mac game puts it, in `~/Library/Application Support/Path of Exile 2/Cache/Logs`.
 
 Your progress stays on your Mac. The app only goes online to get prices, and only while that screen is open.
 

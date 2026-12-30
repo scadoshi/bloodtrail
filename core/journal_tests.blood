@@ -1,0 +1,104 @@
+namespace waystone.journal
+
+fn t(n: u64) -> str { "2026/12/30 1${n / 60}:${if n % 60 < 10 { "0" } else { "" }}${n % 60}:00" }
+fn area(mut j: Journal, id: str, level: u32, at: u64) {
+    j.note(.Area { id: id.clone(), level, time: t(at) })
+    j.note(.Zone { name: "Name of $id", time: t(at) })
+}
+fn level(mut j: Journal, name: str, n: u32, at: u64) { j.note(.LevelUp { name: name.clone(), class: "Monk", level: n, time: t(at) }) }
+fn take(mut j: Journal, id: str, taken: bool) { j.note(.Passive { id: id.clone(), name: "Passive $id", taken, time: t(0) }) }
+
+test "counts time, visits and deaths per area" {
+    let j = Journal {}
+    area(mut j, "G1_town", 1, 0)
+    area(mut j, "G1_4", 4, 5)
+    level(mut j, "Mine", 5, 15)
+    j.note(.Slain { name: "Mine", time: t(16) })
+    level(mut j, "Mine", 6, 25)
+    area(mut j, "G1_town", 1, 35)
+    let .Some(l) = j.show("") else { assert false; return }
+    assert l.secs() == 35 * 60 && l.rest_secs() == 5 * 60 && l.deaths() == 1
+    let top = l.top(3) { p => p.deaths }
+    assert top.len() == 1 && top[0].name == "Name of G1_4" && top[0].secs == 30 * 60
+    let pace = l.pace()
+    assert pace.len() == 1 && pace[0].0 == 6 && pace[0].1 == 600
+    let acts = l.acts()
+    assert acts.len() == 1 && acts[0].0 == 1 && acts[0].2 == 1
+}
+
+test "a friend's levels and deaths don't count" {
+    let j = Journal {}
+    area(mut j, "G1_4", 4, 0)
+    j.note(.Joined { name: "Friend", time: t(1) })
+    level(mut j, "Friend", 9, 2)
+    level(mut j, "Mine", 5, 3)
+    level(mut j, "Stranger", 7, 4)
+    j.note(.Slain { name: "Friend", time: t(5) })
+    j.note(.Slain { name: "Stranger", time: t(5) })
+    assert j.me == "Mine" && j.lives.len() == 1
+    let .Some(l) = j.show("") else { assert false; return }
+    assert l.level == 5 && l.deaths() == 0
+}
+
+test "someone mistaken for the player is put right when they join" {
+    let j = Journal {}
+    area(mut j, "G1_4", 4, 0)
+    level(mut j, "Friend", 9, 10)
+    take(mut j, "a", true)
+    j.note(.Joined { name: "Friend", time: t(11) })
+    level(mut j, "Mine", 5, 12)
+    let .Some(l) = j.show("") else { assert false; return }
+    assert l.name == "Mine" && l.secs() == 12 * 60 && l.picks.len() == 1 && j.lives.len() == 1
+}
+
+test "each login's events go to the character it turns out to be" {
+    let j = Journal {}
+    level(mut j, "Old", 30, 0)
+    j.note(.Login { time: t(1) })
+    area(mut j, "G1_1", 1, 2)
+    take(mut j, "a", true)
+    level(mut j, "New", 2, 12)
+    j.note(.Login { time: t(13) })
+    area(mut j, "G3_3", 30, 14)
+    j.note(.Slain { name: "Old", time: t(20) })
+    j.note(.Login { time: t(24) })
+    // Never leveled or died, and not a new character, so it's the last one again.
+    area(mut j, "G3_3", 30, 30)
+    j.note(.Quit { time: t(33) })
+    let .Some(new) = j.show("New") else { assert false; return }
+    let .Some(old) = j.show("") else { assert false; return }
+    assert new.picks.len() == 1 && new.secs() == 11 * 60
+    assert old.name == "Old" && old.picks.is_empty() && old.deaths() == 1 && old.secs() == 13 * 60
+}
+
+test "refunds take back the right passive" {
+    let j = Journal {}
+    level(mut j, "Mine", 5, 0)
+    take(mut j, "a", true)
+    take(mut j, "b", true)
+    j.note(.Login { time: t(1) })
+    take(mut j, "a", false)
+    take(mut j, "c", true)
+    take(mut j, "a", true)
+    level(mut j, "Mine", 6, 2)
+    let .Some(l) = j.show("") else { assert false; return }
+    assert l.picks.len() == 3 && l.picks[0].id == "b" && l.picks[2].id == "a" && l.refunds == 1
+}
+
+test "survives saving mid-login" {
+    let j = Journal {}
+    level(mut j, "Mine", 5, 0)
+    j.note(.Login { time: t(1) })
+    area(mut j, "G1_4", 4, 2)
+    let k = Journal {}
+    restore(mut k, to_json(j))
+    k.note(.Quit { time: t(9) })
+    let .Some(l) = k.show("") else { assert false; return }
+    assert l.secs() == 7 * 60
+    restore(mut k, "{broken")
+    assert k.me == "Mine"
+}
+
+test "writes times the short way" {
+    assert span(40) == "40s" && span(720) == "12m" && span(3 * 3600 + 420) == "3h 07m"
+}

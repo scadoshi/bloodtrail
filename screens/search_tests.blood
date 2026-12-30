@@ -9,7 +9,7 @@ priv fn on(mut s: waystone.search.State, move msg: waystone.Msg, move cmds: ui.C
     cmds
 }
 
-priv fn draw(s: waystone.search.State, mut v: ui.View<waystone.Msg>) { waystone.search.draw(s, mut v) }
+priv fn draw(s: waystone.search.State, mut v: ui.View<waystone.Msg>) { waystone.search.draw(.Blue, s, mut v) }
 
 priv fn send(mut s: waystone.search.State, move msg: waystone.search.Msg) {
     let cmds = ui.Cmds.new<waystone.Msg>()

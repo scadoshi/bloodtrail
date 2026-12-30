@@ -6,6 +6,20 @@ pub enum Event {
     Area { level: u32, id: str, time: str }
     Zone { name: str, time: str }
     LevelUp { name: str, class: str, level: u32, time: str }
+    /// A character in the area died, the player's or a party member's.
+    Slain { name: str, time: str }
+    /// Someone else came into the player's area, or left it.
+    Joined { name: str, time: str }
+    /// A passive point was spent (`taken`) or refunded.
+    Passive { id: str, name: str, taken: bool, time: str }
+    Trade { time: str }
+    Identified { count: u32, time: str }
+    /// A rare monster died. The game writes this for only some of them.
+    RareKill { time: str }
+    /// The game went to its login server, which it does before every character.
+    Login { time: str }
+    /// The game closed.
+    Quit { time: str }
 }
 
 pub fn Event.time(e: Event) -> str {
@@ -13,6 +27,14 @@ pub fn Event.time(e: Event) -> str {
         .Area { time, .. } => time.clone()
         .Zone { time, .. } => time.clone()
         .LevelUp { time, .. } => time.clone()
+        .Slain { time, .. } => time.clone()
+        .Joined { time, .. } => time.clone()
+        .Passive { time, .. } => time.clone()
+        .Trade { time } => time.clone()
+        .Identified { time, .. } => time.clone()
+        .RareKill { time } => time.clone()
+        .Login { time } => time.clone()
+        .Quit { time } => time.clone()
     }
 }
 
@@ -44,6 +66,37 @@ fn small(text: str) -> Option<u32> {
     if n > 1000 { .None } else { .Some(n.to_u32()) }
 }
 
+/// Lines the game writes to the chat box itself, as "] : text". Player chat has a name there.
+fn notice(said: str, time: str) -> Option<Event> {
+    if said == "Trade accepted." { return .Some(.Trade { time: time.clone() }) }
+    for end in [" has been slain.", " has joined the area.", " has left the area."] {
+        if !said.ends_with(end) { continue }
+        let name = said[0..said.len() - end.len()].clone()
+        if name.is_empty() || name.contains(" ") { return .None }
+        return .Some(if end == " has been slain." { .Slain { name, time: time.clone() } } else { .Joined { name, time: time.clone() } })
+    }
+    for end in [" Items identified", " Item identified"] {
+        if !said.ends_with(end) { continue }
+        let count = small(said[0..said.len() - end.len()]) ?? return .None
+        return .Some(.Identified { count, time: time.clone() })
+    }
+    .None
+}
+
+/// Lines the game writes for itself, after "] ".
+fn internal(body: str, time: str) -> Option<Event> {
+    if body.starts_with("Connected to ") && body.contains(".login.") { return .Some(.Login { time: time.clone() }) }
+    if body == "[ENGINE] Done" { return .Some(.Quit { time: time.clone() }) }
+    if body.contains("response: Squire_RareKillResponse") { return .Some(.RareKill { time: time.clone() }) }
+    let taken = body.starts_with("Successfully allocated passive skill id: ")
+    if taken || body.starts_with("Successfully unallocated passive skill id: ") {
+        let id = between(body, "skill id: ", ", name: ") ?? return .None
+        let at = body.find(", name: ") catch { NotFound => return .None }
+        return .Some(.Passive { id, name: body[at + 8..body.len()].trim().clone(), taken, time: time.clone() })
+    }
+    .None
+}
+
 /// The event in one log line, if there is one.
 pub fn parse(line: str) -> Option<Event> {
     if between(line, "Generating level ", " area \"") is .Some(lv) {
@@ -67,7 +120,12 @@ pub fn parse(line: str) -> Option<Event> {
         let level = small(line[at + 15..line.len()]) ?? return .None
         return .Some(.LevelUp { name, class, level, time: stamp(line) })
     }
-    .None
+    let at = line.find("] ") catch { NotFound => return .None }
+    let body = line[at + 2..line.len()].trim()
+    let time = stamp(line)
+    if time.is_empty() { return .None }
+    if body.starts_with(": ") { return notice(body[2..body.len()], time) }
+    internal(body, time)
 }
 
 /// Splits `chunk` into whole lines, keeping an unfinished last line for the next read.
@@ -84,10 +142,11 @@ pub fn Tail.feed(mut t: Tail, chunk: str) -> Vec<Event> {
     out
 }
 
-/// Opens the log and returns the events already in it, oldest first.
-pub fn open(path: str) -> (Tail, Vec<Event>) needs { std.sys.Fs } fails { std.sys.IoError } {
+/// Opens the log and returns the events already in it, oldest first: all of them, or just those in
+/// its last `CATCH_UP_BYTES`.
+pub fn open(path: str, whole: bool = false) -> (Tail, Vec<Event>) needs { std.sys.Fs } fails { std.sys.IoError } {
     let size = std.sys.Fs.stat(path)?.len
-    let t = Tail { path: path.clone(), pos: if size > CATCH_UP_BYTES { size - CATCH_UP_BYTES } else { 0 } }
+    let t = Tail { path: path.clone(), pos: if !whole && size > CATCH_UP_BYTES { size - CATCH_UP_BYTES } else { 0 } }
     let all: Vec<Event> = []
     while t.pos < size {
         for e in t.poll()? { all.push(e.clone()) }

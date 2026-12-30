@@ -1,0 +1,43 @@
+namespace waystone.appearance_tests
+
+fn show(s: waystone.State, mut v: ui.View<waystone.Msg>) { waystone.draw(.Main, s, mut v) }
+priv fn react(mut s: waystone.State, move msg: waystone.Msg, move cmds: ui.Cmds<waystone.Msg>) -> ui.Cmds<waystone.Msg> {
+    waystone.update(mut s, move msg, mut cmds)
+    move cmds
+}
+
+fn click(mut scene: ui.Scene<waystone.Msg>, mut s: waystone.State, mut shell: ui.Window, id: ui.Id) -> bool {
+    let _ = scene.step_with(s, mut shell, ui.OutlineText {}, show)
+    let .Some(r) = scene.rect_of(id) else { return false }
+    let x = r.x + r.w * 0.5
+    let y = r.y + r.h * 0.5
+    scene.input_with(mut s, .Move { x, y }, show, react)
+    let _ = scene.step_with(s, mut shell, ui.OutlineText {}, show)
+    scene.input_with(mut s, .Down { x, y }, show, react)
+    scene.input_with(mut s, .Up { x, y }, show, react)
+    let _ = scene.step_with(s, mut shell, ui.OutlineText {}, show)
+    true
+}
+
+test "picking an accent and turning glass off" {
+    let s = waystone.State {}
+    let scene = ui.Scene.open<waystone.Msg>(1024, 760.0, 900.0)
+    scene.prefer(.Instant)
+    let shell = ui.Window.headless(.Dark)
+    let all = ui.key("all")
+    assert click(mut scene, mut s, mut shell, all.child("root").child("side").child("style"))
+    assert s.styling
+    let panel = all.child("styling").child("place").child("panel")
+    assert click(mut scene, mut s, mut shell, panel.child("colors").child("Purple"))
+    assert s.accent == .Purple && s.styling
+    assert click(mut scene, mut s, mut shell, panel.child("glass"))
+    assert !s.glass && s.styling
+    scene.input_with(mut s, .Down { x: 600.0, y: 300.0 }, show, react)
+    scene.input_with(mut s, .Up { x: 600.0, y: 300.0 }, show, react)
+    assert !s.styling && s.screen == .Campaign
+}
+
+test "every accent keeps its name" {
+    for a in waystone.theme.ACCENTS { assert waystone.theme.accent_named(a.title()) == a }
+    assert waystone.theme.accent_named("nonsense") == .Blue
+}

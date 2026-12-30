@@ -122,7 +122,7 @@ priv fn has_input(s: State) -> bool {
     }
 }
 
-pub fn draw(s: State, mut v: ui.View<waystone.Msg>) {
+pub fn draw(tint: waystone.theme.Accent, s: State, mut v: ui.View<waystone.Msg>) {
     v.col("search", ui.Box { h: .Fill, gap: 12.0 }) { mut v =>
         v.row("tools", ui.Box { gap: 12.0, align: .Center }) { mut v =>
             let on: u64 = if s.mode == .Vendor { 0 } else { 1 }
@@ -132,15 +132,15 @@ pub fn draw(s: State, mut v: ui.View<waystone.Msg>) {
             v.space()
             filter_field(s, mut v)
         }
-        result_card(s, mut v)
+        result_card(tint, s, mut v)
         match s.mode {
-            .Vendor => vendor_options(s, mut v)
-            .Relics => relic_options(s, mut v)
+            .Vendor => vendor_options(tint, s, mut v)
+            .Relics => relic_options(tint, s, mut v)
         }
     }
 }
 
-priv fn result_card(s: State, mut v: ui.View<waystone.Msg>) {
+priv fn result_card(tint: waystone.theme.Accent, s: State, mut v: ui.View<waystone.Msg>) {
     let out = result(s)
     let n = waystone.search_text.length(out)
     let over = n > waystone.search_text.LIMIT
@@ -167,9 +167,9 @@ priv fn result_card(s: State, mut v: ui.View<waystone.Msg>) {
         v.row("actions", ui.Box { gap: 8.0, align: .Center }) { mut v =>
             v.text("count", "$n of ${waystone.search_text.LIMIT} characters", count)
             v.space()
-            push_button(mut v, "clear", "Clear", false, has_input(s), .Search { msg: .Clear })
+            push_button(tint, mut v, "clear", "Clear", false, has_input(s), .Search { msg: .Clear })
             let label = if s.show_copied { "Copied" } else { "Copy" }
-            push_button(mut v, "copy", label, true, !out.is_empty(), .Search { msg: .Copy })
+            push_button(tint, mut v, "copy", label, true, !out.is_empty(), .Search { msg: .Copy })
         }
     }
 }

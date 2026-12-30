@@ -2,7 +2,7 @@
 namespace waystone
 
 @derive(Copy, Eq, Show)
-pub enum Screen { Campaign, Experience, Timer, Search, Prices }
+pub enum Screen { Campaign, Character, Experience, Timer, Search, Prices }
 
 @derive(Copy, Eq, Show)
 pub enum Win { Main, Float }
@@ -15,7 +15,11 @@ pub enum Msg {
     ToggleOnTop
     Quit
     Campaign { msg: waystone.campaign.Msg }
+    Character { msg: waystone.character.Msg }
     Experience { msg: waystone.experience.Msg }
+    ToggleStyling
+    PickAccent { accent: waystone.theme.Accent }
+    ToggleGlass
     Timer { msg: waystone.timer.Msg }
     Search { msg: waystone.search.Msg }
     Prices { msg: waystone.prices.Msg }
@@ -27,6 +31,13 @@ pub struct State {
     pub on_top: bool = false
     /// macOS's Reduce Motion setting: things fade but don't move.
     pub less_motion: bool = false
+    /// macOS's Reduce Transparency setting: no glass.
+    pub less_glass: bool = false
+    pub accent: waystone.theme.Accent = .Blue
+    /// The sidebar is see-through.
+    pub glass: bool = true
+    /// The Appearance popover is open.
+    pub styling: bool = false
     /// Set by `Poll`; the main loop reads the log, since callbacks can't do IO.
     pub poll_due: bool = false
     pub log_found: bool = false
@@ -35,6 +46,7 @@ pub struct State {
     /// player set by hand stays put.
     pub seen: str = ""
     pub campaign: waystone.campaign.State = waystone.campaign.State {}
+    pub character: waystone.character.State = waystone.character.State {}
     pub experience: waystone.experience.State = waystone.experience.State {}
     pub timer: waystone.timer.State = waystone.timer.State {}
     pub search: waystone.search.State = waystone.search.State {}
@@ -44,7 +56,9 @@ pub struct State {
 fn demo(screen: Screen) -> State {
     State {
         screen
+        glass: false
         campaign: waystone.campaign.demo()
+        character: waystone.character.demo()
         experience: waystone.experience.demo()
         timer: waystone.timer.demo()
         search: waystone.search.demo()
@@ -52,11 +66,12 @@ fn demo(screen: Screen) -> State {
     }
 }
 
-pub const SCREENS: [Screen; 5] = [.Campaign, .Experience, .Timer, .Search, .Prices]
+pub const SCREENS: [Screen; 6] = [.Campaign, .Character, .Experience, .Timer, .Search, .Prices]
 
 pub fn Screen.title(s: Screen) -> str {
     match s {
         .Campaign => "Campaign"
+        .Character => "Character"
         .Experience => "Experience"
         .Timer => "Timer"
         .Search => "Item Search"
@@ -67,6 +82,7 @@ pub fn Screen.title(s: Screen) -> str {
 pub fn Screen.symbol(s: Screen) -> str {
     match s {
         .Campaign => "map.fill"
+        .Character => "person.fill"
         .Experience => "chart.bar.fill"
         .Timer => "stopwatch.fill"
         .Search => "magnifyingglass.circle.fill"
@@ -78,7 +94,7 @@ priv const SIDEBAR_W: f32 = 184.0
 priv const ROW_H: f32 = 30.0
 priv const ROW_GAP: f32 = 2.0
 
-priv fn sidebar_row(mut v: ui.View<Msg>, s: Screen, on: bool, note: str) {
+priv fn sidebar_row(tint: theme.Accent, mut v: ui.View<Msg>, s: Screen, on: bool, note: str, quiet: ui.Color) {
     let st = v.style(ui.Style {
         bg: .Some(ui.Color.clear()), hover_bg: .Some(if on { ui.Color.clear() } else { theme.hover_bg() })
         radius: 6.0, corners: .Squircle, pad: ui.Insets.xy(8.0, 0.0)
@@ -86,11 +102,11 @@ priv fn sidebar_row(mut v: ui.View<Msg>, s: Screen, on: bool, note: str) {
     let ink = if on { ui.Color.srgb(255, 255, 255, 1.0) } else { theme.ink() }
     let label = v.style(theme.text(13.0, ui.FACE_REGULAR, ink))
     v.row(s.title(), ui.Box { h: .Fixed { pt: ROW_H }, gap: 8.0, align: .Center, style: st }) { mut v =>
-        v.system_symbol("i", s.symbol(), 18.0, 13.0, ui.FACE_MEDIUM, .Color { color: if on { ink } else { theme.accent_ink() } })
+        v.system_symbol("i", s.symbol(), 18.0, 13.0, ui.FACE_MEDIUM, .Color { color: if on { ink } else { theme.accent_ink(tint) } })
         v.text("t", s.title(), label)
         if !note.is_empty() {
             v.space()
-            v.text("n", note, v.style(theme.text(12.0, ui.FACE_REGULAR, if on { ink } else { theme.muted() })))
+            v.text("n", note, v.style(theme.text(12.0, ui.FACE_REGULAR, if on { ink } else { quiet })))
         }
     }
     v.on_click(.Go { screen: s })
@@ -101,14 +117,75 @@ fn xp_note(s: State) -> str {
     if waystone.experience.pill(s.experience) is .Some(p) { "${p.percent}%" } else { "" }
 }
 
+/// Whether the sidebar is glass right now.
+pub fn see_through(s: State) -> bool { s.glass && !s.less_glass }
+
+priv const SWATCH: f32 = 22.0
+
+/// The popover over the sidebar's foot: accent colors and glass.
+priv fn styling(mut v: ui.View<Msg>, s: State) {
+    let layer = v.style(ui.Style { overlay: true, fade_exit: true })
+    let clear = v.style(ui.Style { bg: .Some(ui.Color.clear()), hover_bg: .Some(ui.Color.clear()), pressed_bg: .Some(ui.Color.clear()) })
+    let panel = v.style(ui.Style { pad: ui.Insets.all(14.0), enter_dy: 6.0, ..theme.menu_panel() })
+    let head = v.style(theme.text(13.0, ui.FACE_SEMIBOLD, theme.ink()))
+    let body = v.style(theme.text(13.0, ui.FACE_REGULAR, theme.ink()))
+    let small = v.style(theme.text(11.0, ui.FACE_REGULAR, theme.muted()))
+    v.key(.Escape, ui.Mods {}, .ToggleStyling)
+    v.stack("styling", ui.Box { h: .Fill, style: layer }) { mut v =>
+        v.button_box("away", "", .Fill, .Fill, clear, .ToggleStyling)
+        v.col("place", ui.Box { h: .Fill, w: .Hug, pad: ui.Insets { left: 10.0, top: 0.0, right: 0.0, bottom: 76.0 } }) { mut v =>
+            v.space()
+            v.col("panel", ui.Box { w: .Hug, gap: 10.0, style: panel }) { mut v =>
+                v.row("head", ui.Box { gap: 12.0, align: .Center }) { mut v =>
+                    v.text("t", "Accent color", head)
+                    v.space()
+                    v.text("n", s.accent.title(), small)
+                }
+                v.row("colors", ui.Box { w: .Hug, gap: 8.0 }) { mut v =>
+                    for a in theme.ACCENTS {
+                        let on = a == s.accent
+                        let ring = v.style(ui.Style {
+                            radius: SWATCH * 0.5, border_w: 2.0, border: .Some(if on { theme.ink() } else { ui.Color.clear() })
+                            hover_border: .Some(if on { theme.ink() } else { theme.muted() }), pad: ui.Insets.all(4.0)
+                        })
+                        let dot = v.style(ui.Style { bg: .Some(theme.accent_ink(a)), radius: SWATCH * 0.5 - 4.0 })
+                        v.col(a.title(), ui.Box { w: .Fixed { pt: SWATCH }, h: .Fixed { pt: SWATCH }, style: ring }) { mut v => v.rect("dot", ui.Box { h: .Fill, style: dot }) }
+                        v.on_click(.PickAccent { accent: a })
+                        v.describe(if on { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")
+                        v.describe_click_label(a.title())
+                    }
+                }
+                v.rect("line", ui.Box { h: .Fixed { pt: 1.0 }, style: v.style(ui.Style { bg: .Some(theme.lift(0.24)) }) })
+                v.row("glass", ui.Box { gap: 12.0, align: .Center }) { mut v =>
+                    v.text("t", "Glass sidebar", body)
+                    v.space()
+                    let on = see_through(s)
+                    let track = v.style(ui.Style { bg: .Some(if on { theme.accent(s.accent) } else { theme.lift(0.30) }), radius: 9.0, pad: ui.Insets.all(2.0), animate: true })
+                    let knob = v.style(ui.Style { bg: .Some(ui.Color.srgb(255, 255, 255, 1.0)), radius: 7.0 })
+                    v.row("switch", ui.Box { w: .Fixed { pt: 32.0 }, h: .Fixed { pt: 18.0 }, style: track }) { mut v =>
+                        if on { v.space() }
+                        v.rect("knob", ui.Box { w: .Fixed { pt: 14.0 }, h: .Fixed { pt: 14.0 }, style: knob })
+                    }
+                }
+                v.on_click(.ToggleGlass)
+                v.describe_switch(see_through(s))
+                if s.less_glass { v.text("why", "Off because Reduce transparency is on in macOS.", small) }
+            }
+        }
+    }
+}
+
 pub fn draw(_w: Win, s: State, mut v: ui.View<Msg>) {
-    let root = v.style(ui.Style { bg: .Some(theme.window_bg()) })
-    let side = v.style(ui.Style { bg: .Some(theme.sidebar_bg()), pad: ui.Insets { left: 10.0, top: 52.0, right: 10.0, bottom: 10.0 } })
-    let page = v.style(ui.Style { pad: ui.Insets { left: 24.0, top: 18.0, right: 24.0, bottom: 24.0 } })
+    let root = v.style(ui.Style {})
+    let side = v.style(ui.Style { bg: .Some(theme.sidebar_bg(see_through(s))), pad: ui.Insets { left: 10.0, top: 52.0, right: 10.0, bottom: 10.0 } })
+    let page = v.style(ui.Style { bg: .Some(theme.window_bg()), pad: ui.Insets { left: 24.0, top: 18.0, right: 24.0, bottom: 0.0 } })
     let h1 = v.style(theme.text(22.0, ui.FACE_BOLD, theme.ink()))
-    let mark = v.style(ui.Style { bg: .Some(theme.accent()), radius: 6.0, corners: .Squircle, transition: .Curve(motion.SNAP.enter) })
+    // Glass can turn out bright, so nothing over it is muted.
+    let quiet = if see_through(s) { theme.ink() } else { theme.muted() }
+    let mark = v.style(ui.Style { bg: .Some(theme.accent(s.accent)), radius: 6.0, corners: .Squircle, transition: .Curve(motion.SNAP.enter) })
     let arrive = v.style(ui.Style { fade_enter: true, enter_dy: 6.0 })
     v.key(.Hotkey { id: HOTKEY_TOGGLE }, ui.Mods {}, .ToggleWindow)
+    v.stack("all", ui.Box { h: .Fill }) { mut v =>
     v.row("root", ui.Box { h: .Fill, style: root }) { mut v =>
         v.col("side", ui.Box { w: .Fixed { pt: SIDEBAR_W }, h: .Fill, gap: 2.0, style: side }) { mut v =>
             v.stack("nav", ui.Box {}) { mut v =>
@@ -121,14 +198,19 @@ pub fn draw(_w: Win, s: State, mut v: ui.View<Msg>) {
                     v.rect("mark", ui.Box { h: .Fixed { pt: ROW_H }, style: mark })
                 }
                 v.col("rows", ui.Box { gap: ROW_GAP }) { mut v =>
-                    for x in SCREENS { sidebar_row(mut v, x, x == s.screen, if x == .Experience { xp_note(s) } else { "" }) }
+                    for x in SCREENS { sidebar_row(s.accent, mut v, x, x == s.screen, if x == .Experience { xp_note(s) } else { "" }, quiet) }
                 }
             }
             v.space()
             let foot = v.style(ui.Style { hover_bg: .Some(theme.hover_bg()), bg: .Some(ui.Color.clear()), radius: 6.0, corners: .Squircle, pad: ui.Insets.xy(8.0, 6.0) })
-            let small = v.style(theme.text(12.0, ui.FACE_REGULAR, theme.muted()))
+            let small = v.style(theme.text(12.0, ui.FACE_REGULAR, quiet))
+            v.row("style", ui.Box { gap: 8.0, align: .Center, style: foot }) { mut v =>
+                v.system_symbol("i", "paintpalette.fill", 18.0, 12.0, ui.FACE_MEDIUM, .Color { color: quiet })
+                v.text("t", "Appearance", small)
+            }
+            v.on_click(.ToggleStyling)
             v.row("ontop", ui.Box { gap: 8.0, align: .Center, style: foot }) { mut v =>
-                v.system_symbol("i", "pin.fill", 18.0, 12.0, ui.FACE_MEDIUM, .Color { color: if s.on_top { theme.accent_ink() } else { theme.muted() } })
+                v.system_symbol("i", "pin.fill", 18.0, 12.0, ui.FACE_MEDIUM, .Color { color: if s.on_top { theme.accent_ink(s.accent) } else { quiet } })
                 v.text("t", if s.on_top { "On top of game" } else { "Keep on top" }, small)
             }
             v.on_click(.ToggleOnTop)
@@ -138,14 +220,17 @@ pub fn draw(_w: Win, s: State, mut v: ui.View<Msg>) {
             v.col(s.screen.title(), ui.Box { h: .Fill, gap: 16.0, style: arrive }) { mut v =>
                 v.text("title", s.screen.title(), h1)
                 match s.screen {
-                    .Campaign => waystone.campaign.draw(s.campaign, mut v)
-                    .Experience => waystone.experience.draw(s.experience, mut v)
-                    .Timer => waystone.timer.draw(s.timer, mut v)
-                    .Search => waystone.search.draw(s.search, mut v)
-                    .Prices => waystone.prices.draw(s.prices, mut v)
+                    .Campaign => waystone.campaign.draw(s.accent, s.campaign, mut v)
+                    .Character => waystone.character.draw(s.accent, s.character, mut v)
+                    .Experience => waystone.experience.draw(s.accent, s.experience, mut v)
+                    .Timer => waystone.timer.draw(s.accent, s.timer, mut v)
+                    .Search => waystone.search.draw(s.accent, s.search, mut v)
+                    .Prices => waystone.prices.draw(s.accent, s.prices, mut v)
                 }
             }
         }
+    }
+    if s.styling { styling(mut v, s) }
     }
 }
 
@@ -157,6 +242,10 @@ pub fn update(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
         .ToggleOnTop => s.on_top = !s.on_top
         .Quit => cmds.quit()
         .Campaign { msg } => waystone.campaign.update(mut s.campaign, move msg, mut cmds)
+        .ToggleStyling => s.styling = !s.styling
+        .PickAccent { accent } => s.accent = accent
+        .ToggleGlass => s.glass = !s.glass
+        .Character { msg } => waystone.character.update(mut s.character, move msg)
         .Experience { msg } => waystone.experience.update(mut s.experience, move msg, mut cmds)
         .Timer { msg } => waystone.timer.update(mut s.timer, move msg, mut cmds)
         .Search { msg } => waystone.search.update(mut s.search, move msg, mut cmds)
@@ -184,7 +273,7 @@ pub fn shell(s: State, mut sh: ui.app.Shell<Win, Msg>) {
 
 /// What Waystone itself remembers between launches.
 @derive(std.Json)
-struct Saved { who: waystone.who.Roster, seen: str, on_top: bool = false }
+struct Saved { who: waystone.who.Roster, seen: str, on_top: bool = false, accent: str = "Blue", glass: bool = true }
 
 /// Hands one log event to every screen. Party members' level-ups stop here.
 pub fn deliver(mut s: State, e: waystone.log.Event, catchup: bool) needs { std.sys.Clock } {
@@ -247,9 +336,10 @@ fn saved_parts(s: State) -> Vec<(str, str)> {
         ("campaign.json", waystone.campaign.to_json(s.campaign)),
         ("search.json", waystone.search.to_json(s.search)),
         ("experience.json", waystone.experience.to_json(s.experience)),
+        ("journal.json", waystone.journal.to_json(s.character.journal)),
         ("prices.json", waystone.prices.to_json(s.prices)),
         ("timer.json", waystone.timer.to_json(s.timer)),
-        ("app.json", std.json.encode(Saved { who: s.who.clone(), seen: s.seen.clone(), on_top: s.on_top })),
+        ("app.json", std.json.encode(Saved { who: s.who.clone(), seen: s.seen.clone(), on_top: s.on_top, accent: s.accent.title(), glass: s.glass })),
     ]
 }
 
@@ -257,12 +347,15 @@ fn restore_all(mut s: State, dir: str) needs { std.sys.Fs } {
     waystone.campaign.restore(mut s.campaign, saved_text(dir, "campaign.json"))
     waystone.search.restore(mut s.search, saved_text(dir, "search.json"))
     waystone.experience.restore(mut s.experience, saved_text(dir, "experience.json"))
+    waystone.journal.restore(mut s.character.journal, saved_text(dir, "journal.json"))
     waystone.prices.restore(mut s.prices, saved_text(dir, "prices.json"))
     waystone.timer.restore(mut s.timer, saved_text(dir, "timer.json"))
     let app = std.json.decode<Saved>(saved_text(dir, "app.json")) catch { _ => return }
     s.who = app.who.clone()
     s.seen = app.seen.clone()
     s.on_top = app.on_top
+    s.accent = theme.accent_named(app.accent)
+    s.glass = app.glass
 }
 
 /// A saved file's text, or "" when there is none yet; every `restore` ignores "".
@@ -294,12 +387,14 @@ fn live(net: waystone.ninja_fetch.Net, trial: Option<Trial>) needs { std.sys.Clo
     let log = if trial is .Some(t) { t.log.clone() } else { log_path() }
     let end_ms = if trial is .Some(t) { wall_ms() + t.ms } else { 0 }
     if trial.is_some() { s.screen = .Prices }
-    s.less_motion = wants_less_motion()
+    s.less_motion = wants("reduceMotion")
+    s.less_glass = wants("reduceTransparency")
     let _ = load_data(mut s, data_dir())
     restore_all(mut s, dir)
     let last = saved_parts(s)
     let tail = waystone.log.Tail { path: log }
     let hooked: Option<Win> = .None
+    let glassy: Option<(Win, bool)> = .None
     waystone.timer.tick(mut s.timer, wall_ms())
     while (r.next(mut s, shell, draw) { mut st, move msg, mut cmds =>
         waystone.timer.tick(mut st.timer, wall_ms())
@@ -310,6 +405,11 @@ fn live(net: waystone.ninja_fetch.Net, trial: Option<Trial>) needs { std.sys.Clo
         if hooked != .Some(win) && r.is_open(win) {
             let _ = r.with_window(win) { mut w => hotkeys(mut w) }
             hooked = .Some(win)
+        }
+        let look = (win, see_through(s))
+        if glassy != .Some(look) && r.is_open(win) {
+            let _ = r.with_window(win) { mut w => let _ = w.set_glass(if look.1 { theme.window_glass() } else { ui.GlassKnobs.off() }) }
+            glassy = .Some(look)
         }
         if s.poll_due {
             s.poll_due = false
@@ -340,9 +440,9 @@ fn live(net: waystone.ninja_fetch.Net, trial: Option<Trial>) needs { std.sys.Clo
     save_changed(s, dir, mut last)
 }
 
-/// Whether Reduce Motion is on in macOS's Accessibility settings. Read once, when Waystone opens.
-fn wants_less_motion() -> bool needs { std.sys.Process } {
-    let out = std.sys.Process.run(std.sys.argv_command(["/usr/bin/defaults", "read", "com.apple.universalaccess", "reduceMotion"])) catch { _ => return false }
+/// Whether a macOS Accessibility setting is on. Read once, when Waystone opens.
+fn wants(setting: str) -> bool needs { std.sys.Process } {
+    let out = std.sys.Process.run(std.sys.argv_command(["/usr/bin/defaults", "read", "com.apple.universalaccess", setting.clone()])) catch { _ => return false }
     out.stdout.starts_with("1")
 }
 
@@ -356,8 +456,11 @@ fn hotkeys(mut w: ui.Window) needs { ui.WindowHost } {
 /// Reads new log lines into the screens. Returns whether anything changed.
 fn follow(mut tail: waystone.log.Tail, mut s: State) -> bool needs { std.sys.Clock, std.sys.Fs } {
     if !s.log_found {
-        let (t, old) = waystone.log.open(tail.path) catch { _ => return false }
+        // The first time, the journal wants the whole log.
+        let known = s.character.journal.seen.clone()
+        let (t, old) = waystone.log.open(tail.path, known.is_empty()) catch { _ => return false }
         let seen = s.seen.clone()
+        for e in old { if e.time() > known { s.character.journal.note(e) } }
         for e in old { if e.time() > seen { deliver(mut s, e, true) } }
         waystone.timer.caught_up(mut s.timer)
         s.log_found = true
@@ -368,13 +471,13 @@ fn follow(mut tail: waystone.log.Tail, mut s: State) -> bool needs { std.sys.Clo
     if s.campaign.progress.cur < s.campaign.route.len() {
         s.timer.act_hint = s.campaign.route.stops[s.campaign.progress.cur].act.to_u32() + 1
     }
-    for e in fresh { deliver(mut s, e, false) }
+    for e in fresh { s.character.journal.note(e); deliver(mut s, e, false) }
     !fresh.is_empty()
 }
 
 /// `--probe-log`: reads the real log once and prints totals, never names.
 fn probe() -> u8 needs { std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
-    let (_t, all) = waystone.log.open(log_path()) catch { _ => return 1 }
+    let (_t, all) = waystone.log.open(log_path(), true) catch { _ => return 1 }
     let areas: u64 = 0
     let zones: u64 = 0
     let levels: u64 = 0
@@ -384,12 +487,20 @@ fn probe() -> u8 needs { std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Process
             .Area { .. } => areas += 1
             .Zone { .. } => zones += 1
             .LevelUp { level, .. } => { levels += 1; last = level }
+            _ => {}
         }
     }
     let s = State {}
     let bad = load_data(mut s, data_dir())
     for e in all { deliver(mut s, e, true) }
     let stop = s.campaign.route.zone(s.campaign.progress.cur).name.clone()
+    let j = waystone.journal.Journal {}
+    for e in all { j.note(e) }
+    let size = waystone.journal.to_json(j).len()
+    for l in j.lives {
+        std.sys.Stdio.write_out("${l.class} ${l.level}: ${l.secs() / 60} min, in town ${l.rest_secs() / 60}, deaths ${l.deaths()}, passives ${l.picks.len()}, refunded ${l.refunds}, trades ${l.trades}, identified ${l.identified}, rares ${l.rares}\n") catch { _ => return 1 }
+    }
+    std.sys.Stdio.write_out("journal: ${j.lives.len()} characters, ${j.friends.len()} others, $size bytes, sure ${j.sure}\n") catch { _ => return 1 }
     let mine = match s.who.current() { .Some(c) => "${c.class} ${c.level}", .None => "nobody" }
     std.sys.Stdio.write_out("replayed: at $stop, player $mine, area level ${s.experience.area_level}, in town ${s.experience.resting}, failed loads ${bad.len()}\n") catch { _ => return 1 }
     std.sys.Stdio.write_out("data ${data_dir()}\nareas $areas, zones $zones, level-ups $levels, last level $last\n") catch { _ => return 1 }

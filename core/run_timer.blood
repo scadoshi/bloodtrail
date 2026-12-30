@@ -289,7 +289,7 @@ priv fn digits(b: Vec<u8>, from_ix: u64, n: u64) -> Option<u32> {
 }
 
 /// The stamp as seconds since 1970, read as if it were UTC.
-priv fn civil_seconds(stamp: str) -> Option<i64> {
+pub fn civil_seconds(stamp: str) -> Option<i64> {
     let b = std.bytes.of_str(stamp)
     if b.len() < 19 { return .None }
     if b[4] != '/' || b[7] != '/' || b[10] != ' ' || b[13] != ':' || b[16] != ':' { return .None }

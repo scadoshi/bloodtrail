@@ -39,3 +39,24 @@ test "follows a growing file and survives it being cleared" {
         assert t.poll()?.len() == 1
     }
 }
+
+test "reads deaths, joins, passives, trades and the game closing" {
+    let head = "2026/12/30 12:28:17 3366167938 fb80d93e [INFO Client 1674] "
+    let .Some(.Slain { name, .. }) = parse("$head: Someone has been slain.") else { assert false; return }
+    assert name == "Someone"
+    assert parse("$head: Someone has joined the area.") is .Some(.Joined { .. })
+    let .Some(.Passive { id, name: what, taken, .. }) = parse("${head}Successfully unallocated passive skill id: cold39__, name: Echoing Frost") else { assert false; return }
+    assert id == "cold39__" && what == "Echoing Frost" && !taken
+    let .Some(.Identified { count, .. }) = parse("$head: 7 Items identified") else { assert false; return }
+    assert count == 7
+    assert parse("$head: Trade accepted.") is .Some(.Trade { .. })
+    assert parse("${head}Connected to sjc.login.pathofexile2.com in 18ms.") is .Some(.Login { .. })
+    assert parse("${head}[ENGINE] Done") is .Some(.Quit { .. })
+    assert parse("${head}No NPC found for CharacterAudioEvents response: Squire_RareKillResponse_Random") is .Some(.RareKill { .. })
+}
+
+test "player chat can't fake a death" {
+    let head = "2026/12/30 12:28:17 3366167938 fb80d93e [INFO Client 1674] "
+    assert parse("$head#Someone: Mine has been slain.") is .None
+    assert parse("$head%Someone: Trade accepted.") is .None
+}

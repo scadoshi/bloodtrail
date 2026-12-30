@@ -167,6 +167,6 @@ pub fn on_log(mut s: State, e: waystone.log.Event, catchup: bool) {
             if s.route.stop_for(s.progress.cur, name, catchup) is .Some(i) { s.go(i) }
         }
         .LevelUp { level, .. } => s.player_level = .Some(level)
-        .Area { .. } => {}
+        _ => {}
     }
 }

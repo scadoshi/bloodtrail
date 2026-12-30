@@ -1,0 +1,320 @@
+/// What the game log says about each of the player's characters: time, deaths, passives, trades.
+namespace waystone.journal
+
+@derive(std.Json)
+pub struct Place {
+    /// The game's own name for the area, like "G1_4".
+    pub id: str
+    pub name: str = ""
+    pub level: u32 = 0
+    pub secs: u64 = 0
+    pub visits: u64 = 0
+    pub deaths: u64 = 0
+}
+
+/// Reaching `level`, after `secs` of play.
+@derive(std.Json)
+pub struct Mark { pub level: u32, pub secs: u64 }
+
+@derive(std.Json)
+pub struct Pick { pub id: str, pub name: str }
+
+/// One character. Also the buffer for events whose character isn't known yet.
+@derive(std.Json)
+pub struct Life {
+    pub name: str = ""
+    pub class: str = ""
+    pub level: u32 = 0
+    pub places: Vec<Place> = []
+    pub marks: Vec<Mark> = []
+    /// Passives held now, oldest first.
+    pub picks: Vec<Pick> = []
+    /// Refunds of passives picked before this buffer began. Always empty on a known character.
+    pub returned: Vec<str> = []
+    pub refunds: u64 = 0
+    pub trades: u64 = 0
+    pub identified: u64 = 0
+    /// Rare monsters killed. The game logs only some of them.
+    pub rares: u64 = 0
+}
+
+/// Where the player is, and since when. `since` moves up each time the time so far is counted.
+@derive(std.Json)
+pub struct Visit { pub id: str, pub since: str, pub named: bool = false }
+
+@derive(std.Json)
+pub struct Journal {
+    pub lives: Vec<Life> = []
+    /// What has happened since the login, until it's clear who is playing.
+    pub pending: Life = Life {}
+    /// The character being played, or the last one that was.
+    pub me: str = ""
+    /// This login's character is known. It can't change without another login.
+    pub sure: bool = false
+    /// This login began in the first zone, so it's a new character.
+    pub fresh: bool = false
+    /// Everyone who has joined the player's area. Their deaths and levels don't count.
+    pub friends: Vec<str> = []
+    pub here: Option<Visit> = .None
+    pub seen: str = ""
+}
+
+/// Where every new character starts.
+const FIRST_ZONE: str = "G1_1"
+/// The most a stay can add when the game went away without saying it was closing.
+const LOST_SECS: u64 = 1800
+
+pub fn is_rest(id: str) -> bool { waystone.xp.is_rest_area(id) }
+
+pub fn Life.secs(l: Life) -> u64 {
+    let n: u64 = 0
+    for p in l.places { n += p.secs }
+    n
+}
+
+pub fn Life.rest_secs(l: Life) -> u64 {
+    let n: u64 = 0
+    for p in l.places { if is_rest(p.id) { n += p.secs } }
+    n
+}
+
+pub fn Life.deaths(l: Life) -> u64 {
+    let n: u64 = 0
+    for p in l.places { n += p.deaths }
+    n
+}
+
+fn Life.place(mut l: Life, id: str) -> u64 {
+    for i in 0..l.places.len() { if l.places[i].id == id { return i } }
+    l.places.push(Place { id: id.clone() })
+    l.places.len() - 1
+}
+
+fn Life.refund(mut l: Life, id: str) -> bool {
+    let i = l.picks.len()
+    while i > 0 {
+        i -= 1
+        if l.picks[i].id == id { let _ = l.picks.remove(i) catch { _ => return false }; return true }
+    }
+    false
+}
+
+/// Adds what's in `more`, which happened after everything in `l`.
+fn Life.add(mut l: Life, more: Life) {
+    for p in more.places {
+        let i = l.place(p.id)
+        if !p.name.is_empty() { l.places[i].name = p.name.clone() }
+        if p.level > 0 { l.places[i].level = p.level }
+        l.places[i].secs += p.secs
+        l.places[i].visits += p.visits
+        l.places[i].deaths += p.deaths
+    }
+    for id in more.returned { let _ = l.refund(id) }
+    for k in more.picks { l.picks.push(k.clone()) }
+    l.refunds += more.refunds
+    l.trades += more.trades
+    l.identified += more.identified
+    l.rares += more.rares
+}
+
+fn Journal.find(j: Journal, name: str) -> Option<u64> {
+    for i in 0..j.lives.len() { if j.lives[i].name == name { return .Some(i) } }
+    .None
+}
+
+fn Journal.is_friend(j: Journal, name: str) -> bool {
+    for f in j.friends { if f == name { return true } }
+    false
+}
+
+/// Moves what's pending into the player's character, once that's known.
+fn Journal.settle(mut j: Journal) {
+    if !j.sure { return }
+    let more = std.mem.replace(mut j.pending, Life {})
+    if j.find(j.me) is .Some(i) { j.lives[i].add(more) }
+}
+
+/// This login is `name`'s.
+fn Journal.claim(mut j: Journal, name: str) {
+    if j.find(name) is .None { j.lives.push(Life { name: name.clone() }) }
+    j.me = name.clone()
+    j.sure = true
+    j.fresh = false
+    j.settle()
+}
+
+/// Counts the time since the last call into the current area, up to `most` seconds.
+fn Journal.bank(mut j: Journal, until: str, most: u64) {
+    let .Some(v) = j.here.clone() else { return }
+    let .Some(a) = waystone.run_timer.civil_seconds(v.since) else { return }
+    let .Some(b) = waystone.run_timer.civil_seconds(until) else { return }
+    if b > a {
+        let i = j.pending.place(v.id)
+        j.pending.places[i].secs += std.num.min<u64>((b - a).to_u64(), most)
+    }
+    j.here = .Some(Visit { id: v.id.clone(), since: until.clone(), named: v.named })
+}
+
+const NO_LIMIT: u64 = 1_000_000_000
+
+pub fn Journal.note(mut j: Journal, e: waystone.log.Event) {
+    j.seen = e.time()
+    match e {
+        .Area { level, id, time } => {
+            j.bank(time, NO_LIMIT)
+            if !j.sure && id == FIRST_ZONE { j.fresh = true }
+            let i = j.pending.place(id)
+            j.pending.places[i].level = level
+            j.pending.places[i].visits += 1
+            j.here = .Some(Visit { id: id.clone(), since: time.clone() })
+        }
+        .Zone { name, .. } => {
+            let .Some(v) = j.here.clone() else { return }
+            if v.named { return }
+            let i = j.pending.place(v.id)
+            j.pending.places[i].name = name.clone()
+            j.here = .Some(Visit { id: v.id.clone(), since: v.since.clone(), named: true })
+        }
+        .LevelUp { name, class, level, time } => {
+            if j.is_friend(name) || (j.sure && j.me != name) { return }
+            j.bank(time, NO_LIMIT)
+            j.claim(name)
+            if j.find(name) is .Some(i) {
+                j.lives[i].class = class.clone()
+                j.lives[i].level = level
+                let secs = j.lives[i].secs()
+                j.lives[i].marks.push(Mark { level, secs })
+            }
+        }
+        .Slain { name, .. } => {
+            if j.is_friend(name) { return }
+            if !j.sure && j.find(name) is .Some(_) { j.claim(name) }
+            if if j.sure { j.me != name } else { !j.fresh } { return }
+            if j.here.clone() is .Some(v) {
+                let i = j.pending.place(v.id)
+                j.pending.places[i].deaths += 1
+            }
+        }
+        .Joined { name, .. } => {
+            if j.is_friend(name) { return }
+            j.friends.push(name.clone())
+            // Someone who joins you isn't you, so hand back what was counted as theirs.
+            if j.find(name) is .Some(i) {
+                let wrong = j.lives.remove(i) catch { _ => return }
+                if j.me == name {
+                    j.pending = move wrong
+                    j.pending.marks = []
+                    j.sure = false
+                    j.me = if j.lives.is_empty() { "" } else { j.lives[j.lives.len() - 1].name.clone() }
+                }
+            }
+        }
+        .Passive { id, name, taken, .. } => {
+            if taken { j.pending.picks.push(Pick { id: id.clone(), name: name.clone() }) }
+            else {
+                j.pending.refunds += 1
+                if !j.pending.refund(id) { j.pending.returned.push(id.clone()) }
+            }
+        }
+        .Trade { .. } => j.pending.trades += 1
+        .Identified { count, .. } => j.pending.identified += count.to_u64()
+        .RareKill { .. } => j.pending.rares += 1
+        .Login { time } => {
+            j.bank(time, LOST_SECS)
+            j.leave()
+        }
+        .Quit { time } => { j.bank(time, NO_LIMIT); j.here = .None }
+    }
+    j.settle()
+}
+
+/// Ends a login. One that never showed who was playing counts as the last character's, unless it
+/// was a new character that never leveled.
+fn Journal.leave(mut j: Journal) {
+    j.here = .None
+    if !j.fresh { j.sure = true }
+    j.settle()
+    j.sure = false
+    j.fresh = false
+    j.pending = Life {}
+}
+
+/// A character as it stands, with this login's events in it. An empty name is the current one.
+pub fn Journal.show(j: Journal, name: str) -> Option<Life> {
+    let who = if name.is_empty() { j.me.clone() } else { name.clone() }
+    let .Some(i) = j.find(who) else { return .None }
+    let l = j.lives[i].clone()
+    if who == j.me && !j.sure && !j.fresh { l.add(j.pending) }
+    .Some(move l)
+}
+
+/// Seconds each level took, as (level reached, seconds). Gaps in the log are left out.
+pub fn Life.pace(l: Life) -> Vec<(u32, u64)> {
+    let out: Vec<(u32, u64)> = []
+    for i in 1..l.marks.len() {
+        let (a, b) = (l.marks[i - 1].clone(), l.marks[i].clone())
+        if b.level == a.level + 1 && b.secs >= a.secs { out.push((b.level, b.secs - a.secs)) }
+    }
+    out
+}
+
+/// Time and deaths per act, as (act, seconds, deaths), towns included. Act 0 is everywhere else.
+pub fn Life.acts(l: Life) -> Vec<(u32, u64, u64)> {
+    let out: Vec<(u32, u64, u64)> = []
+    for act in [1u32, 2, 3, 4, 5, 6, 0] {
+        let secs: u64 = 0
+        let deaths: u64 = 0
+        for p in l.places {
+            if (waystone.run_timer.act_of(p.id) ?? 0) != act { continue }
+            secs += p.secs
+            deaths += p.deaths
+        }
+        if secs > 0 || deaths > 0 { out.push((act, secs, deaths)) }
+    }
+    out
+}
+
+/// The `most` places with the highest `score`, highest first. A score of 0 is left out.
+pub fn Life.top(l: Life, most: u64, score: |Place| -> u64) -> Vec<Place> {
+    let left: Vec<Place> = l.places.clone()
+    let out: Vec<Place> = []
+    while out.len() < most {
+        let best: u64 = 0
+        let at: u64 = 0
+        for i in 0..left.len() { let n = score(left[i]); if n > best { best = n; at = i } }
+        if best == 0 { break }
+        out.push(left.remove(at) catch { _ => break })
+    }
+    out
+}
+
+/// Passives held, grouped by name, most points first, as (name, points).
+pub fn Life.passives(l: Life) -> Vec<(str, u64)> {
+    let left: Vec<(str, u64)> = []
+    for p in l.picks {
+        let hit = false
+        for i in 0..left.len() { if left[i].0 == p.name { left[i].1 += 1; hit = true } }
+        if !hit { left.push((p.name.clone(), 1)) }
+    }
+    let out: Vec<(str, u64)> = []
+    while !left.is_empty() {
+        let at: u64 = 0
+        for i in 1..left.len() { if left[i].1 > left[at].1 { at = i } }
+        out.push(left.remove(at) catch { _ => break })
+    }
+    out
+}
+
+/// "3h 07m", "12m" or "40s".
+pub fn span(secs: u64) -> str {
+    let m = secs / 60
+    if m == 0 { return "${secs}s" }
+    if m < 60 { return "${m}m" }
+    "${m / 60}h ${if m % 60 < 10 { "0" } else { "" }}${m % 60}m"
+}
+
+pub fn to_json(j: Journal) -> str { std.json.encode(j) }
+
+pub fn restore(mut j: Journal, json: str) {
+    j = std.json.decode<Journal>(json) catch { _ => return }
+}

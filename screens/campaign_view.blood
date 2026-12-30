@@ -22,9 +22,9 @@ priv fn symbol(mut v: ui.View<waystone.Msg>, key: str, name: str, size: f32, ink
     v.system_symbol(key, name, size + 5.0, size, ui.FACE_MEDIUM, .Color { color: ink })
 }
 
-pub fn draw(s: State, mut v: ui.View<waystone.Msg>) {
+pub fn draw(tint: waystone.theme.Accent, s: State, mut v: ui.View<waystone.Msg>) {
     let width = v.width() - CHROME_W
-    let body = v.style(ui.Style { pad: ui.Insets { left: 0.0, top: 0.0, right: 0.0, bottom: 8.0 } })
+    let body = v.style(waystone.theme.page_scroll())
     if s.menu_open { v.key(.Escape, ui.Mods {}, send(.CloseMenu)) }
     v.stack("page", ui.Box { h: .Fill }) { mut v =>
         v.col("body", ui.Box { h: .Fill, gap: 16.0 }) { mut v =>
@@ -37,10 +37,10 @@ pub fn draw(s: State, mut v: ui.View<waystone.Msg>) {
                 }
                 v.scroll("campaign", ui.Box { h: .Fill, gap: 20.0, style: body }) { mut v =>
                     if s.shown() is .Some(i) {
-                        hero(mut v, s, i, width)
-                        zone_list(mut v, s, i, width)
-                        power_ups(mut v, s, i, width)
-                        route_steps(mut v, s, i, width)
+                        hero(tint, mut v, s, i, width)
+                        zone_list(tint, mut v, s, i, width)
+                        power_ups(tint, mut v, s, i, width)
+                        route_steps(tint, mut v, s, i, width)
                         tips(mut v, s, i, width)
                         up_next(mut v, s, i)
                     } else {
@@ -49,7 +49,7 @@ pub fn draw(s: State, mut v: ui.View<waystone.Msg>) {
                 }
             }
         }
-        if s.menu_open { more_menu(mut v, s, width) }
+        if s.menu_open { more_menu(tint, mut v, s, width) }
     }
 }
 
@@ -57,7 +57,7 @@ priv const MENU_BUTTON_W: f32 = 28.0
 priv const MENU_W: f32 = 236.0
 
 /// The page's menu, below its button. A click anywhere else closes it.
-priv fn more_menu(mut v: ui.View<waystone.Msg>, s: State, width: f32) {
+priv fn more_menu(tint: waystone.theme.Accent, mut v: ui.View<waystone.Msg>, s: State, width: f32) {
     let layer = v.style(ui.Style { overlay: true })
     let clear = v.style(ui.Style { bg: .Some(ui.Color.clear()), hover_bg: .Some(ui.Color.clear()), pressed_bg: .Some(ui.Color.clear()) })
     let panel = v.style(waystone.theme.menu_panel())
@@ -68,7 +68,7 @@ priv fn more_menu(mut v: ui.View<waystone.Msg>, s: State, width: f32) {
                 if s.asking_reset { ask_reset(mut v, s) } else {
                     let st = v.style(ui.Style {
                         font: ui.Font.sized(13.0, ui.FACE_REGULAR), color: .Some(waystone.theme.ink())
-                        bg: .Some(ui.Color.clear()), hover_bg: .Some(waystone.theme.accent()), radius: 5.0, corners: .Squircle, pad: ui.Insets.xy(8.0, 0.0)
+                        bg: .Some(ui.Color.clear()), hover_bg: .Some(waystone.theme.accent(tint)), radius: 5.0, corners: .Squircle, pad: ui.Insets.xy(8.0, 0.0)
                     })
                     v.button_box("reset", "Reset progress...", .Fill, .Fixed { pt: 24.0 }, st, send(.AskReset))
                 }
@@ -142,13 +142,13 @@ priv fn text_button(mut v: ui.View<waystone.Msg>, key: str, label: str, bg: ui.C
     v.button_box(key, label, .Hug, .Fixed { pt: 24.0 }, st, send(move msg))
 }
 
-priv fn hero(mut v: ui.View<waystone.Msg>, s: State, i: u64, width: f32) {
+priv fn hero(tint: waystone.theme.Accent, mut v: ui.View<waystone.Msg>, s: State, i: u64, width: f32) {
     let z = s.route.zone(i)
     let here = i == s.progress.cur
     let card = v.style(ui.Style { pad: ui.Insets.xy(16.0, 14.0), ..waystone.theme.card() })
     let name = v.style(waystone.theme.fading(waystone.theme.text(26.0, ui.FACE_BOLD, waystone.theme.ink())))
-    let accent = waystone.theme.accent()
-    let blue = waystone.theme.accent_ink()
+    let accent = waystone.theme.accent(tint)
+    let blue = waystone.theme.accent_ink(tint)
     let small = styled(mut v, 12.0, ui.FACE_MEDIUM, if here { blue } else { waystone.theme.muted() })
     v.col("hero", ui.Box { gap: 10.0, style: card }) { mut v =>
         v.row("top", ui.Box { gap: 6.0, align: .Center }) { mut v =>
@@ -160,7 +160,7 @@ priv fn hero(mut v: ui.View<waystone.Msg>, s: State, i: u64, width: f32) {
                 icon_button(mut v, "next", "chevron.right", "Next zone", i + 1 < s.route.len(), .Step { by: 1 })
             } else {
                 text_button(mut v, "back", "Back", fill(), fill_strong(), waystone.theme.ink(), .Preview { stop: s.progress.cur })
-                text_button(mut v, "set", "Set as current", accent, waystone.theme.accent_hover(), ui.Color.srgb(255, 255, 255, 1.0), .SetCurrent { stop: i })
+                text_button(mut v, "set", "Set as current", accent, waystone.theme.accent_hover(tint), ui.Color.srgb(255, 255, 255, 1.0), .SetCurrent { stop: i })
             }
         }
         v.text("name$i", z.name, name)
@@ -230,7 +230,7 @@ priv fn hairline(mut v: ui.View<waystone.Msg>, key: str, inset: f32) {
     }
 }
 
-priv fn zone_list(mut v: ui.View<waystone.Msg>, s: State, shown: u64, width: f32) {
+priv fn zone_list(tint: waystone.theme.Accent, mut v: ui.View<waystone.Msg>, s: State, shown: u64, width: f32) {
     let act = s.route.acts[s.act].clone()
     let first = s.route.first_of(s.act) ?? 0
     let n = act.zones.len()
@@ -264,7 +264,7 @@ priv fn zone_list(mut v: ui.View<waystone.Msg>, s: State, shown: u64, width: f32
             waystone.theme.reveal(mut v, "rows", h, full) { mut v =>
                 for k in from..to {
                     if k > from { hairline(mut v, "h$k", 42.0) }
-                    zone_row(mut v, s, first + k, k, first + k == shown)
+                    zone_row(tint, mut v, s, first + k, k, first + k == shown)
                 }
             }
             if n > FOLDED {
@@ -289,7 +289,7 @@ priv fn slot(mut v: ui.View<waystone.Msg>, key: str, w: f32, name: str, size: f3
     }
 }
 
-priv fn zone_row(mut v: ui.View<waystone.Msg>, s: State, i: u64, k: u64, shown: bool) {
+priv fn zone_row(tint: waystone.theme.Accent, mut v: ui.View<waystone.Msg>, s: State, i: u64, k: u64, shown: bool) {
     let z = s.route.zone(i)
     let here = i == s.progress.cur
     let done = !here && s.route.zone_done(s.progress, i)
@@ -303,7 +303,7 @@ priv fn zone_row(mut v: ui.View<waystone.Msg>, s: State, i: u64, k: u64, shown: 
     v.row_ix(i, ui.Box { h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center, style: st }) { mut v =>
         v.row("n", ui.Box { w: .Fixed { pt: 20.0 }, align: .Center, justify: .Center }) { mut v =>
             if here {
-                symbol(mut v, "i", "location.fill", 11.0, waystone.theme.accent_ink())
+                symbol(mut v, "i", "location.fill", 11.0, waystone.theme.accent_ink(tint))
             } else if done {
                 symbol(mut v, "i", "checkmark", 11.0, muted)
             } else {
@@ -339,7 +339,7 @@ priv fn legend(mut v: ui.View<waystone.Msg>) {
     }
 }
 
-priv fn power_ups(mut v: ui.View<waystone.Msg>, s: State, i: u64, width: f32) {
+priv fn power_ups(tint: waystone.theme.Accent, mut v: ui.View<waystone.Msg>, s: State, i: u64, width: f32) {
     let z = s.route.zone(i)
     let power = z.power_tasks()
     v.col("power$i", ui.Box { gap: 8.0, style: v.style(waystone.theme.fading(ui.Style {})) }) { mut v =>
@@ -353,7 +353,7 @@ priv fn power_ups(mut v: ui.View<waystone.Msg>, s: State, i: u64, width: f32) {
             }
             for k in 0..power.len() {
                 if k > 0 { hairline(mut v, "h$k", 44.0) }
-                task_row(mut v, s, z.tasks[power[k]], width)
+                task_row(tint, mut v, s, z.tasks[power[k]], width)
             }
         }
     }
@@ -366,7 +366,7 @@ priv fn ticked(s: State, z: waystone.route.Zone, tasks: Vec<u64>) -> str {
 }
 
 /// A tickable task: what it gives, large, then how to get it.
-priv fn task_row(mut v: ui.View<waystone.Msg>, s: State, t: waystone.route.Task, width: f32) {
+priv fn task_row(tint: waystone.theme.Accent, mut v: ui.View<waystone.Msg>, s: State, t: waystone.route.Task, width: f32) {
     let done = s.progress.done.contains(t.id)
     let ink = if done { waystone.theme.muted() } else { waystone.theme.ink() }
     let muted = waystone.theme.muted()
@@ -374,7 +374,7 @@ priv fn task_row(mut v: ui.View<waystone.Msg>, s: State, t: waystone.route.Task,
     let st = v.style(ui.Style { hover_bg: .Some(waystone.theme.hover_bg()), pad: ui.Insets.xy(PAD, 9.0), fade_enter: true })
     let inner = width - 2.0 - PAD * 2.0 - 30.0
     v.row(t.id, ui.Box { gap: 10.0, style: st }) { mut v =>
-        tick(mut v, done)
+        tick(tint, mut v, done)
         v.col("text", ui.Box { gap: 3.0 }) { mut v =>
             for k in 0..t.rewards.len() {
                 v.row_ix(k, ui.Box { gap: 6.0, align: .Center }) { mut v =>
@@ -404,9 +404,9 @@ priv fn task_height(mut v: ui.View<waystone.Msg>, t: waystone.route.Task, width:
 }
 
 /// The round checkbox Reminders uses.
-priv fn tick(mut v: ui.View<waystone.Msg>, done: bool) {
+priv fn tick(tint: waystone.theme.Accent, mut v: ui.View<waystone.Msg>, done: bool) {
     v.system_symbol("tick", if done { "checkmark.circle.fill" } else { "circle" }, 20.0, 16.0, ui.FACE_REGULAR, .Color {
-        color: if done { waystone.theme.accent_ink() } else { waystone.theme.muted() }
+        color: if done { waystone.theme.accent_ink(tint) } else { waystone.theme.muted() }
     })
 }
 
@@ -430,7 +430,7 @@ priv fn note_row(mut v: ui.View<waystone.Msg>, key: str, n: waystone.route.Note,
     }
 }
 
-priv fn route_steps(mut v: ui.View<waystone.Msg>, s: State, i: u64, width: f32) {
+priv fn route_steps(tint: waystone.theme.Accent, mut v: ui.View<waystone.Msg>, s: State, i: u64, width: f32) {
     let z = s.route.zone(i)
     let steps = z.route_tasks()
     if steps.is_empty() { return }
@@ -449,7 +449,7 @@ priv fn route_steps(mut v: ui.View<waystone.Msg>, s: State, i: u64, width: f32) 
         waystone.theme.reveal(mut v, "list", h, full) { mut v =>
             for k in 0..steps.len() {
                 hairline(mut v, "h$k", if k == 0 { 0.0 } else { 44.0 })
-                task_row(mut v, s, z.tasks[steps[k]], width)
+                task_row(tint, mut v, s, z.tasks[steps[k]], width)
             }
         }
     }
