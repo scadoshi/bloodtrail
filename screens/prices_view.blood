@@ -102,7 +102,7 @@ priv fn unit_switch(s: State, width: f32, mut v: ui.View<waystone.Msg>) {
     let at: u64 = 0
     for i in 0..s.units.len() { if s.units[i].id == s.unit { at = i } }
     v.stack("units", ui.Box { style: rail, ..fixed(width, 28.0) }) { mut v =>
-        waystone.theme.thumb(mut v, at, each, fill_selected())
+        waystone.theme.thumb(mut v, at, s.units.len(), each, 24.0, fill_selected())
         v.row("choices", ui.Box { h: .Fill }) { mut v => for u in s.units {
             let on = u.id == s.unit
             let st = v.style(ui.Style {

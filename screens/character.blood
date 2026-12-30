@@ -223,33 +223,56 @@ priv fn people(tint: waystone.theme.Accent, mut v: ui.View<waystone.Msg>, s: Sta
     for l in s.journal.lives { if l.level >= KEPT_LEVEL || l.name == showing { shown.push(l.clone()) } }
     let n = shown.len()
     if n < 2 { return }
-    v.col("people", ui.Box { gap: 6.0 }) { mut v =>
-        let row: u64 = 0
-        let i = n
-        while i > 0 {
-            let used: f32 = 0.0
-            v.row("row$row", ui.Box { gap: 6.0 }) { mut v =>
-                while i > 0 {
-                    let l = shown[i - 1].clone()
-                    let on = l.name == showing
-                    let label = "${l.class} ${l.level}"
-                    let w = v.measure_text(label, ui.Font.sized(13.0, ui.FACE_REGULAR)) + 24.0
-                    if used > 0.0 && used + w > body_w { break }
-                    used += w + 6.0
-                    let st = v.style(ui.Style {
-                        font: ui.Font.aligned(13.0, ui.FACE_REGULAR, .Center)
-                        color: .Some(if on { ui.Color.srgb(255, 255, 255, 1.0) } else { waystone.theme.ink() })
-                        bg: .Some(if on { waystone.theme.accent(tint) } else { waystone.theme.lift(0.13) })
-                        hover_bg: .Some(if on { waystone.theme.accent_hover(tint) } else { waystone.theme.lift(0.19) })
-                        radius: 14.0, corners: .Capsule, pad: ui.Insets.xy(10.0, 4.0), animate: true
-                    })
-                    v.button_box(l.name, label, .Hug, .Fixed { pt: 26.0 }, st, .Character { msg: .Show { name: l.name.clone() } })
-                    v.describe(if on { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")
-                    i -= 1
-                }
+    // Where each name goes, newest first, so the bubble knows where to flow.
+    let spots: Vec<Spot> = []
+    let x: f32 = 0.0
+    let y: f32 = 0.0
+    let at: u64 = 0
+    for k in 0..n {
+        let l = shown[n - 1 - k].clone()
+        let label = "${l.class} ${l.level}"
+        let w = v.measure_text(label, ui.Font.sized(13.0, ui.FACE_REGULAR)) + 22.0
+        if x > 0.0 && x + w > body_w { x = 0.0; y += CHIP_H + CHIP_GAP }
+        if l.name == showing { at = k }
+        spots.push(Spot { name: l.name.clone(), label, x, y, w })
+        x += w + CHIP_GAP
+    }
+    let on = spots[at].clone()
+    let (lo, hi) = waystone.theme.flow(mut v, "who", on.x, on.x + on.w)
+    let (top, bottom) = waystone.theme.flow(mut v, "who row", on.y, on.y + CHIP_H)
+    let inset = waystone.theme.squash((hi - lo) / on.w)
+    let mark = v.style(waystone.theme.bubble(waystone.theme.accent(tint), CHIP_H * 0.5 - inset))
+    let plain = v.style(ui.Style { bg: .Some(waystone.theme.lift(0.13)), radius: CHIP_H * 0.5, corners: .Capsule })
+    v.stack("people", ui.Box { h: .Fixed { pt: y + CHIP_H } }) { mut v =>
+        for p in spots { place(mut v, "under ${p.name}", p.x, p.y, p.w, CHIP_H, plain) }
+        place(mut v, "mark", std.num.max<f32>(lo, 0.0), top + inset, hi - std.num.max<f32>(lo, 0.0), bottom - top - inset * 2.0, mark)
+        for p in spots {
+            let chosen = p.name == showing
+            let st = v.style(ui.Style {
+                font: ui.Font.aligned(13.0, ui.FACE_REGULAR, .Center)
+                color: .Some(if chosen { ui.Color.srgb(255, 255, 255, 1.0) } else { waystone.theme.ink() })
+                bg: .Some(ui.Color.clear()), hover_bg: .Some(if chosen { ui.Color.clear() } else { waystone.theme.lift(0.06) })
+                radius: CHIP_H * 0.5, corners: .Capsule
+            })
+            v.col(p.name, ui.Box { w: .Hug, h: .Hug, pad: ui.Insets { left: p.x, top: p.y, right: 0.0, bottom: 0.0 } }) { mut v =>
+                v.button_box("pick", p.label, .Fixed { pt: p.w }, .Fixed { pt: CHIP_H }, st, .Character { msg: .Show { name: p.name.clone() } })
+                v.describe(if chosen { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")
             }
-            row += 1
         }
+    }
+}
+
+priv const CHIP_H: f32 = 26.0
+priv const CHIP_GAP: f32 = 6.0
+
+/// Where one character's name sits among the others.
+priv struct Spot { name: str, label: str, x: f32, y: f32, w: f32 }
+
+/// A plain shape at a set place in a stack.
+priv fn place(mut v: ui.View<waystone.Msg>, key: str, x: f32, y: f32, w: f32, h: f32, st: ui.StyleId) {
+    v.col(key, ui.Box { w: .Hug, h: .Hug, pad: ui.Insets { left: x, top: y, right: 0.0, bottom: 0.0 } }) { mut v =>
+        v.decorative()
+        v.rect("shape", ui.Box { w: .Fixed { pt: w }, h: .Fixed { pt: h }, style: st })
     }
 }
 

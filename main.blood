@@ -96,16 +96,18 @@ priv const ROW_GAP: f32 = 2.0
 /// Between the pane and the window's edge.
 priv const MARGIN: f32 = 6.0
 
+/// The disc behind the open screen's symbol. It sits as far from the row's round end as from its top
+/// and bottom, so it has to be round too.
 priv const TILE: f32 = 20.0
 
-priv fn sidebar_row(tint: theme.Accent, mut v: ui.View<Msg>, s: Screen, on: bool, note: str, quiet: ui.Color) {
+priv fn sidebar_row(mut v: ui.View<Msg>, s: Screen, on: bool, note: str, quiet: ui.Color) {
     let st = v.style(ui.Style {
         bg: .Some(ui.Color.clear()), hover_bg: .Some(if on { ui.Color.clear() } else { theme.hover_bg() })
         radius: ROW_H * 0.5, corners: .Capsule, pad: ui.Insets { left: (ROW_H - TILE) * 0.5, top: 0.0, right: 11.0, bottom: 0.0 }
     })
     let label = v.style(theme.text(13.0, if on { ui.FACE_MEDIUM } else { ui.FACE_REGULAR }, if on { ui.Color.srgb(255, 255, 255, 1.0) } else { theme.ink() }))
     v.row(s.title(), ui.Box { h: .Fixed { pt: ROW_H }, gap: 8.0, align: .Center, style: st }) { mut v =>
-        tile(mut v, s.symbol(), if on { theme.accent(tint) } else { ui.Color.clear() }, if on { ui.Color.srgb(255, 255, 255, 1.0) } else { quiet })
+        v.system_symbol("i", s.symbol(), TILE, 11.0, ui.FACE_MEDIUM, .Color { color: if on { ui.Color.srgb(255, 255, 255, 1.0) } else { quiet } })
         v.text("t", s.title(), label)
         if !note.is_empty() {
             v.space()
@@ -113,15 +115,6 @@ priv fn sidebar_row(tint: theme.Accent, mut v: ui.View<Msg>, s: Screen, on: bool
         }
     }
     v.on_click(.Go { screen: s })
-}
-
-/// A small symbol on a disc of color. A disc because it sits as far from the row's round end as from
-/// its top and bottom, so its corners have to follow the same curve.
-priv fn tile(mut v: ui.View<Msg>, symbol: str, bg: ui.Color, ink: ui.Color) {
-    let st = v.style(ui.Style { bg: .Some(bg), radius: TILE * 0.5, corners: .Capsule })
-    v.row("tile", ui.Box { w: .Fixed { pt: TILE }, h: .Fixed { pt: TILE }, align: .Center, style: st }) { mut v =>
-        v.system_symbol("i", symbol, TILE, 11.0, ui.FACE_MEDIUM, .Color { color: ink })
-    }
 }
 
 /// The XP share shown beside Experience, or "" until both levels are known.
@@ -153,19 +146,32 @@ priv fn styling(mut v: ui.View<Msg>, s: State) {
                     v.space()
                     v.text("n", s.accent.title(), small)
                 }
-                v.row("colors", ui.Box { w: .Hug, gap: 8.0 }) { mut v =>
-                    for a in theme.ACCENTS {
+                v.stack("colors", ui.Box { w: .Hug, h: .Fixed { pt: SWATCH } }) { mut v =>
+                    // The ring flows to the picked color, behind the dots.
+                    let at: u64 = 0
+                    for i in 0..theme.ACCENTS.len() { if theme.ACCENTS[i] == s.accent { at = i } }
+                    let left = at.to_f32() * (SWATCH + 8.0)
+                    let (a, b) = theme.flow(mut v, "ring", left, left + SWATCH)
+                    let lo = std.num.max<f32>(a, 0.0)
+                    let hi = std.num.min<f32>(b, theme.ACCENTS.len().to_f32() * (SWATCH + 8.0) - 8.0)
+                    let ring = v.style(ui.Style { radius: SWATCH * 0.5, border_w: 2.0, border: .Some(theme.ink()) })
+                    v.row("ring", ui.Box { h: .Fill }) { mut v =>
+                        v.decorative()
+                        v.spacer("before", .Fixed { pt: lo }, .Fill)
+                        v.rect("shape", ui.Box { w: .Fixed { pt: hi - lo }, h: .Fill, style: ring })
+                    }
+                    v.row("dots", ui.Box { w: .Hug, gap: 8.0 }) { mut v => for a in theme.ACCENTS {
                         let on = a == s.accent
-                        let ring = v.style(ui.Style {
-                            radius: SWATCH * 0.5, border_w: 2.0, border: .Some(if on { theme.ink() } else { ui.Color.clear() })
-                            hover_border: .Some(if on { theme.ink() } else { theme.muted() }), pad: ui.Insets.all(4.0)
+                        let around = v.style(ui.Style {
+                            radius: SWATCH * 0.5, border_w: 2.0, border: .Some(ui.Color.clear())
+                            hover_border: .Some(if on { ui.Color.clear() } else { theme.muted() }), pad: ui.Insets.all(4.0)
                         })
                         let dot = v.style(ui.Style { bg: .Some(theme.accent_ink(a)), radius: SWATCH * 0.5 - 4.0 })
-                        v.col(a.title(), ui.Box { w: .Fixed { pt: SWATCH }, h: .Fixed { pt: SWATCH }, style: ring }) { mut v => v.rect("dot", ui.Box { h: .Fill, style: dot }) }
+                        v.col(a.title(), ui.Box { w: .Fixed { pt: SWATCH }, h: .Fixed { pt: SWATCH }, style: around }) { mut v => v.rect("dot", ui.Box { h: .Fill, style: dot }) }
                         v.on_click(.PickAccent { accent: a })
                         v.describe(if on { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")
                         v.describe_click_label(a.title())
-                    }
+                    } }
                 }
                 v.rect("line", ui.Box { h: .Fixed { pt: 1.0 }, style: v.style(ui.Style { bg: .Some(theme.lift(0.24)) }) })
                 v.row("glass", ui.Box { gap: 12.0, align: .Center }) { mut v =>
@@ -175,8 +181,11 @@ priv fn styling(mut v: ui.View<Msg>, s: State) {
                     let track = v.style(ui.Style { bg: .Some(if on { theme.accent(s.accent) } else { theme.lift(0.30) }), radius: 9.0, pad: ui.Insets.all(2.0), animate: true })
                     let knob = v.style(ui.Style { bg: .Some(ui.Color.srgb(255, 255, 255, 1.0)), radius: 7.0 })
                     v.row("switch", ui.Box { w: .Fixed { pt: 32.0 }, h: .Fixed { pt: 18.0 }, style: track }) { mut v =>
-                        if on { v.space() }
-                        v.rect("knob", ui.Box { w: .Fixed { pt: 14.0 }, h: .Fixed { pt: 14.0 }, style: knob })
+                        let rest: f32 = if on { 14.0 } else { 0.0 }
+                        let (a, b) = theme.flow(mut v, "knob", rest, rest + 14.0)
+                        let lo = std.num.max<f32>(a, 0.0)
+                        v.spacer("before", .Fixed { pt: lo }, .Fill)
+                        v.rect("knob", ui.Box { w: .Fixed { pt: std.num.min<f32>(b, 28.0) - lo }, h: .Fixed { pt: 14.0 }, style: knob })
                     }
                 }
                 v.on_click(.ToggleGlass)
@@ -195,7 +204,6 @@ pub fn draw(_w: Win, s: State, mut v: ui.View<Msg>) {
     let h1 = v.style(theme.text(13.0, ui.FACE_SEMIBOLD, theme.ink()))
     // Glass can turn out bright, so nothing over it is muted.
     let quiet = if see_through(s) { theme.ink() } else { theme.muted() }
-    let mark = v.style(ui.Style { bg: .Some(theme.chosen()), radius: ROW_H * 0.5, corners: .Capsule, transition: .Curve(motion.SNAP.enter) })
     let arrive = v.style(ui.Style { fade_enter: true, enter_dy: 6.0 })
     v.key(.Hotkey { id: HOTKEY_TOGGLE }, ui.Mods {}, .ToggleWindow)
     v.stack("all", ui.Box { h: .Fill }) { mut v =>
@@ -205,13 +213,26 @@ pub fn draw(_w: Win, s: State, mut v: ui.View<Msg>) {
                 // The highlight sits behind the rows and slides to the open screen.
                 let at: u64 = 0
                 for i in 0..SCREENS.len() { if SCREENS[i] == s.screen { at = i } }
-                v.col("rail", ui.Box { h: .Fill }) { mut v =>
+                let top = at.to_f32() * (ROW_H + ROW_GAP)
+                let (a, b) = theme.flow(mut v, "nav", top, top + ROW_H)
+                let lo = std.num.max<f32>(a, 0.0)
+                let hi = std.num.min<f32>(b, SCREENS.len().to_f32() * (ROW_H + ROW_GAP) - ROW_GAP)
+                let inset = theme.squash((hi - lo) / ROW_H)
+                let mark = v.style(theme.bubble(theme.chosen(), std.num.min<f32>(hi - lo, ROW_H) * 0.5))
+                v.col("rail", ui.Box { h: .Fill, pad: ui.Insets.xy(inset, 0.0) }) { mut v =>
                     v.decorative()
-                    v.spacer("above", .Fill, .Fixed { pt: at.to_f32() * (ROW_H + ROW_GAP) })
-                    v.rect("mark", ui.Box { h: .Fixed { pt: ROW_H }, style: mark })
+                    v.spacer("above", .Fill, .Fixed { pt: lo })
+                    v.rect("mark", ui.Box { h: .Fixed { pt: hi - lo }, style: mark })
+                }
+                // The colored disc rides in the middle of the bubble.
+                let disc = v.style(ui.Style { bg: .Some(theme.accent(s.accent)), radius: TILE * 0.5, corners: .Capsule })
+                v.col("disc", ui.Box { h: .Fill, pad: ui.Insets.xy((ROW_H - TILE) * 0.5, 0.0) }) { mut v =>
+                    v.decorative()
+                    v.spacer("above", .Fill, .Fixed { pt: (lo + hi - TILE) * 0.5 })
+                    v.rect("disc", ui.Box { w: .Fixed { pt: TILE }, h: .Fixed { pt: TILE }, style: disc })
                 }
                 v.col("rows", ui.Box { gap: ROW_GAP }) { mut v =>
-                    for x in SCREENS { sidebar_row(s.accent, mut v, x, x == s.screen, if x == .Experience { xp_note(s) } else { "" }, quiet) }
+                    for x in SCREENS { sidebar_row(mut v, x, x == s.screen, if x == .Experience { xp_note(s) } else { "" }, quiet) }
                 }
             }
             v.space()

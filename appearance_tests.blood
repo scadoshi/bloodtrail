@@ -28,7 +28,7 @@ test "picking an accent and turning glass off" {
     assert click(mut scene, mut s, mut shell, all.child("root").child("side").child("style"))
     assert s.styling
     let panel = all.child("styling").child("place").child("panel")
-    assert click(mut scene, mut s, mut shell, panel.child("colors").child("Purple"))
+    assert click(mut scene, mut s, mut shell, panel.child("colors").child("dots").child("Purple"))
     assert s.accent == .Purple && s.styling
     assert click(mut scene, mut s, mut shell, panel.child("glass"))
     assert !s.glass && s.styling

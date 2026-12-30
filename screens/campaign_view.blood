@@ -105,7 +105,7 @@ priv fn act_picker(mut v: ui.View<waystone.Msg>, s: State, width: f32) {
     let n = s.route.acts.len()
     let w = (width - 4.0) / n.to_f32()
     v.stack("acts", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: 28.0 }, style: rail }) { mut v =>
-        waystone.theme.thumb(mut v, s.act, w, fill_selected())
+        waystone.theme.thumb(mut v, s.act, n, w, 24.0, fill_selected())
         v.row("choices", ui.Box { h: .Fill }) { mut v => for i in 0..n {
             let on = i == s.act
             let st = v.style(ui.Style {
