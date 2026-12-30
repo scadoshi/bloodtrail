@@ -9,13 +9,11 @@ pub fn hairline() -> ui.Color { lift(0.13) }
 /// The edge of a text field: at least 3.7 to 1 on the window and on cards.
 pub fn field_edge() -> ui.Color { lift(0.44) }
 pub fn window_bg() -> ui.Color { ui.Color.srgb(30, 30, 32, 1.0) }
-/// Over glass it lets some of what's behind the window through, but little enough that `ink` text
-/// keeps 4.5 to 1 even over plain white.
-pub fn sidebar_bg(glass: bool) -> ui.Color { ui.Color.srgb(38, 38, 41, if glass { 0.70 } else { 1.0 }) }
-/// macOS glass behind the window, darkened so white text stays readable over a bright desktop.
-pub fn window_glass() -> ui.GlassKnobs {
-    ui.GlassKnobs { tint_alpha: 0.35, tint_rgb: 1973792, ..ui.GlassKnobs.glass(.Regular, 0.0) }
-}
+/// With glass on, half of it is the blurred desktop or game behind the window.
+pub fn sidebar_bg(glass: bool) -> ui.Color { ui.Color.srgb(38, 38, 41, if glass { 0.5 } else { 1.0 }) }
+/// The blur behind the window. This is macOS's frosted material: its newer glass shows only what's
+/// inside the window, so behind a sidebar it comes out plain gray.
+pub fn window_glass() -> ui.GlassKnobs { ui.GlassKnobs { frost_opacity: 1.0, ..ui.GlassKnobs.off() } }
 pub fn card_bg() -> ui.Color { lift(0.05) }
 pub fn hover_bg() -> ui.Color { lift(0.10) }
 /// The window color, lightened. Opaque, because the renderer blends see-through white in linear
