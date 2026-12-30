@@ -104,19 +104,19 @@ priv fn act_picker(mut v: ui.View<waystone.Msg>, s: State, width: f32) {
     let rail = v.style(ui.Style { bg: .Some(fill()), radius: 7.0, corners: .Squircle, pad: ui.Insets.all(2.0) })
     let n = s.route.acts.len()
     let w = (width - 4.0) / n.to_f32()
-    v.row("acts", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: 28.0 }, style: rail }) { mut v =>
-        for i in 0..n {
+    v.stack("acts", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: 28.0 }, style: rail }) { mut v =>
+        waystone.theme.thumb(mut v, s.act, w, fill_selected())
+        v.row("choices", ui.Box { h: .Fill }) { mut v => for i in 0..n {
             let on = i == s.act
             let st = v.style(ui.Style {
                 font: ui.Font.aligned(12.0, if on { ui.FACE_SEMIBOLD } else { ui.FACE_REGULAR }, .Center)
                 color: .Some(waystone.theme.ink())
-                bg: .Some(if on { fill_selected() } else { ui.Color.clear() })
-                hover_bg: .Some(if on { fill_selected() } else { fill() })
+                bg: .Some(ui.Color.clear()), hover_bg: .Some(if on { ui.Color.clear() } else { fill() })
                 radius: 5.0, corners: .Squircle, pad: ui.Insets.xy(2.0, 0.0)
             })
             v.button_box("a$i", s.route.acts[i].label, .Fixed { pt: w }, .Fill, st, send(.ShowAct { act: i }))
             v.describe(if on { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")
-        }
+        } }
     }
 }
 
@@ -146,7 +146,7 @@ priv fn hero(mut v: ui.View<waystone.Msg>, s: State, i: u64, width: f32) {
     let z = s.route.zone(i)
     let here = i == s.progress.cur
     let card = v.style(ui.Style { pad: ui.Insets.xy(16.0, 14.0), ..waystone.theme.card() })
-    let name = styled(mut v, 26.0, ui.FACE_BOLD, waystone.theme.ink())
+    let name = v.style(waystone.theme.fading(waystone.theme.text(26.0, ui.FACE_BOLD, waystone.theme.ink())))
     let accent = waystone.theme.accent()
     let blue = waystone.theme.accent_ink()
     let small = styled(mut v, 12.0, ui.FACE_MEDIUM, if here { blue } else { waystone.theme.muted() })
@@ -163,7 +163,7 @@ priv fn hero(mut v: ui.View<waystone.Msg>, s: State, i: u64, width: f32) {
                 text_button(mut v, "set", "Set as current", accent, waystone.theme.accent_hover(), ui.Color.srgb(255, 255, 255, 1.0), .SetCurrent { stop: i })
             }
         }
-        v.text("name", z.name, name)
+        v.text("name$i", z.name, name)
         levels(mut v, s, i, width - 34.0)
     }
 }
@@ -248,7 +248,7 @@ priv fn zone_list(mut v: ui.View<waystone.Msg>, s: State, shown: u64, width: f32
     }
     let done: u64 = 0
     for k in 0..n { if s.route.zone_done(s.progress, first + k) { done += 1 } }
-    v.col("zones", ui.Box { gap: 8.0 }) { mut v =>
+    v.col("zones${s.act}", ui.Box { gap: 8.0, style: v.style(waystone.theme.fading(ui.Style {})) }) { mut v =>
         heading(mut v, "${act.label} zones", "$done of $n done")
         let buffs = act.buffs()
         if !buffs.is_empty() {
@@ -258,9 +258,14 @@ priv fn zone_list(mut v: ui.View<waystone.Msg>, s: State, shown: u64, width: f32
             }
         }
         v.col("card", ui.Box { style: v.style(waystone.theme.card()) }) { mut v =>
-            for k in from..to {
-                if k > from { hairline(mut v, "h$k", 42.0) }
-                zone_row(mut v, s, first + k, k, first + k == shown)
+            // Each row is 32 points and a line.
+            let full = (to - from).to_f32() * 33.0 - 1.0
+            let h = v.spring("rows", full, motion.SNAP)
+            waystone.theme.reveal(mut v, "rows", h, full) { mut v =>
+                for k in from..to {
+                    if k > from { hairline(mut v, "h$k", 42.0) }
+                    zone_row(mut v, s, first + k, k, first + k == shown)
+                }
             }
             if n > FOLDED {
                 hairline(mut v, "hall", 0.0)
@@ -272,7 +277,8 @@ priv fn zone_list(mut v: ui.View<waystone.Msg>, s: State, shown: u64, width: f32
                 v.on_click(send(.ToggleZones))
             }
         }
-        if s.zones_open { legend(mut v) }
+        let key_h = v.spring("legend", if s.zones_open { LEGEND_H } else { 0.0 }, motion.SNAP)
+        waystone.theme.reveal(mut v, "key", key_h, LEGEND_H) { mut v => legend(mut v) }
     }
 }
 
@@ -290,7 +296,7 @@ priv fn zone_row(mut v: ui.View<waystone.Msg>, s: State, i: u64, k: u64, shown: 
     let muted = waystone.theme.muted()
     let st = v.style(ui.Style {
         bg: .Some(if shown { fill() } else { ui.Color.clear() })
-        hover_bg: .Some(if shown { fill_strong() } else { waystone.theme.hover_bg() })
+        hover_bg: .Some(if shown { fill_strong() } else { waystone.theme.hover_bg() }), fade_enter: true
         pad: ui.Insets.xy(PAD, 0.0)
     })
     let great = if s.route.guide[i] is .Some(g) { g.great } else { false }
@@ -319,9 +325,11 @@ priv fn zone_row(mut v: ui.View<waystone.Msg>, s: State, i: u64, k: u64, shown: 
     v.describe_click_label(z.name)
 }
 
+priv const LEGEND_H: f32 = 14.0
+
 priv fn legend(mut v: ui.View<waystone.Msg>) {
     let st = styled(mut v, 11.0, ui.FACE_REGULAR, waystone.theme.muted())
-    v.row("legend", ui.Box { gap: 12.0, pad: ui.Insets.xy(2.0, 0.0) }) { mut v =>
+    v.row("legend", ui.Box { h: .Fixed { pt: LEGEND_H }, gap: 12.0, align: .Center, pad: ui.Insets.xy(2.0, 0.0) }) { mut v =>
         for (icon, label) in [("star.fill", "Buff"), ("diamond.fill", "Free loot"), ("bolt.fill", "Great XP"), ("mappin.and.ellipse", "Waypoint")] {
             v.row(label, ui.Box { w: .Hug, gap: 3.0, align: .Center }) { mut v =>
                 symbol(mut v, "i", icon, 9.0, waystone.theme.muted())
@@ -334,7 +342,7 @@ priv fn legend(mut v: ui.View<waystone.Msg>) {
 priv fn power_ups(mut v: ui.View<waystone.Msg>, s: State, i: u64, width: f32) {
     let z = s.route.zone(i)
     let power = z.power_tasks()
-    v.col("power", ui.Box { gap: 8.0 }) { mut v =>
+    v.col("power$i", ui.Box { gap: 8.0, style: v.style(waystone.theme.fading(ui.Style {})) }) { mut v =>
         heading(mut v, "Power-ups", if power.is_empty() { "" } else { ticked(s, z, power) })
         v.col("card", ui.Box { style: v.style(waystone.theme.card()) }) { mut v =>
             if power.is_empty() {
@@ -363,7 +371,7 @@ priv fn task_row(mut v: ui.View<waystone.Msg>, s: State, t: waystone.route.Task,
     let ink = if done { waystone.theme.muted() } else { waystone.theme.ink() }
     let muted = waystone.theme.muted()
     let gives = !t.rewards.is_empty()
-    let st = v.style(ui.Style { hover_bg: .Some(waystone.theme.hover_bg()), pad: ui.Insets.xy(PAD, 9.0) })
+    let st = v.style(ui.Style { hover_bg: .Some(waystone.theme.hover_bg()), pad: ui.Insets.xy(PAD, 9.0), fade_enter: true })
     let inner = width - 2.0 - PAD * 2.0 - 30.0
     v.row(t.id, ui.Box { gap: 10.0, style: st }) { mut v =>
         tick(mut v, done)
@@ -382,6 +390,17 @@ priv fn task_row(mut v: ui.View<waystone.Msg>, s: State, t: waystone.route.Task,
     }
     v.on_click(send(.ToggleTask { id: t.id.clone() }))
     v.describe_switch(done)
+}
+
+/// How tall `task_row` draws a step, which has no rewards.
+priv fn task_height(mut v: ui.View<waystone.Msg>, t: waystone.route.Task, width: f32) -> f32 {
+    let inner = width - 2.0 - PAD * 2.0 - 30.0
+    let small = Rich { size: 12.0, ink: waystone.theme.muted(), strong: waystone.theme.ink(), line: 16.0 }
+    let how = if t.optional { "${t.text} (optional)" } else { t.text.clone() }
+    let h = rich_height(mut v, how, inner, Rich { ink: waystone.theme.ink(), strong: waystone.theme.ink() })
+    if !t.note.is_empty() { h += 3.0 + rich_height(mut v, t.note, inner, small) }
+    for n in t.notes_after { h += 3.0 + rich_height(mut v, n.text, inner - 22.0, small) }
+    18.0 + std.num.max(h, 20.0)
 }
 
 /// The round checkbox Reminders uses.
@@ -415,7 +434,7 @@ priv fn route_steps(mut v: ui.View<waystone.Msg>, s: State, i: u64, width: f32) 
     let z = s.route.zone(i)
     let steps = z.route_tasks()
     if steps.is_empty() { return }
-    v.col("steps", ui.Box { style: v.style(waystone.theme.card()) }) { mut v =>
+    v.col("steps$i", ui.Box { style: v.style(waystone.theme.fading(waystone.theme.card())) }) { mut v =>
         let st = v.style(ui.Style { hover_bg: .Some(waystone.theme.hover_bg()), pad: ui.Insets.xy(PAD, 0.0) })
         v.row("open", ui.Box { h: .Fixed { pt: 38.0 }, gap: 10.0, align: .Center, style: st }) { mut v =>
             slot(mut v, "c", 20.0, if s.steps_open { "chevron.down" } else { "chevron.right" }, 11.0, waystone.theme.muted())
@@ -424,7 +443,10 @@ priv fn route_steps(mut v: ui.View<waystone.Msg>, s: State, i: u64, width: f32) 
             v.text("n", ticked(s, z, steps), styled(mut v, 12.0, ui.FACE_REGULAR, waystone.theme.muted()))
         }
         v.on_click(send(.ToggleSteps))
-        if s.steps_open {
+        let full: f32 = 0.0
+        for k in steps { full += 1.0 + task_height(mut v, z.tasks[k], width) }
+        let h = v.spring("list", if s.steps_open { full } else { 0.0 }, motion.SNAP)
+        waystone.theme.reveal(mut v, "list", h, full) { mut v =>
             for k in 0..steps.len() {
                 hairline(mut v, "h$k", if k == 0 { 0.0 } else { 44.0 })
                 task_row(mut v, s, z.tasks[steps[k]], width)
@@ -436,7 +458,7 @@ priv fn route_steps(mut v: ui.View<waystone.Msg>, s: State, i: u64, width: f32) 
 priv fn tips(mut v: ui.View<waystone.Msg>, s: State, i: u64, width: f32) {
     let z = s.route.zone(i)
     if z.notes.is_empty() { return }
-    v.col("tips", ui.Box { gap: 8.0 }) { mut v =>
+    v.col("tips$i", ui.Box { gap: 8.0, style: v.style(waystone.theme.fading(ui.Style {})) }) { mut v =>
         heading(mut v, "Tips", "")
         let st = v.style(ui.Style { pad: ui.Insets.xy(PAD, 11.0), ..waystone.theme.card() })
         v.col("card", ui.Box { gap: 8.0, style: st }) { mut v =>
@@ -448,7 +470,7 @@ priv fn tips(mut v: ui.View<waystone.Msg>, s: State, i: u64, width: f32) {
 priv fn up_next(mut v: ui.View<waystone.Msg>, s: State, i: u64) {
     let muted = styled(mut v, 13.0, ui.FACE_REGULAR, waystone.theme.muted())
     let last = i + 1 >= s.route.len()
-    let st = v.style(ui.Style { pad: ui.Insets.xy(PAD, 0.0), hover_bg: if last { .None } else { .Some(waystone.theme.hover_bg()) }, bg: .Some(waystone.theme.card_bg()), ..waystone.theme.card() })
+    let st = v.style(ui.Style { pad: ui.Insets.xy(PAD, 0.0), hover_bg: if last { .None } else { .Some(waystone.theme.hover_bg()) }, bg: .Some(waystone.theme.card_bg()), ..waystone.theme.fading(waystone.theme.card()) })
     v.row("up", ui.Box { h: .Fixed { pt: 40.0 }, gap: 8.0, align: .Center, style: st }) { mut v =>
         if last {
             v.text("done", "Campaign complete. On to the Atlas.", muted)

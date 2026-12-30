@@ -4,7 +4,7 @@ namespace waystone.prices
 priv const CHART_H: f32 = 112.0
 
 pub fn detail_card(s: State, d: Detail, w: f32, mut v: ui.View<waystone.Msg>) {
-    let card = v.style(ui.Style { pad: ui.Insets.all(16.0), ..waystone.theme.card() })
+    let card = v.style(ui.Style { pad: ui.Insets.all(16.0), enter_dy: 8.0, ..waystone.theme.fading(waystone.theme.card()) })
     let inner = w - 32.0
     let title = v.style(waystone.theme.text(15.0, ui.FACE_SEMIBOLD, waystone.theme.ink()))
     let small = v.style(waystone.theme.text(11.0, ui.FACE_REGULAR, waystone.theme.muted()))

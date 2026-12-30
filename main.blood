@@ -25,6 +25,8 @@ pub struct State {
     pub screen: Screen = .Campaign
     pub visible: bool = true
     pub on_top: bool = false
+    /// macOS's Reduce Motion setting: things fade but don't move.
+    pub less_motion: bool = false
     /// Set by `Poll`; the main loop reads the log, since callbacks can't do IO.
     pub poll_due: bool = false
     pub log_found: bool = false
@@ -73,16 +75,17 @@ pub fn Screen.symbol(s: Screen) -> str {
 }
 
 priv const SIDEBAR_W: f32 = 184.0
+priv const ROW_H: f32 = 30.0
+priv const ROW_GAP: f32 = 2.0
 
 priv fn sidebar_row(mut v: ui.View<Msg>, s: Screen, on: bool, note: str) {
     let st = v.style(ui.Style {
-        bg: .Some(if on { theme.accent() } else { ui.Color.clear() })
-        hover_bg: .Some(if on { theme.accent() } else { theme.hover_bg() })
-        radius: 6.0, corners: .Squircle, pad: ui.Insets.xy(8.0, 6.0)
+        bg: .Some(ui.Color.clear()), hover_bg: .Some(if on { ui.Color.clear() } else { theme.hover_bg() })
+        radius: 6.0, corners: .Squircle, pad: ui.Insets.xy(8.0, 0.0)
     })
     let ink = if on { ui.Color.srgb(255, 255, 255, 1.0) } else { theme.ink() }
     let label = v.style(theme.text(13.0, ui.FACE_REGULAR, ink))
-    v.row(s.title(), ui.Box { gap: 8.0, align: .Center, style: st }) { mut v =>
+    v.row(s.title(), ui.Box { h: .Fixed { pt: ROW_H }, gap: 8.0, align: .Center, style: st }) { mut v =>
         v.system_symbol("i", s.symbol(), 18.0, 13.0, ui.FACE_MEDIUM, .Color { color: if on { ink } else { theme.accent_ink() } })
         v.text("t", s.title(), label)
         if !note.is_empty() {
@@ -103,10 +106,24 @@ pub fn draw(_w: Win, s: State, mut v: ui.View<Msg>) {
     let side = v.style(ui.Style { bg: .Some(theme.sidebar_bg()), pad: ui.Insets { left: 10.0, top: 52.0, right: 10.0, bottom: 10.0 } })
     let page = v.style(ui.Style { pad: ui.Insets { left: 24.0, top: 18.0, right: 24.0, bottom: 24.0 } })
     let h1 = v.style(theme.text(22.0, ui.FACE_BOLD, theme.ink()))
+    let mark = v.style(ui.Style { bg: .Some(theme.accent()), radius: 6.0, corners: .Squircle, transition: .Curve(motion.SNAP.enter) })
+    let arrive = v.style(ui.Style { fade_enter: true, enter_dy: 6.0 })
     v.key(.Hotkey { id: HOTKEY_TOGGLE }, ui.Mods {}, .ToggleWindow)
     v.row("root", ui.Box { h: .Fill, style: root }) { mut v =>
         v.col("side", ui.Box { w: .Fixed { pt: SIDEBAR_W }, h: .Fill, gap: 2.0, style: side }) { mut v =>
-            for x in SCREENS { sidebar_row(mut v, x, x == s.screen, if x == .Experience { xp_note(s) } else { "" }) }
+            v.stack("nav", ui.Box {}) { mut v =>
+                // The highlight sits behind the rows and slides to the open screen.
+                let at: u64 = 0
+                for i in 0..SCREENS.len() { if SCREENS[i] == s.screen { at = i } }
+                v.col("rail", ui.Box { h: .Fill }) { mut v =>
+                    v.decorative()
+                    v.spacer("above", .Fill, .Fixed { pt: at.to_f32() * (ROW_H + ROW_GAP) })
+                    v.rect("mark", ui.Box { h: .Fixed { pt: ROW_H }, style: mark })
+                }
+                v.col("rows", ui.Box { gap: ROW_GAP }) { mut v =>
+                    for x in SCREENS { sidebar_row(mut v, x, x == s.screen, if x == .Experience { xp_note(s) } else { "" }) }
+                }
+            }
             v.space()
             let foot = v.style(ui.Style { hover_bg: .Some(theme.hover_bg()), bg: .Some(ui.Color.clear()), radius: 6.0, corners: .Squircle, pad: ui.Insets.xy(8.0, 6.0) })
             let small = v.style(theme.text(12.0, ui.FACE_REGULAR, theme.muted()))
@@ -116,14 +133,17 @@ pub fn draw(_w: Win, s: State, mut v: ui.View<Msg>) {
             }
             v.on_click(.ToggleOnTop)
         }
-        v.col("page", ui.Box { h: .Fill, gap: 16.0, style: page }) { mut v =>
-            v.text("title", s.screen.title(), h1)
-            match s.screen {
-                .Campaign => waystone.campaign.draw(s.campaign, mut v)
-                .Experience => waystone.experience.draw(s.experience, mut v)
-                .Timer => waystone.timer.draw(s.timer, mut v)
-                .Search => waystone.search.draw(s.search, mut v)
-                .Prices => waystone.prices.draw(s.prices, mut v)
+        v.col("page", ui.Box { h: .Fill, style: page }) { mut v =>
+            // Keyed by screen, so a new one fades in.
+            v.col(s.screen.title(), ui.Box { h: .Fill, gap: 16.0, style: arrive }) { mut v =>
+                v.text("title", s.screen.title(), h1)
+                match s.screen {
+                    .Campaign => waystone.campaign.draw(s.campaign, mut v)
+                    .Experience => waystone.experience.draw(s.experience, mut v)
+                    .Timer => waystone.timer.draw(s.timer, mut v)
+                    .Search => waystone.search.draw(s.search, mut v)
+                    .Prices => waystone.prices.draw(s.prices, mut v)
+                }
             }
         }
     }
@@ -147,14 +167,15 @@ pub fn update(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
 pub fn shell(s: State, mut sh: ui.app.Shell<Win, Msg>) {
     waystone.prices.wakes(s.prices, s.visible && s.screen == .Prices, mut sh)
     let size = ui.Size.new(760.0, 900.0)
+    let motion: ui.MotionPref = if s.less_motion { .Reduced } else { .Full }
     let min: Option<ui.Size> = .Some(ui.Size.new(560.0, 480.0))
     if s.on_top {
         sh.window_with(.Float, "Waystone", ui.app.WindowSpec {
-            kind: .FloatingPanel { size, min, visible: s.visible }
+            kind: .FloatingPanel { size, min, visible: s.visible }, motion
         })
     } else {
         sh.window_with(.Main, "Waystone", ui.app.WindowSpec {
-            kind: .Standard { initial_size: size, min, toolbar: .Unified { sidebar_w: SIDEBAR_W }, visible: s.visible }
+            kind: .Standard { initial_size: size, min, toolbar: .Unified { sidebar_w: SIDEBAR_W }, visible: s.visible }, motion
         })
     }
     sh.on_quit(.Quit)
@@ -273,6 +294,7 @@ fn live(net: waystone.ninja_fetch.Net, trial: Option<Trial>) needs { std.sys.Clo
     let log = if trial is .Some(t) { t.log.clone() } else { log_path() }
     let end_ms = if trial is .Some(t) { wall_ms() + t.ms } else { 0 }
     if trial.is_some() { s.screen = .Prices }
+    s.less_motion = wants_less_motion()
     let _ = load_data(mut s, data_dir())
     restore_all(mut s, dir)
     let last = saved_parts(s)
@@ -316,6 +338,12 @@ fn live(net: waystone.ninja_fetch.Net, trial: Option<Trial>) needs { std.sys.Clo
         }
     }
     save_changed(s, dir, mut last)
+}
+
+/// Whether Reduce Motion is on in macOS's Accessibility settings. Read once, when Waystone opens.
+fn wants_less_motion() -> bool needs { std.sys.Process } {
+    let out = std.sys.Process.run(std.sys.argv_command(["/usr/bin/defaults", "read", "com.apple.universalaccess", "reduceMotion"])) catch { _ => return false }
+    out.stdout.starts_with("1")
 }
 
 const HOTKEY_TOGGLE: u32 = 1

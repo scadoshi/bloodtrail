@@ -44,7 +44,30 @@ pub fn card() -> ui.Style {
 pub fn menu_panel() -> ui.Style {
     ui.Style {
         bg: .Some(ui.Color.srgb(48, 48, 51, 1.0)), radius: 8.0, corners: .Squircle, pad: ui.Insets.all(5.0)
+        fade_enter: true, fade_exit: true, enter_dy: -6.0, transition: .Curve(motion.SNAP.enter)
         border_w: 1.0, border: .Some(ui.Color.srgb(74, 74, 78, 1.0))
         shadow_blur: 24.0, shadow_dy: 8.0, shadow_alpha: 0.45
+    }
+}
+
+/// Adds a short fade to something that appears in a window that is already open.
+pub fn fading(s: ui.Style) -> ui.Style { ui.Style { fade_enter: true, ..s } }
+
+/// Rows that open and close: `h` is the height right now and `full` the height once open. What's
+/// below moves along, because the rows take up only the height they show.
+pub fn reveal<Msg>(mut v: ui.View<Msg>, key: str, h: f32, full: f32, body: |mut ui.View<Msg>| -> ()) {
+    if h <= 0.0 { return }
+    let st = v.style(ui.Style { clip_children: true })
+    v.col(key, ui.Box { h: if h == full { .Hug } else { .Fixed { pt: h } }, style: st }) { mut v => body(mut v) }
+}
+
+/// The highlight behind choice `i` of a row of equal choices. It slides when the choice changes.
+/// Goes first in a stack, with the choices over it.
+pub fn thumb<Msg>(mut v: ui.View<Msg>, i: u64, each: f32, color: ui.Color) {
+    let st = v.style(ui.Style { bg: .Some(color), radius: 5.0, corners: .Squircle, transition: .Curve(motion.SNAP.enter) })
+    v.row("rail", ui.Box { h: .Fill }) { mut v =>
+        v.decorative()
+        v.spacer("before", .Fixed { pt: i.to_f32() * each }, .Fill)
+        v.rect("thumb", ui.Box { w: .Fixed { pt: each }, h: .Fill, style: st })
     }
 }

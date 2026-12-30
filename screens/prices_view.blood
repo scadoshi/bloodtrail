@@ -99,19 +99,21 @@ priv fn toolbar(s: State, w: f32, mut v: ui.View<waystone.Msg>) {
 priv fn unit_switch(s: State, width: f32, mut v: ui.View<waystone.Msg>) {
     let rail = v.style(ui.Style { bg: .Some(fill()), radius: 7.0, corners: .Squircle, pad: ui.Insets.all(2.0) })
     let each = (width - 4.0) / s.units.len().to_f32()
-    v.row("units", ui.Box { style: rail, ..fixed(width, 28.0) }) { mut v =>
-        for u in s.units {
+    let at: u64 = 0
+    for i in 0..s.units.len() { if s.units[i].id == s.unit { at = i } }
+    v.stack("units", ui.Box { style: rail, ..fixed(width, 28.0) }) { mut v =>
+        waystone.theme.thumb(mut v, at, each, fill_selected())
+        v.row("choices", ui.Box { h: .Fill }) { mut v => for u in s.units {
             let on = u.id == s.unit
             let st = v.style(ui.Style {
                 font: ui.Font.aligned(12.0, if on { ui.FACE_SEMIBOLD } else { ui.FACE_REGULAR }, .Center)
                 color: .Some(waystone.theme.ink())
-                bg: .Some(if on { fill_selected() } else { ui.Color.clear() })
-                hover_bg: .Some(if on { fill_selected() } else { fill() })
+                bg: .Some(ui.Color.clear()), hover_bg: .Some(if on { ui.Color.clear() } else { fill() })
                 radius: 5.0, corners: .Squircle
             })
             v.button_box(u.id, u.name, .Fixed { pt: each }, .Fill, st, say(.Unit { id: u.id.clone() }))
             v.describe(if on { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")
-        }
+        } }
     }
 }
 
@@ -160,7 +162,8 @@ priv fn table(s: State, w: f32, mut v: ui.View<waystone.Msg>) {
         } else if s.lines.is_empty() {
             empty(s, w, mut v)
         } else {
-            v.scroll("rows", ui.Box { h: .Fill }) { mut v =>
+            // Keyed by category, so a new list fades in from its top.
+            v.scroll("rows ${s.cat}", ui.Box { h: .Fill, style: v.style(waystone.theme.fading(ui.Style {})) }) { mut v =>
                 // Only a change to the data, the pick or the width builds the rows again.
                 let stamp = s.rev * 8192 + std.num.min(w, 8191.0).to_u64()
                 v.col_rev("list", stamp, ui.Box {}) { mut v =>
@@ -310,7 +313,7 @@ priv fn waiting(s: State) -> bool {
 /// Gray bars where the rows will be, sized like them so nothing moves when prices arrive.
 priv fn skeleton(w: f32, mut v: ui.View<waystone.Msg>) {
     let bar = v.style(ui.Style { bg: .Some(waystone.theme.hover_bg()), radius: 4.0, corners: .Squircle })
-    v.col("skeleton", ui.Box { h: .Fill, style: v.style(ui.Style { clip_children: true }) }) { mut v =>
+    v.col("skeleton", ui.Box { h: .Fill, style: v.style(ui.Style { clip_children: true, fade_enter: true, fade_exit: true }) }) { mut v =>
         for i in 0..SKELETON_ROWS {
             if i > 0 { rule(mut v, "r${i}", 12.0) }
             v.row_ix(i, ui.Box { h: .Fixed { pt: 34.0 }, align: .Center, gap: 8.0, pad: ui.Insets.xy(12.0, 0.0) }) { mut v =>

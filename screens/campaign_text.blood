@@ -40,6 +40,30 @@ fn words(text: str) -> Vec<Line> {
 struct Rich { size: f32 = 13.0, ink: ui.Color, strong: ui.Color, line: f32 = 18.0 }
 
 fn rich(mut v: ui.View<waystone.Msg>, key: str, text: str, width: f32, look: Rich) {
+    let lines = wrap(mut v, text, width, look)
+    let plain_font = ui.Font.sized(look.size, ui.FACE_REGULAR)
+    let strong_font = ui.Font.sized(look.size, ui.FACE_MEDIUM)
+    let plain = v.style(ui.Style { font: plain_font, color: .Some(look.ink) })
+    let strong = v.style(ui.Style { font: strong_font, color: .Some(look.strong) })
+    v.col(key, ui.Box { w: .Fixed { pt: width } }) { mut v =>
+        for i in 0..lines.len() {
+            v.row_ix(i, ui.Box { h: .Fixed { pt: look.line }, align: .Center }) { mut v =>
+                for j in 0..lines[i].runs.len() {
+                    let r = lines[i].runs[j].clone()
+                    v.text("r$j", r.text, if r.strong { strong } else { plain })
+                }
+            }
+        }
+    }
+}
+
+/// How tall `rich` draws `text`.
+fn rich_height(mut v: ui.View<waystone.Msg>, text: str, width: f32, look: Rich) -> f32 {
+    wrap(mut v, text, width, look).len().to_f32() * look.line
+}
+
+/// Breaks `text` into lines no wider than `width`.
+priv fn wrap(mut v: ui.View<waystone.Msg>, text: str, width: f32, look: Rich) -> Vec<Line> {
     let plain_font = ui.Font.sized(look.size, ui.FACE_REGULAR)
     let strong_font = ui.Font.sized(look.size, ui.FACE_MEDIUM)
     let space = v.measure_text(" ", plain_font)
@@ -69,16 +93,5 @@ fn rich(mut v: ui.View<waystone.Msg>, key: str, text: str, width: f32, look: Ric
         used += ww
     }
     if !line.runs.is_empty() { lines.push(move line) }
-    let plain = v.style(ui.Style { font: plain_font, color: .Some(look.ink) })
-    let strong = v.style(ui.Style { font: strong_font, color: .Some(look.strong) })
-    v.col(key, ui.Box { w: .Fixed { pt: width } }) { mut v =>
-        for i in 0..lines.len() {
-            v.row_ix(i, ui.Box { h: .Fixed { pt: look.line }, align: .Center }) { mut v =>
-                for j in 0..lines[i].runs.len() {
-                    let r = lines[i].runs[j].clone()
-                    v.text("r$j", r.text, if r.strong { strong } else { plain })
-                }
-            }
-        }
-    }
+    lines
 }
