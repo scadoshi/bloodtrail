@@ -262,7 +262,7 @@ pub fn Zone.has_tag(z: Zone, tag: str) -> bool {
 
 struct Sum { pct: bool, label: str, total: u64 }
 
-/// "+10% Fire Res (note)" as its amount, percent sign and label without the note.
+/// "+10% Fire Resistance (note)" as its amount, percent sign and label without the note.
 fn parse_buff(text: str) -> Option<Sum> {
     if !text.starts_with("+") { return .None }
     let i: u64 = 1
@@ -290,7 +290,7 @@ pub fn Act.buffs(a: Act) -> Vec<str> {
     for z in a.zones {
         for t in z.tasks {
             for r in t.rewards {
-                if r.kind != "perm" || r.text.contains("(alt)") { continue }
+                if r.kind != "perm" || r.text.contains("(alternative)") { continue }
                 if parse_buff(r.text) is .Some(b) {
                     let found = false
                     for s in mut sums {

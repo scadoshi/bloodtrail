@@ -165,7 +165,7 @@ priv fn result_card(s: State, mut v: ui.View<waystone.Msg>) {
             v.text_box("where", "Paste it into a vendor, stash or relic search box.", .Fill, .Hug, small)
         }
         v.row("actions", ui.Box { gap: 8.0, align: .Center }) { mut v =>
-            v.text("count", "$n / ${waystone.search_text.LIMIT} characters", count)
+            v.text("count", "$n of ${waystone.search_text.LIMIT} characters", count)
             v.space()
             push_button(mut v, "clear", "Clear", false, has_input(s), .Search { msg: .Clear })
             let label = if s.show_copied { "Copied" } else { "Copy" }

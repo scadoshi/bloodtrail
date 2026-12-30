@@ -9,9 +9,29 @@ priv const CHIP_PAD: f32 = 10.0
 
 priv fn white() -> ui.Color { ui.Color.srgb(255, 255, 255, 1.0) }
 
-/// The game's data uses British spelling. These are only headings, so show the American one.
+/// How a name from vendor.json reads on screen: American spelling, no shorthand. The names themselves
+/// stay as they are, because presets and saved picks refer to them.
 priv fn american(s: str) -> str {
-    s.replace("Defence", "Defense").replace("Offence", "Offense").replace("jewellery", "jewelry")
+    match s {
+        "10%+" => "10% or more"
+        "15%+" => "15% or more"
+        "20%+" => "20% or more"
+        "25%+" => "25% or more"
+        "+ Skill levels" => "Skill levels"
+        "Any +skills" => "Any skill"
+        "…to Attacks (jewellery/gloves)" => "To Attacks (jewelry and gloves)"
+        "Defence & life" => "Defense and life"
+        "Life regen" => "Life regeneration"
+        "Mana regen" => "Mana regeneration"
+        "Offence" => "Offense"
+        "Crit chance" => "Critical hit chance"
+        "Phys damage %" => "Physical damage %"
+        "Attributes (Str/Dex/Int)" => "Attributes (Strength, Dexterity or Intelligence)"
+        "Weapon / base types" => "Weapon and base types"
+        "Shield / Buckler" => "Shield or Buckler"
+        "Named bases & affixes (used by the act presets)" => "Named bases and affixes (used by the act presets)"
+        _ => s.replace("Defence", "Defense").replace("Offence", "Offense").replace("jewellery", "jewelry")
+    }
 }
 
 /// "Movement speed (boots)" becomes "Movement speed" and "boots".
@@ -33,7 +53,7 @@ priv fn push_button(mut v: ui.View<waystone.Msg>, key: str, label: str, primary:
         font: ui.Font.aligned(13.0, if primary { ui.FACE_MEDIUM } else { ui.FACE_REGULAR }, .Center)
         color: .Some(ink)
         bg: .Some(if primary && enabled { blue } else { waystone.theme.lift(0.15) })
-        hover_bg: .Some(if !enabled { waystone.theme.lift(0.15) } else if primary { ui.Color.over_srgb(blue, white(), 0.10) } else { waystone.theme.lift(0.21) })
+        hover_bg: .Some(if !enabled { waystone.theme.lift(0.15) } else if primary { waystone.theme.accent_hover() } else { waystone.theme.lift(0.21) })
         radius: 6.0, corners: .Squircle, pad: ui.Insets.xy(12.0, 5.0)
     })
     let w: ui.Sizing = .Fixed { pt: 72.0 }
@@ -70,6 +90,7 @@ priv fn segments(mut v: ui.View<waystone.Msg>, key: str, labels: [str], on: u64,
 priv fn filter_field(s: State, mut v: ui.View<waystone.Msg>) {
     let shell = v.style(ui.Style {
         bg: .Some(waystone.theme.lift(0.08)), radius: 7.0, corners: .Squircle
+        border_w: 1.0, border: .Some(waystone.theme.field_edge())
         pad: ui.Insets { left: 8.0, top: 0.0, right: 6.0, bottom: 0.0 }
     })
     let st = v.style(ui.Style { font: ui.Font.sized(13.0, ui.FACE_REGULAR), bg: .Some(ui.Color.clear()), pad: ui.Insets.xy(2.0, 2.0) })
@@ -96,7 +117,7 @@ priv fn chip(mut v: ui.View<waystone.Msg>, key: str, label: str, on: bool, move 
         font: ui.Font.aligned(13.0, ui.FACE_REGULAR, .Center)
         color: .Some(if on { white() } else { waystone.theme.ink() })
         bg: .Some(if on { blue } else { waystone.theme.lift(0.13) })
-        hover_bg: .Some(if on { ui.Color.over_srgb(blue, white(), 0.10) } else { waystone.theme.lift(0.19) })
+        hover_bg: .Some(if on { waystone.theme.accent_hover() } else { waystone.theme.lift(0.19) })
         radius: 6.0, corners: .Squircle, pad: ui.Insets.xy(CHIP_PAD, 4.0)
     })
     v.button_box(key, label, .Hug, .Fixed { pt: 26.0 }, st, move msg)
@@ -209,6 +230,7 @@ priv fn word_fields(s: State, mut v: ui.View<waystone.Msg>) {
     let name = v.style(waystone.theme.text(13.0, ui.FACE_REGULAR, waystone.theme.ink()))
     let field = v.style(ui.Style {
         font: ui.Font.sized(13.0, ui.FACE_REGULAR), bg: .Some(waystone.theme.lift(0.08)), radius: 6.0, corners: .Squircle
+        border_w: 1.0, border: .Some(waystone.theme.field_edge())
         pad: ui.Insets.xy(8.0, 4.0)
     })
     let spec = ui.FieldSpec { h: .Fixed { pt: 26.0 }, style: field }
@@ -272,7 +294,7 @@ priv fn relic_row(s: State, mut v: ui.View<waystone.Msg>, i: u64) {
     let label = s.relics[i].mod.replace("#", "x")
     v.row_ix(i, ui.Box { min_h: 32.0, gap: 8.0, align: .Center, style: row }) { mut v =>
         let symbol = if on { "checkmark.circle.fill" } else { "circle" }
-        let tint = if on { waystone.theme.accent() } else { waystone.theme.faint() }
+        let tint = if on { waystone.theme.accent_ink() } else { waystone.theme.muted() }
         v.system_symbol("check", symbol, 18.0, 15.0, ui.FACE_REGULAR, .Color { color: tint })
         v.text_box("mod", label, .Fill, .Hug, name)
         v.text("size", std.text.join(s.relics[i].sizes, " or "), small)

@@ -10,8 +10,11 @@ pub enum Msg {
     ToggleTask { id: str }
     ToggleSteps
     ToggleZones
+    ToggleMenu
+    CloseMenu
     AskReset
-    CancelReset
+    /// One second of the wait before Reset can be pressed. `ask` tells an old wait from the current one.
+    ResetTick { ask: u64 }
     Reset
 }
 
@@ -24,10 +27,19 @@ pub struct State {
     pub preview: Option<u64> = .None
     pub steps_open: bool = false
     pub zones_open: bool = false
+    pub menu_open: bool = false
+    /// The menu shows the question instead of its items.
     pub asking_reset: bool = false
+    /// Seconds until Reset can be pressed.
+    pub reset_wait: u32 = 0
+    /// Counts the times the question was asked.
+    pub asks: u64 = 0
     /// From the last level-up seen in the log.
     pub player_level: Option<u32> = .None
 }
+
+/// Seconds between asking and being able to reset.
+pub const RESET_WAIT: u32 = 3
 
 pub enum LoadError {
     /// The file is missing or can't be read.
@@ -101,7 +113,7 @@ pub fn State.shown(s: State) -> Option<u64> {
     s.route.first_of(s.act)
 }
 
-pub fn update(mut s: State, move msg: Msg, mut _cmds: ui.Cmds<waystone.Msg>) {
+pub fn update(mut s: State, move msg: Msg, mut cmds: ui.Cmds<waystone.Msg>) {
     match move msg {
         .ShowAct { act } => { s.act = act; s.preview = .None }
         .Preview { stop } => s.show(stop)
@@ -113,15 +125,33 @@ pub fn update(mut s: State, move msg: Msg, mut _cmds: ui.Cmds<waystone.Msg>) {
         .ToggleTask { id } => s.progress.toggle(id)
         .ToggleSteps => s.steps_open = !s.steps_open
         .ToggleZones => s.zones_open = !s.zones_open
-        .AskReset => s.asking_reset = true
-        .CancelReset => s.asking_reset = false
+        .ToggleMenu => { let open = !s.menu_open; s.close_menu(); s.menu_open = open }
+        .CloseMenu => s.close_menu()
+        .AskReset => {
+            s.asking_reset = true
+            s.reset_wait = RESET_WAIT
+            s.asks += 1
+            cmds.after(std.time.seconds(1), .Campaign { msg: .ResetTick { ask: s.asks } })
+        }
+        .ResetTick { ask } => {
+            if ask != s.asks || !s.asking_reset || s.reset_wait == 0 { return }
+            s.reset_wait -= 1
+            if s.reset_wait > 0 { cmds.after(std.time.seconds(1), .Campaign { msg: .ResetTick { ask } }) }
+        }
         .Reset => {
+            if !s.asking_reset || s.reset_wait > 0 { return }
             s.progress = waystone.route.Progress {}
-            s.asking_reset = false
+            s.close_menu()
             s.act = 0
             s.preview = .None
         }
     }
+}
+
+fn State.close_menu(mut s: State) {
+    s.menu_open = false
+    s.asking_reset = false
+    s.reset_wait = 0
 }
 
 fn State.show(mut s: State, stop: u64) {

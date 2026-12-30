@@ -64,11 +64,11 @@ pub fn Screen.title(s: Screen) -> str {
 
 pub fn Screen.symbol(s: Screen) -> str {
     match s {
-        .Campaign => "map"
+        .Campaign => "map.fill"
         .Experience => "chart.bar.fill"
-        .Timer => "stopwatch"
-        .Search => "text.magnifyingglass"
-        .Prices => "chart.line.uptrend.xyaxis"
+        .Timer => "stopwatch.fill"
+        .Search => "magnifyingglass.circle.fill"
+        .Prices => "tag.fill"
     }
 }
 
@@ -83,7 +83,7 @@ priv fn sidebar_row(mut v: ui.View<Msg>, s: Screen, on: bool, note: str) {
     let ink = if on { ui.Color.srgb(255, 255, 255, 1.0) } else { theme.ink() }
     let label = v.style(theme.text(13.0, ui.FACE_REGULAR, ink))
     v.row(s.title(), ui.Box { gap: 8.0, align: .Center, style: st }) { mut v =>
-        v.system_symbol("i", s.symbol(), 18.0, 13.0, ui.FACE_MEDIUM, .Color { color: if on { ink } else { theme.accent() } })
+        v.system_symbol("i", s.symbol(), 18.0, 13.0, ui.FACE_MEDIUM, .Color { color: if on { ink } else { theme.accent_ink() } })
         v.text("t", s.title(), label)
         if !note.is_empty() {
             v.space()
@@ -111,7 +111,7 @@ pub fn draw(_w: Win, s: State, mut v: ui.View<Msg>) {
             let foot = v.style(ui.Style { hover_bg: .Some(theme.hover_bg()), bg: .Some(ui.Color.clear()), radius: 6.0, corners: .Squircle, pad: ui.Insets.xy(8.0, 6.0) })
             let small = v.style(theme.text(12.0, ui.FACE_REGULAR, theme.muted()))
             v.row("ontop", ui.Box { gap: 8.0, align: .Center, style: foot }) { mut v =>
-                v.system_symbol("i", if s.on_top { "pin.fill" } else { "pin" }, 18.0, 12.0, ui.FACE_MEDIUM, .Color { color: if s.on_top { theme.accent() } else { theme.muted() } })
+                v.system_symbol("i", "pin.fill", 18.0, 12.0, ui.FACE_MEDIUM, .Color { color: if s.on_top { theme.accent_ink() } else { theme.muted() } })
                 v.text("t", if s.on_top { "On top of game" } else { "Keep on top" }, small)
             }
             v.on_click(.ToggleOnTop)

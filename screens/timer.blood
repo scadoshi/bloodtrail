@@ -128,7 +128,7 @@ priv fn push(mut v: ui.View<waystone.Msg>, key: str, label: str, kind: Push, on:
     let white = ui.Color.srgb(255, 255, 255, 1.0)
     let accent = waystone.theme.accent()
     let bg = if kind == .Primary { accent } else { white.with_alpha(FILL) }
-    let over = if kind == .Primary { accent.with_alpha(0.85) } else { white.with_alpha(FILL_OVER) }
+    let over = if kind == .Primary { waystone.theme.accent_hover() } else { white.with_alpha(FILL_OVER) }
     let ink = match kind {
         .Primary => white
         .Plain => waystone.theme.ink()
@@ -253,9 +253,9 @@ priv fn split_row(s: State, mut v: ui.View<waystone.Msg>, act: u32) {
             v.text("n", "Act $act", name)
             if r.fastest { v.text("f", "Fastest", tag) }
         }
-        let seg = if r.segment is .Some(x) { waystone.run_timer.clock_cs(x) } else { "–" }
-        cell(mut v, "seg", seg, SEG_W, mono, if r.segment.is_some() { ink } else { waystone.theme.faint() }, 13.0)
-        let total = if r.total is .Some(x) { waystone.run_timer.clock_cs(x) } else { "–" }
+        let seg = if r.segment is .Some(x) { waystone.run_timer.clock_cs(x) } else { "" }
+        cell(mut v, "seg", seg, SEG_W, mono, if r.segment.is_some() { ink } else { waystone.theme.muted() }, 13.0)
+        let total = if r.total is .Some(x) { waystone.run_timer.clock_cs(x) } else { "" }
         cell(mut v, "total", total, TOTAL_W, mono, if r.total_is_pb { waystone.theme.muted() } else { ink }, 13.0)
         let d = if r.delta is .Some(x) { waystone.run_timer.signed(x) } else { "" }
         cell(mut v, "delta", d, DELTA_W, mono, delta_ink(r.delta ?? 0), 13.0)
@@ -273,7 +273,7 @@ priv fn splits_card(s: State, mut v: ui.View<waystone.Msg>) {
                 v.space()
                 cell(mut v, "seg", "Act time", SEG_W, ui.FACE_REGULAR, muted, 11.0)
                 cell(mut v, "total", "Run time", TOTAL_W, ui.FACE_REGULAR, muted, 11.0)
-                cell(mut v, "delta", "vs. best", DELTA_W, ui.FACE_REGULAR, muted, 11.0)
+                cell(mut v, "delta", "Difference", DELTA_W, ui.FACE_REGULAR, muted, 11.0)
             }
             for act in 1..=waystone.run_timer.ACTS {
                 hairline(mut v, "h$act")

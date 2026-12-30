@@ -107,6 +107,17 @@ test "reset clears the place and the ticks" {
         s.go(40)
         send_to(mut s, .ToggleTask { id: "x" })
         send_to(mut s, .Reset)
+        assert s.progress.cur == 40
+        send_to(mut s, .ToggleMenu)
+        send_to(mut s, .AskReset)
+        send_to(mut s, .ResetTick { ask: s.asks })
+        send_to(mut s, .ResetTick { ask: s.asks + 1 })
+        send_to(mut s, .Reset)
+        assert s.progress.cur == 40 && s.reset_wait == 2
+        send_to(mut s, .ResetTick { ask: s.asks })
+        send_to(mut s, .ResetTick { ask: s.asks })
+        send_to(mut s, .Reset)
+        assert !s.menu_open
         assert s.progress.cur == 0
         assert s.progress.done.len() == 0
         assert s.shown() == .Some(0u64)

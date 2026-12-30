@@ -177,8 +177,8 @@ priv fn hero(s: State, mut v: ui.View<waystone.Msg>) {
     v.col("hero", ui.Box { gap: 4.0, style: pad }) { mut v =>
         let l = level(s) ?? 0
         let a = area(s) ?? 0
-        let number = if pill(s) is .Some(p) { "${p.percent}%" } else { "–" }
-        let ink = if pill(s) is .Some(p) { tone_color(p.tone) } else { waystone.theme.faint() }
+        let number = if pill(s) is .Some(p) { "${p.percent}%" } else { "No data" }
+        let ink = if pill(s) is .Some(p) { tone_color(p.tone) } else { waystone.theme.muted() }
         let big = v.style(waystone.theme.text(44.0, ui.FACE_BOLD, ink))
         v.text("pct", number, big)
         v.describe_label("XP multiplier")
@@ -213,9 +213,9 @@ priv fn level_row(mut v: ui.View<waystone.Msg>, key: str, title: str, detail: st
         let id = v.scope_id().child("field")
         let field = v.style(ui.Style {
             font: ui.Font { align: .Right, ..ui.Font.sized(13.0, ui.FACE_TABULAR_MONO) }
-            color: .Some(if shown.is_empty() { waystone.theme.faint() } else { waystone.theme.ink() })
+            color: .Some(if shown.is_empty() { waystone.theme.muted() } else { waystone.theme.ink() })
             bg: .Some(waystone.theme.hover_bg())
-            border_w: 1.0, border: .Some(waystone.theme.hairline())
+            border_w: 1.0, border: .Some(waystone.theme.field_edge())
             radius: 6.0, corners: .Squircle, pad: ui.Insets.xy(8.0, 4.0), focus_for: id
         })
         v.field("field", "Level", shown, .{ w: .Fixed { pt: 60.0 }, h: .Fixed { pt: 26.0 }, style: field }, send)
@@ -248,7 +248,7 @@ priv fn levels_card(s: State, mut v: ui.View<waystone.Msg>, body_w: f32) {
         if s.level_text.is_some() || s.area_text.is_some() {
             hairline(mut v, "h3")
             let st = v.style(ui.Style {
-                font: ui.Font.sized(13.0, ui.FACE_REGULAR), color: .Some(waystone.theme.accent()), bg: .Some(ui.Color.clear())
+                font: ui.Font.sized(13.0, ui.FACE_REGULAR), color: .Some(waystone.theme.accent_ink()), bg: .Some(ui.Color.clear())
                 hover_bg: .Some(waystone.theme.hover_bg()), pad: ui.Insets.xy(16.0, 8.0)
             })
             v.button_box("log", "Use levels from the game log", .Fill, .Fixed { pt: 36.0 }, st, .Experience { msg: .UseLog })

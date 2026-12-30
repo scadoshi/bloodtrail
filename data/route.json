@@ -15,7 +15,7 @@
      },
      {
       "id": "act1-riverbank-loot-chests",
-      "text": "Loot Large Chests, equip items + skills"
+      "text": "Loot Large Chests, equip items and skills"
      },
      {
       "id": "act1-riverbank-kill-bloated-miller",
@@ -43,7 +43,7 @@
       "text": "Talk to {npc:Renly}",
       "rewards": [
        {
-        "text": "Skill Gem Lv1",
+        "text": "Level 1 Skill Gem",
         "kind": "gem"
        }
       ],
@@ -72,7 +72,7 @@
       "boss": true,
       "rewards": [
        {
-        "text": "+10% Cold Res",
+        "text": "+10% Cold Resistance",
         "kind": "perm"
        }
       ],
@@ -84,11 +84,11 @@
      },
      {
       "id": "act1-clearfell-mud-burrow",
-      "text": "{loc:Mud Burrow} → {boss:The Devourer}",
+      "text": "Go into {loc:Mud Burrow} and kill {boss:The Devourer}",
       "optional": true,
       "rewards": [
        {
-        "text": "Skill Gem Lv2",
+        "text": "Level 2 Skill Gem",
         "kind": "gem"
        }
       ],
@@ -104,7 +104,7 @@
       "optional": true,
       "rewards": [
        {
-        "text": "Skill Gem Lv1",
+        "text": "Level 1 Skill Gem",
         "kind": "gem"
        }
       ]
@@ -126,15 +126,15 @@
     "tasks": [
      {
       "id": "act1-the-grelwood-find-una",
-      "text": "Find/talk {npc:Una}, take Waypoint"
+      "text": "Find {npc:Una}, talk to her and take the waypoint"
      },
      {
       "id": "act1-the-grelwood-enter-grim-tangle",
-      "text": "Enter {loc:Grim Tangle} → take WP → return"
+      "text": "Enter {loc:Grim Tangle}, take the waypoint, then come back"
      },
      {
       "id": "act1-the-grelwood-enter-red-vale",
-      "text": "Enter {loc:The Red Vale} → take WP → return"
+      "text": "Enter {loc:The Red Vale}, take the waypoint, then come back"
      },
      {
       "id": "act1-the-grelwood-kill-gerung",
@@ -143,7 +143,7 @@
       "boss": true,
       "rewards": [
        {
-        "text": "Skill Gem Lv2",
+        "text": "Level 2 Skill Gem",
         "kind": "gem"
        }
       ],
@@ -155,7 +155,7 @@
      },
      {
       "id": "act1-the-grelwood-hut-cauldron",
-      "text": "Hut with Cauldron (flask upgrade) → {boss:Areagne}",
+      "text": "Hut with the cauldron (flask upgrade), then kill {boss:Areagne}",
       "optional": true,
       "rewards": [
        {
@@ -166,7 +166,7 @@
       "notesAfter": [
        {
         "type": "tip",
-        "text": "Areagne is the hardest early fight — frost bomb chills her, makes it manageable"
+        "text": "Areagne is the hardest early fight. Frost bomb chills her, which makes it manageable"
        }
       ],
       "img": {
@@ -199,13 +199,13 @@
       "notesAfter": [
        {
         "type": "tip",
-        "text": "Kite mobs under his feet for AoE damage uptime"
+        "text": "Lead monsters under his feet so your area damage keeps hitting him too"
        }
       ]
      },
      {
       "id": "act1-the-red-vale-return-town",
-      "text": "TP back to town"
+      "text": "Portal back to town"
      }
     ],
     "notes": []
@@ -249,7 +249,7 @@
     "notes": [
      {
       "type": "tip",
-      "text": "Do Draven first — Asinia scales to zone level → better drops"
+      "text": "Do Draven first. Asinia scales to zone level, so she drops better loot"
      }
     ],
     "tasks": [
@@ -270,7 +270,7 @@
      },
      {
       "id": "act1-cemetery-kill-draven",
-      "text": "{loc:Mausoleum of the Praetor} → {boss:Draven} → Key Piece, TP back",
+      "text": "Go into {loc:Mausoleum of the Praetor}, kill {boss:Draven}, take the Key Piece and portal back",
       "required": true,
       "boss": true,
       "rewards": [
@@ -282,7 +282,7 @@
       "notesAfter": [
        {
         "type": "tip",
-        "text": "Doing Draven first keeps Asinia at higher level → better drops"
+        "text": "Doing Draven first keeps Asinia at a higher level, so she drops better loot"
        }
       ],
       "img": {
@@ -297,7 +297,7 @@
       "optional": true,
       "rewards": [
        {
-        "text": "Support Gem Lv1",
+        "text": "Level 1 Support Gem",
         "kind": "gem"
        },
        {
@@ -308,7 +308,7 @@
      },
      {
       "id": "act1-cemetery-kill-asinia",
-      "text": "{loc:Tomb of the Consort} → {boss:Asinia} → Key Piece, TP back",
+      "text": "Go into {loc:Tomb of the Consort}, kill {boss:Asinia}, take the Key Piece and portal back",
       "required": true,
       "boss": true,
       "rewards": [
@@ -325,7 +325,7 @@
      },
      {
       "id": "act1-cemetery-kill-lachlann",
-      "text": "Open {item:Memorial Gate} → kill {boss:Lachlann}, loot Ring",
+      "text": "Open {item:Memorial Gate}, kill {boss:Lachlann} and loot the ring",
       "required": true,
       "boss": true,
       "rewards": [
@@ -334,7 +334,7 @@
         "kind": "item"
        },
        {
-        "text": "Skill Gem Lv3",
+        "text": "Level 3 Skill Gem",
         "kind": "gem"
        }
       ],
@@ -346,18 +346,18 @@
      },
      {
       "id": "act1-cemetery-enter-hunting-grounds",
-      "text": "Exit to {loc:Hunting Grounds} — take {item:Waypoint}",
+      "text": "Exit to {loc:Hunting Grounds} and take the {item:Waypoint}",
       "notesAfter": [
        {
         "type": "tip",
         "label": "Revival",
-        "text": "{npc:The Hooded One} revives upon return — Identify is now available"
+        "text": "{npc:The Hooded One} is back when you return, so you can identify items now"
        }
       ]
      },
      {
       "id": "act1-cemetery-return-town",
-      "text": "TP to town — talk to {npc:Finn}, {npc:Una}, {npc:The Hooded One}"
+      "text": "Portal to town and talk to {npc:Finn}, {npc:Una} and {npc:The Hooded One}"
      }
     ]
    },
@@ -393,7 +393,7 @@
       "notesAfter": [
        {
         "type": "warning",
-        "text": "Watch slam attacks — can one-shot. Boss flees at low HP, kite carefully"
+        "text": "Watch the slam attacks, which can kill you in one hit. The boss flees at low life, so keep your distance"
        }
       ],
       "img": {
@@ -404,11 +404,11 @@
      },
      {
       "id": "act1-hunting-grounds-enter-freythorn",
-      "text": "Enter {loc:Freythorn} → take WP → return"
+      "text": "Enter {loc:Freythorn}, take the waypoint, then come back"
      },
      {
       "id": "act1-hunting-grounds-enter-farmlands",
-      "text": "Enter {loc:Ogham Farmlands} → take WP → return"
+      "text": "Enter {loc:Ogham Farmlands}, take the waypoint, then come back"
      },
      {
       "id": "act1-hunting-grounds-ritual",
@@ -416,7 +416,7 @@
       "optional": true,
       "rewards": [
        {
-        "text": "Support Gem Lv1",
+        "text": "Level 1 Support Gem",
         "kind": "gem"
        }
       ],
@@ -428,10 +428,10 @@
      },
      {
       "id": "act1-hunting-ritual-altar",
-      "text": "{loc:Ritual Altar} near the centre of the zone",
+      "text": "{loc:Ritual Altar} near the center of the zone",
       "rewards": [
        {
-        "text": "Skill Gem Lv4",
+        "text": "Level 4 Skill Gem",
         "kind": "gem"
        }
       ],
@@ -454,7 +454,7 @@
     "notes": [
      {
       "type": "tip",
-      "text": "Big altar's smoke tendrils point to the small altars — follow them"
+      "text": "The big altar's smoke tendrils point to the small altars. Follow them"
      }
     ],
     "tasks": [
@@ -465,7 +465,7 @@
      },
      {
       "id": "act1-freythorn-kill-king-in-mists",
-      "text": "Big Ritual Altar → kill {boss:The King in the Mists}",
+      "text": "Kill {boss:The King in the Mists} at the big ritual altar",
       "required": true,
       "boss": true,
       "rewards": [
@@ -477,13 +477,13 @@
       "notesAfter": [
        {
         "type": "warning",
-        "text": "Phase 2: dodge totem summons + curses (stand still vs keep moving differ)"
+        "text": "Phase 2: dodge the summoned totems and the curses. For some curses you stand still, for others you keep moving"
        }
       ]
      },
      {
       "id": "act1-freythorn-enter-farmlands",
-      "text": "TP to {loc:Ogham Farmlands}"
+      "text": "Teleport to {loc:Ogham Farmlands}"
      }
     ]
    },
@@ -497,7 +497,7 @@
     "tasks": [
      {
       "id": "act1-ogham-farmlands-unas-lute",
-      "text": "{item:Una's Lute Box} in house near checkpoint → {item:Una's Lute}",
+      "text": "Open {item:Una's Lute Box} in the house near the checkpoint for {item:Una's Lute}",
       "required": true,
       "rewards": [
        {
@@ -518,7 +518,7 @@
       "optional": true,
       "rewards": [
        {
-        "text": "Skill Gem Lv4",
+        "text": "Level 4 Skill Gem",
         "kind": "gem"
        }
       ]
@@ -568,7 +568,7 @@
       "boss": true,
       "rewards": [
        {
-        "text": "Support Gem Lv1",
+        "text": "Level 1 Support Gem",
         "kind": "gem"
        }
       ],
@@ -580,7 +580,7 @@
      },
      {
       "id": "act1-ogham-village-lever-leitis",
-      "text": "Upstairs → lever → talk to {npc:Leitis}"
+      "text": "Go upstairs, pull the lever and talk to {npc:Leitis}"
      },
      {
       "id": "act1-ogham-village-enter-ramparts",
@@ -607,7 +607,7 @@
       "notesAfter": [
        {
         "type": "tip",
-        "text": "Confirm Lvl 10 flask + Lvl 11 chest piece before entering Manor — much safer"
+        "text": "Have a level 10 flask and a level 11 chest piece before you enter the Manor. It's much safer"
        }
       ]
      },
@@ -640,7 +640,7 @@
       "notesAfter": [
        {
         "type": "tip",
-        "text": "Usually after first walkway, sometimes earlier — drops Essence + double-res belt"
+        "text": "Usually after the first walkway, sometimes earlier. Drops an Essence and a belt with two resistances"
        }
       ],
       "img": {
@@ -651,7 +651,7 @@
      },
      {
       "id": "act1-ogham-manor-kill-geonor",
-      "text": "Downstairs → kill {boss:Geonor} (Act Boss)",
+      "text": "Go downstairs and kill {boss:Geonor} (Act Boss)",
       "required": true,
       "boss": true,
       "notesAfter": [
@@ -663,16 +663,16 @@
      },
      {
       "id": "act1-ogham-manor-return-town",
-      "text": "TP back to town, talk to all NPCs"
+      "text": "Portal back to town and talk to everyone"
      },
      {
       "id": "act1-ogham-manor-follow-beast",
-      "text": "Talk to {npc:The Hooded One} → \"Follow the Beast's Trail\"",
+      "text": "Talk to {npc:The Hooded One} and pick \"Follow the Beast's Trail\"",
       "required": true,
       "notesAfter": [
        {
         "type": "success",
-        "text": "Act I Complete — proceed to Act II"
+        "text": "Act I complete. Go on to Act II"
        }
       ]
      }
@@ -704,7 +704,7 @@
      },
      {
       "id": "act2-vastiri-outskirts-tp-start",
-      "text": "TP back to start of zone"
+      "text": "Teleport back to the start of the zone"
      },
      {
       "id": "act2-vastiri-outskirts-talk-zarka",
@@ -727,15 +727,15 @@
     "tasks": [
      {
       "id": "act2-ardura-caravan-talk-hooded-one",
-      "text": "Talk to {npc:Hooded One} + {npc:Sekhema Asala} (×2)"
+      "text": "Talk to {npc:Hooded One} and {npc:Sekhema Asala}, twice"
      },
      {
       "id": "act2-ardura-caravan-desert-map",
-      "text": "Use {item:Desert Map} → travel to {loc:Halani Gates}"
+      "text": "Use {item:Desert Map} to travel to {loc:Halani Gates}"
      },
      {
       "id": "act2-ardura-caravan-halani-gates",
-      "text": "Enter {loc:Halani Gates} → talk to {npc:Sekhema Asala}"
+      "text": "Enter {loc:Halani Gates} and talk to {npc:Sekhema Asala}"
      },
      {
       "id": "act2-ardura-caravan-mawdun-quarry",
@@ -779,7 +779,7 @@
       "boss": true,
       "rewards": [
        {
-        "text": "Skill Gem Lv6",
+        "text": "Level 6 Skill Gem",
         "kind": "gem"
        }
       ],
@@ -796,7 +796,7 @@
      },
      {
       "id": "act2-mawdun-mine-tp-town",
-      "text": "TP back to town"
+      "text": "Portal back to town"
      }
     ],
     "notes": []
@@ -808,7 +808,7 @@
     "notes": [
      {
       "type": "tip",
-      "text": "Interact with the {item:Ancient Seal} door to open a shortcut — follow torches through to {loc:Halani Gates} faster."
+      "text": "Use the {item:Ancient Seal} door to open a shortcut, then follow the torches to reach {loc:Halani Gates} faster."
      }
     ],
     "tasks": [
@@ -822,11 +822,11 @@
       "text": "Kill {boss:Balbala, the Traitor} ({item:Djinn Barya})",
       "optional": true,
       "boss": true,
-      "note": "Most builds skip; obtain alternate Barya at Lvl 28",
+      "note": "Most builds skip this and get the level 28 Barya instead",
       "notesAfter": [
        {
         "type": "tip",
-        "text": "Skip Balbala here — kill the vultures in {loc:Deshar} later for a Lvl 28 {item:Djinn Barya} instead."
+        "text": "Skip Balbala here. Kill the vultures in {loc:Deshar} later for a level 28 {item:Djinn Barya} instead."
        }
       ]
      },
@@ -859,7 +859,7 @@
       "notesAfter": [
        {
         "type": "tip",
-        "text": "{npc:Asala} can lag behind — wait near the gate if she doesn't trigger it."
+        "text": "{npc:Asala} can lag behind. Wait near the gate if she doesn't trigger it."
        }
       ]
      },
@@ -883,11 +883,11 @@
     "notes": [
      {
       "type": "warning",
-      "text": "Run BEFORE Keth for proper level scaling"
+      "text": "Do this before Keth so the levels scale properly"
      },
      {
       "type": "tip",
-      "text": "Follow ground cracks on the floor — they lead to {loc:Lightless Caverns} and the entrance to {loc:The Bone Pits}."
+      "text": "Follow the cracks in the ground. They lead to {loc:Lightless Caverns} and the entrance to {loc:The Bone Pits}."
      }
     ],
     "tasks": [
@@ -897,7 +897,7 @@
       "optional": true,
       "rewards": [
        {
-        "text": "Support Gem Lv2",
+        "text": "Level 2 Support Gem",
         "kind": "gem"
        }
       ]
@@ -908,7 +908,7 @@
       "notesAfter": [
        {
         "type": "tip",
-        "text": "Complete Mastodon before {loc:Keth} — {boss:Kabala} only drops the Lv7 gem if Mastodon is cleared first."
+        "text": "Complete Mastodon before {loc:Keth}. {boss:Kabala} only drops the level 7 gem if Mastodon is cleared first."
        }
       ]
      }
@@ -980,14 +980,14 @@
       "text": "Kill {boss:Kabala, Constrictor Queen}",
       "required": true,
       "boss": true,
-      "note": "Drops Lv7 gem only if Mastodon completed first",
+      "note": "Drops the level 7 gem only if you completed Mastodon first",
       "rewards": [
        {
         "text": "+2 Skill Points",
         "kind": "perm"
        },
        {
-        "text": "Skill Gem Lv7",
+        "text": "Level 7 Skill Gem",
         "kind": "gem"
        }
       ],
@@ -1021,7 +1021,7 @@
       "optional": true,
       "rewards": [
        {
-        "text": "Spirit Gem Lv7",
+        "text": "Level 7 Spirit Gem",
         "kind": "gem"
        }
       ],
@@ -1060,11 +1060,11 @@
      },
      {
       "id": "act2-buried-shrines-offering",
-      "text": "Choose Offering (fire / water / lightning)",
+      "text": "Choose an offering (fire, water or lightning)",
       "optional": true,
       "rewards": [
        {
-        "text": "Resist Ring",
+        "text": "Resistance Ring",
         "kind": "item"
        }
       ]
@@ -1092,7 +1092,7 @@
      },
      {
       "id": "act2-heart-of-keth-water-goddess",
-      "text": "Talk to {npc:Water Goddess} → {item:Everburning Cinders} → ignite",
+      "text": "Talk to {npc:Water Goddess}, take the {item:Everburning Cinders} and light them",
       "required": true,
       "img": {
        "file": "Halani,_the_Water_Goddess.jpg",
@@ -1118,7 +1118,7 @@
      },
      {
       "id": "act2-valley-place-relics",
-      "text": "Find {item:Medallion} near WP, place both relics",
+      "text": "Find the {item:Medallion} near the waypoint and place both relics",
       "required": true,
       "rewards": [
        {
@@ -1126,7 +1126,7 @@
         "kind": "perm"
        },
        {
-        "text": "+15% Mana Recovery (alt)",
+        "text": "+15% Mana Recovery (alternative)",
         "kind": "perm"
        }
       ],
@@ -1193,17 +1193,17 @@
       "id": "act2-deshar-kill-vultures",
       "text": "Kill 2 Vultures",
       "optional": true,
-      "note": "Preferred speedrun alternative to Balbala fight",
+      "note": "Speedrunners prefer this to the Balbala fight",
       "rewards": [
        {
-        "text": "Djinn Barya Lv28",
+        "text": "Level 28 Djinn Barya",
         "kind": "currency"
        }
       ],
       "notesAfter": [
        {
         "type": "success",
-        "text": "Easy kills → straight path to {loc:Trial of Sekhemas} with the Lvl 28 {item:Djinn Barya}."
+        "text": "These are easy kills, and the level 28 {item:Djinn Barya} takes you straight to {loc:Trial of Sekhemas}."
        }
       ]
      },
@@ -1240,7 +1240,7 @@
         "kind": "item"
        },
        {
-        "text": "Support Gem Lv2",
+        "text": "Level 2 Support Gem",
         "kind": "gem"
        }
       ]
@@ -1259,7 +1259,7 @@
     "notes": [
      {
       "type": "warning",
-      "text": "Cap lightning resistance before Tor Gul — one of the hardest fights in Act II"
+      "text": "Cap your lightning resistance before Tor Gul, one of the hardest fights in Act II"
      }
     ],
     "tasks": [
@@ -1269,7 +1269,7 @@
       "required": true,
       "rewards": [
        {
-        "text": "+10% Lightning Res",
+        "text": "+10% Lightning Resistance",
         "kind": "perm"
        }
       ],
@@ -1286,7 +1286,7 @@
       "boss": true,
       "rewards": [
        {
-        "text": "Skill Gem Lv8",
+        "text": "Level 8 Skill Gem",
         "kind": "gem"
        }
       ],
@@ -1308,29 +1308,29 @@
     "notes": [
      {
       "type": "tip",
-      "text": "Select Lvl 28 {item:Djinn Barya} — do NOT use the default Lv22 {item:Balbala Barya}"
+      "text": "Pick the level 28 {item:Djinn Barya}, not the default level 22 {item:Balbala Barya}"
      }
     ],
     "tasks": [
      {
       "id": "act2-trial-sekhemas-barya",
-      "text": "Enter trial with Lvl 28 {item:Djinn Barya}",
+      "text": "Enter the trial with the level 28 {item:Djinn Barya}",
       "required": true,
       "notesAfter": [
        {
         "type": "warning",
-        "text": "Use the Lvl 28 {item:Djinn Barya} (from vulture kill), NOT the Lv22 default — the higher Barya gives substantially better Ascendancy rewards."
+        "text": "Use the level 28 {item:Djinn Barya} from the vultures, not the default level 22 one. The higher Barya gives much better Ascendancy rewards."
        }
       ]
      },
      {
       "id": "act2-trial-sekhemas-room-order",
-      "text": "Prefer Ritual > Chalice > Hourglass > Gauntlet rooms",
+      "text": "Pick rooms in this order: Ritual, Chalice, Hourglass, Gauntlet",
       "optional": true
      },
      {
       "id": "act2-trial-sekhemas-ascend",
-      "text": "Complete trial → 1st Ascendancy",
+      "text": "Complete the trial for your 1st Ascendancy",
       "required": true,
       "rewards": [
        {
@@ -1351,7 +1351,7 @@
     "notes": [
      {
       "type": "tip",
-      "text": "~55k phys damage stuns before lightning fence phase"
+      "text": "About 55k physical damage stuns him before the lightning fence phase"
      }
     ],
     "tasks": [
@@ -1367,16 +1367,16 @@
      },
      {
       "id": "act2-dreadnought-exit-caravan",
-      "text": "Exit caravan (top left) → talk to {npc:Hooded One}",
+      "text": "Leave the caravan (top left) and talk to {npc:Hooded One}",
       "note": "Wait for animation"
      },
      {
       "id": "act2-dreadnought-talk-asala",
-      "text": "Talk to {npc:Sekhema Asala} → Travel to {loc:Sandswept Marsh}",
+      "text": "Talk to {npc:Sekhema Asala} and travel to {loc:Sandswept Marsh}",
       "notesAfter": [
        {
         "type": "success",
-        "text": "Act II Complete — proceed to Act III"
+        "text": "Act II complete. Go on to Act III"
        }
       ]
      }
@@ -1407,7 +1407,7 @@
       "boss": true,
       "rewards": [
        {
-        "text": "Skill Gem Lv9",
+        "text": "Level 9 Skill Gem",
         "kind": "gem"
        }
       ],
@@ -1441,7 +1441,7 @@
      },
      {
       "id": "act3-sandswept-marsh-ring-poi",
-      "text": "Lvl 33 Ring point of interest",
+      "text": "Point of interest with a level 33 ring",
       "optional": true,
       "rewards": [
        {
@@ -1470,7 +1470,7 @@
      },
      {
       "id": "act3-ziggurat-flask-upgrade",
-      "text": "Lvl 30 flask upgrade at {npc:Rog} (increased recovery + charges)",
+      "text": "Level 30 flask upgrade at {npc:Rog} (more recovery and charges)",
       "optional": true
      },
      {
@@ -1509,7 +1509,7 @@
       "notesAfter": [
        {
         "type": "warning",
-        "text": "Dodge slam SIDEWAYS (not backwards) — wave travels in attack direction"
+        "text": "Dodge the slam sideways, not backwards. The wave travels in the direction of the attack"
        }
       ],
       "img": {
@@ -1520,7 +1520,7 @@
      },
      {
       "id": "act3-jungle-ruins-jungle-grave",
-      "text": "Jungle Grave → {npc:Servi} gives Rare Belt",
+      "text": "Find the Jungle Grave. {npc:Servi} gives you a Rare Belt",
       "required": true,
       "rewards": [
        {
@@ -1566,7 +1566,7 @@
     "tasks": [
      {
       "id": "act3-infested-barrens-find-alva",
-      "text": "Find/talk {npc:Alva}, take WP near her"
+      "text": "Find {npc:Alva}, talk to her and take the waypoint nearby"
      },
      {
       "id": "act3-infested-barrens-field-vendor",
@@ -1581,15 +1581,15 @@
      },
      {
       "id": "act3-infested-barrens-chimeral-wp",
-      "text": "Enter {loc:Chimeral Wetlands} → take WP → return"
+      "text": "Enter {loc:Chimeral Wetlands}, take the waypoint, then come back"
      },
      {
       "id": "act3-infested-barrens-azak-wp",
-      "text": "Enter {loc:Azak Bog} → take WP → return"
+      "text": "Enter {loc:Azak Bog}, take the waypoint, then come back"
      },
      {
       "id": "act3-infested-barrens-tp-venom-crypts",
-      "text": "TP to {loc:Venom Crypts} (via Jungle Ruins WP)"
+      "text": "Teleport to {loc:Venom Crypts} (from the Jungle Ruins waypoint)"
      }
     ],
     "notes": []
@@ -1605,7 +1605,7 @@
       "optional": true,
       "rewards": [
        {
-        "text": "Guaranteed Lv3 Support",
+        "text": "Guaranteed Level 3 Support Gem",
         "kind": "gem"
        }
       ]
@@ -1617,7 +1617,7 @@
      },
      {
       "id": "act3-venom-crypts-tp-town",
-      "text": "TP back to town"
+      "text": "Portal back to town"
      }
     ],
     "notes": []
@@ -1631,7 +1631,7 @@
     "tasks": [
      {
       "id": "act3-ziggurat-2-talk-servi",
-      "text": "Talk to {npc:Servi} — choose permanent buff",
+      "text": "Talk to {npc:Servi} and choose a permanent buff",
       "required": true,
       "rewards": [
        {
@@ -1642,7 +1642,7 @@
       "notesAfter": [
        {
         "type": "warning",
-        "text": "PERMANENT — cannot change later!\n• +25% Stun Threshold (popular — logout cures bleeds/freeze)\n• +30% Elemental Ailment Threshold (good if tree lacks it)\n• +25% Mana Regeneration (rarely picked)"
+        "text": "This is permanent. You can't change it later.\n• +25% Stun Threshold (popular, since logging out cures bleeds and freeze)\n• +30% Elemental Ailment Threshold (good if your passive tree lacks it)\n• +25% Mana Regeneration (rarely picked)"
        }
       ],
       "img": {
@@ -1653,7 +1653,7 @@
      },
      {
       "id": "act3-ziggurat-2-enter-chimeral",
-      "text": "TP to {loc:Chimeral Wetlands}"
+      "text": "Teleport to {loc:Chimeral Wetlands}"
      }
     ],
     "notes": []
@@ -1695,11 +1695,11 @@
      },
      {
       "id": "act3-chimeral-enter-temple",
-      "text": "Enter {loc:Temple of Chaos} → take WP → return"
+      "text": "Enter {loc:Temple of Chaos}, take the waypoint, then come back"
      },
      {
       "id": "act3-chimeral-kill-xyclucian",
-      "text": "Kill {boss:Xyclucian, the Chimera} → loot {item:Inscribed Ultimatum}",
+      "text": "Kill {boss:Xyclucian, the Chimera} and loot the {item:Inscribed Ultimatum}",
       "required": true,
       "boss": true,
       "rewards": [
@@ -1731,7 +1731,7 @@
     "notes": [
      {
       "type": "tip",
-      "text": "Pick favorable mods; avoid lightning runes if low Lightning Res"
+      "text": "Pick favorable modifiers, and avoid lightning runes if your lightning resistance is low"
      }
     ],
     "tasks": [
@@ -1742,11 +1742,11 @@
      },
      {
       "id": "act3-trial-chaos-pick-mods",
-      "text": "Pick favorable mods (avoid lightning runes if low Lightning Res)"
+      "text": "Pick favorable modifiers (avoid lightning runes if your lightning resistance is low)"
      },
      {
       "id": "act3-trial-chaos-complete",
-      "text": "Complete trial → 2nd Ascendancy",
+      "text": "Complete the trial for your 2nd Ascendancy",
       "required": true,
       "rewards": [
        {
@@ -1757,7 +1757,7 @@
       "notesAfter": [
        {
         "type": "tip",
-        "text": "Soul Core skip: dodge roll between slam & twist of placement animation — duplicates core into all sockets"
+        "text": "Soul Core skip: dodge roll between the slam and the twist as you place the core. It copies the core into every socket"
        }
       ]
      }
@@ -1770,17 +1770,17 @@
     "notes": [
      {
       "type": "tip",
-      "text": "Layout = squared U-shape, generators at opposite tips"
+      "text": "The layout is a squared U, with a generator at each tip"
      }
     ],
     "tasks": [
      {
       "id": "act3-machinarium-summon-alva",
-      "text": "Summon/talk {npc:Alva}"
+      "text": "Summon {npc:Alva} and talk to her"
      },
      {
       "id": "act3-machinarium-small-soul-core",
-      "text": "Loot {item:Small Soul Core} → use on Stone Altar next to {npc:Alva}"
+      "text": "Loot a {item:Small Soul Core} and use it on the Stone Altar next to {npc:Alva}"
      },
      {
       "id": "act3-machinarium-three-cores",
@@ -1788,12 +1788,12 @@
      },
      {
       "id": "act3-machinarium-kill-blackjaw",
-      "text": "Open door → kill {boss:Blackjaw} → use {item:Flame Core}",
+      "text": "Open the door, kill {boss:Blackjaw} and use the {item:Flame Core}",
       "required": true,
       "boss": true,
       "rewards": [
        {
-        "text": "+10% Fire Res",
+        "text": "+10% Fire Resistance",
         "kind": "perm"
        }
       ],
@@ -1805,7 +1805,7 @@
      },
      {
       "id": "act3-machinarium-enter-sanctum",
-      "text": "Open another door → enter {loc:Jiquani's Sanctum}"
+      "text": "Open another door and enter {loc:Jiquani's Sanctum}"
      }
     ]
    },
@@ -1816,7 +1816,7 @@
     "tasks": [
      {
       "id": "act3-sanctum-talk-alva",
-      "text": "Summon/talk {npc:Alva}"
+      "text": "Summon {npc:Alva} and talk to her"
      },
      {
       "id": "act3-sanctum-medium-cores",
@@ -1824,7 +1824,7 @@
      },
      {
       "id": "act3-sanctum-large-core",
-      "text": "Back to start → click {item:Large Soul Core} → kill {boss:Zicoatly} → loot core"
+      "text": "Go back to the start, click the {item:Large Soul Core}, kill {boss:Zicoatly} and loot the core"
      },
      {
       "id": "act3-sanctum-kill-zicoatly",
@@ -1834,7 +1834,7 @@
      },
      {
       "id": "act3-sanctum-tp-barrens",
-      "text": "TP to {loc:Infested Barrens}"
+      "text": "Teleport to {loc:Infested Barrens}"
      }
     ],
     "notes": []
@@ -1845,13 +1845,13 @@
     "notes": [
      {
       "type": "info",
-      "text": "Return visit — brief stop to use the soul core on the Stone Altar"
+      "text": "A quick return visit to use the soul core on the Stone Altar"
      }
     ],
     "tasks": [
      {
       "id": "act3-infested-barrens-2-use-core",
-      "text": "Use core on {item:Stone Altar} next to WP",
+      "text": "Use the core on the {item:Stone Altar} next to the waypoint",
       "required": true
      },
      {
@@ -1884,12 +1884,12 @@
      },
      {
       "id": "act3-matlan-pressure-pads",
-      "text": "Walk over {item:pressure pads} (6–8 per layout — auto-activate on contact)",
+      "text": "Walk over the {item:pressure pads} (6 to 8 per layout). They activate when you step on them",
       "required": true
      },
      {
       "id": "act3-matlan-tp-town",
-      "text": "Proceed to end of zone → TP back to town"
+      "text": "Go to the end of the zone, then portal back to town"
      }
     ]
    },
@@ -1900,15 +1900,15 @@
     "tasks": [
      {
       "id": "act3-drowned-city-apex-wp",
-      "text": "Find {loc:Apex of Filth} → take WP → return"
+      "text": "Find {loc:Apex of Filth}, take the waypoint, then come back"
      },
      {
       "id": "act3-drowned-city-molten-vault-wp",
-      "text": "Find {loc:The Molten Vault} → take WP → return"
+      "text": "Find {loc:The Molten Vault}, take the waypoint, then come back"
      },
      {
       "id": "act3-drowned-city-tp-azak-bog",
-      "text": "TP to {loc:Azak Bog}"
+      "text": "Teleport to {loc:Azak Bog}"
      }
     ],
     "notes": []
@@ -1923,13 +1923,13 @@
     "notes": [
      {
       "type": "tip",
-      "text": "Boss arena always top-right; reset and farm magic packs around fire shrine for XP"
+      "text": "The boss arena is always top right. Reset and farm the magic packs around the fire shrine for XP"
      }
     ],
     "tasks": [
      {
       "id": "act3-azak-bog-talk-servi",
-      "text": "Summon/talk {npc:Servi}"
+      "text": "Summon {npc:Servi} and talk to her"
      },
      {
       "id": "act3-azak-bog-flameskin-rituals",
@@ -1938,7 +1938,7 @@
      },
      {
       "id": "act3-azak-bog-kill-ignagduk",
-      "text": "Kill {boss:Ignagduk, the Bog Witch} → use {item:Gemrot Skull}",
+      "text": "Kill {boss:Ignagduk, the Bog Witch} and use the {item:Gemrot Skull}",
       "required": true,
       "boss": true,
       "rewards": [
@@ -1955,12 +1955,12 @@
      },
      {
       "id": "act3-azak-bog-frozen-charm",
-      "text": "Talk {npc:Servi} in town for {item:Frozen Charm}",
+      "text": "Talk to {npc:Servi} in town for the {item:Frozen Charm}",
       "required": true
      },
      {
       "id": "act3-azak-bog-tp-molten-vault",
-      "text": "TP to {loc:Molten Vault} (1st char) or town"
+      "text": "Teleport to {loc:Molten Vault} (1st character) or town"
      }
     ]
    },
@@ -1974,7 +1974,7 @@
     "tasks": [
      {
       "id": "act3-molten-vault-kill-mektul",
-      "text": "(1st char) Kill {boss:Mektul, the Forgemaster}",
+      "text": "Kill {boss:Mektul, the Forgemaster} (1st character only)",
       "required": true,
       "boss": true,
       "rewards": [
@@ -1986,7 +1986,7 @@
       "notesAfter": [
        {
         "type": "tip",
-        "text": "Return {item:Hammer of Kamasa} to {npc:Oswald} in town to unlock the bench. Skip on alt characters."
+        "text": "Return {item:Hammer of Kamasa} to {npc:Oswald} in town to unlock the bench. Skip this on later characters."
        }
       ],
       "img": {
@@ -2001,7 +2001,7 @@
      },
      {
       "id": "act3-molten-vault-tp-town",
-      "text": "TP back to town"
+      "text": "Portal back to town"
      }
     ],
     "notes": []
@@ -2016,13 +2016,13 @@
     "notes": [
      {
       "type": "tip",
-      "text": "Pass through bottleneck-with-checkpoint, then check the back corners"
+      "text": "Go through the bottleneck with the checkpoint, then check the back corners"
      }
     ],
     "tasks": [
      {
       "id": "act3-apex-mushrooms",
-      "text": "Find 3 Mushrooms → use Cauldron",
+      "text": "Find 3 mushrooms and use the cauldron",
       "optional": true,
       "rewards": [
        {
@@ -2033,7 +2033,7 @@
      },
      {
       "id": "act3-apex-kill-queen-of-filth",
-      "text": "Kill {boss:Queen of Filth} → loot {item:Temple Door Idol}",
+      "text": "Kill {boss:Queen of Filth} and loot the {item:Temple Door Idol}",
       "required": true,
       "boss": true,
       "rewards": [
@@ -2045,7 +2045,7 @@
       "notesAfter": [
        {
         "type": "warning",
-        "text": "Stay close to her — moving away triggers ultimate rolling slam"
+        "text": "Stay close to her. Moving away triggers her big rolling slam"
        }
       ],
       "img": {
@@ -2056,7 +2056,7 @@
      },
      {
       "id": "act3-apex-tp-town",
-      "text": "TP back to town"
+      "text": "Portal back to town"
      }
     ]
    },
@@ -2067,7 +2067,7 @@
     "notes": [
      {
       "type": "tip",
-      "text": "Each floor is a triangle — far corner has 50% chance of being correct. Always check it first."
+      "text": "Each floor is a triangle, and the far corner has a 50% chance of being the right one. Always check it first."
      }
     ],
     "tasks": [
@@ -2078,7 +2078,7 @@
       "boss": true,
       "rewards": [
        {
-        "text": "Skill Gem Lv11",
+        "text": "Level 11 Skill Gem",
         "kind": "gem"
        }
       ],
@@ -2090,11 +2090,11 @@
      },
      {
       "id": "act3-temple-kopec-talk-alva",
-      "text": "Talk {npc:Alva}, wait for lore"
+      "text": "Talk to {npc:Alva} and wait for the lore"
      },
      {
       "id": "act3-temple-kopec-tp-utzaal",
-      "text": "Take the Gateway → downstairs → enter {loc:Utzaal}"
+      "text": "Take the Gateway, go downstairs and enter {loc:Utzaal}"
      }
     ]
    },
@@ -2105,7 +2105,7 @@
     "notes": [
      {
       "type": "tip",
-      "text": "Same layout as Drowned City. Follow the paved road — it leads to Viper"
+      "text": "Same layout as Drowned City. Follow the paved road to Viper"
      }
     ],
     "tasks": [
@@ -2120,13 +2120,13 @@
       "notesAfter": [
        {
         "type": "tip",
-        "text": "Can also drop in Aggorat — only specific monster type drops it"
+        "text": "It can also drop in Aggorat, but only from a specific type of monster"
        }
       ]
      },
      {
       "id": "act3-utzaal-ancient-beacons",
-      "text": "Find & energise 6 {item:Ancient Beacons} across {loc:Utzaal} & {loc:Aggorat} → loot {item:Energised Crystals}",
+      "text": "Find and energize 6 {item:Ancient Beacons} across {loc:Utzaal} and {loc:Aggorat}, then loot the {item:Energised Crystals}",
       "required": true
      },
      {
@@ -2141,7 +2141,7 @@
       "notesAfter": [
        {
         "type": "warning",
-        "text": "Highly mobile + evasive — bait first attack cycle from consistent position to predict her"
+        "text": "She's fast and evasive. Bait her first attacks from the same spot so you can predict her"
        }
       ]
      },
@@ -2158,7 +2158,7 @@
     "notes": [
      {
       "type": "tip",
-      "text": "Town crier chanting tells you the right direction. Edge of pyramid = boss."
+      "text": "The town crier's chanting tells you the right direction. The boss is at the edge of the pyramid."
      }
     ],
     "tasks": [
@@ -2169,7 +2169,7 @@
      },
      {
       "id": "act3-aggorat-place-heart",
-      "text": "Place {item:Sacrificial Heart} → stab with Dagger",
+      "text": "Place the {item:Sacrificial Heart} and stab it with the dagger",
       "required": true,
       "rewards": [
        {
@@ -2205,17 +2205,17 @@
       "notesAfter": [
        {
         "type": "warning",
-        "text": "Phase 2 (Doryani's Triumph): rage → fortifying buff before engaging"
+        "text": "Phase 2 (Doryani's Triumph): he rages, then fortifies himself before he attacks"
        }
       ]
      },
      {
       "id": "act3-black-chambers-wait-loot",
-      "text": "Wait for loot (~30 seconds)"
+      "text": "Wait about 30 seconds for the loot"
      },
      {
       "id": "act3-black-chambers-tp-town",
-      "text": "TP back to town"
+      "text": "Portal back to town"
      },
      {
       "id": "act3-black-chambers-talk-doryani",
@@ -2223,11 +2223,11 @@
      },
      {
       "id": "act3-black-chambers-talk-sequence",
-      "text": "Talk to {npc:Doryani} again → {npc:Alva} → {npc:Hooded One} → {npc:Alva}",
+      "text": "Talk to {npc:Doryani} again, then {npc:Alva}, {npc:Hooded One} and {npc:Alva} once more",
       "notesAfter": [
        {
         "type": "success",
-        "text": "Act III Complete — proceed to Act IV (Karui Archipelago)"
+        "text": "Act III complete. Go on to Act IV (Karui Archipelago)"
        }
       ]
      }
@@ -2251,7 +2251,7 @@
     "notes": [
      {
       "type": "tip",
-      "text": "Weapon Fragments and Matiki are randomized across the four islands — Kingsmarch dialogue tells you which"
+      "text": "Weapon Fragments and Matiki are randomized across the four islands. The dialogue in Kingsmarch tells you which"
      }
     ],
     "tasks": [
@@ -2265,7 +2265,7 @@
      },
      {
       "id": "act4-kingsmarch-talk-rog",
-      "text": "Talk to {npc:Rog} in house — boat charter"
+      "text": "Talk to {npc:Rog} in the house to charter the boat"
      },
      {
       "id": "act4-kingsmarch-talk-makoru",
@@ -2284,7 +2284,7 @@
       "optional": true,
       "rewards": [
        {
-        "text": "Torn Map 2/4",
+        "text": "Torn Map 2 of 4",
         "kind": "item"
        }
       ],
@@ -2313,7 +2313,7 @@
       "boss": true,
       "rewards": [
        {
-        "text": "Support Gem Lv4",
+        "text": "Level 4 Support Gem",
         "kind": "gem"
        }
       ],
@@ -2339,7 +2339,7 @@
     "tasks": [
      {
       "id": "act4-singing-caverns-humming-pearl",
-      "text": "{item:Beckoning Clam} → {item:Humming Pearl} (give to {npc:Rog})",
+      "text": "Open the {item:Beckoning Clam} for a {item:Humming Pearl} and give it to {npc:Rog}",
       "optional": true,
       "rewards": [
        {
@@ -2372,7 +2372,7 @@
      },
      {
       "id": "act4-singing-caverns-return-town",
-      "text": "Talk to {npc:Hooded One}, TP to town"
+      "text": "Talk to {npc:Hooded One}, then portal to town"
      },
      {
       "id": "act4-singing-egg-cave",
@@ -2390,14 +2390,14 @@
    },
    {
     "id": "kingsmarch-hideout",
-    "name": "Kingsmarch — Hideout",
+    "name": "Kingsmarch (Hideout)",
     "tags": [
      "town"
     ],
     "tasks": [
      {
       "id": "act4-kingsmarch-hideout-talk-ange",
-      "text": "Talk to {npc:Ange} → {loc:Shoreline Hideout}"
+      "text": "Talk to {npc:Ange}, then go to {loc:Shoreline Hideout}"
      },
      {
       "id": "act4-kingsmarch-hideout-clear",
@@ -2405,7 +2405,7 @@
       "required": true,
       "rewards": [
        {
-        "text": "Hideout + Trading",
+        "text": "Hideout and trading",
         "kind": "unlock"
        }
       ],
@@ -2429,7 +2429,7 @@
       "optional": true,
       "rewards": [
        {
-        "text": "Torn Map 4/4",
+        "text": "Torn Map 4 of 4",
         "kind": "item"
        }
       ],
@@ -2450,7 +2450,7 @@
         "kind": "item"
        },
        {
-        "text": "Spirit Gem Lv11-12",
+        "text": "Level 11 to 12 Spirit Gem",
         "kind": "gem"
        }
       ],
@@ -2462,7 +2462,7 @@
      },
      {
       "id": "act4-shrike-return-town",
-      "text": "Talk to {npc:Hooded One}, TP, sail next"
+      "text": "Talk to {npc:Hooded One}, portal back and sail on"
      }
     ],
     "notes": []
@@ -2477,7 +2477,7 @@
     "tasks": [
      {
       "id": "act4-prison-kill-mobs-key",
-      "text": "Kill mobs until {item:Chapel Key} drops",
+      "text": "Kill monsters until the {item:Chapel Key} drops",
       "required": true
      },
      {
@@ -2538,7 +2538,7 @@
       "optional": true,
       "rewards": [
        {
-        "text": "Torn Map 3/4",
+        "text": "Torn Map 3 of 4",
         "kind": "item"
        }
       ]
@@ -2549,7 +2549,7 @@
       "optional": true,
       "rewards": [
        {
-        "text": "Skill Gem + Support Gem",
+        "text": "Skill Gem and Support Gem",
         "kind": "gem"
        }
       ],
@@ -2610,7 +2610,7 @@
     "tasks": [
      {
       "id": "act4-volcanic-warrens-magma-twins",
-      "text": "Volcanic Nest: {boss:Magma Twins} — kill Lightning first",
+      "text": "Volcanic Nest: {boss:Magma Twins}. Kill Lightning first",
       "optional": true,
       "boss": true,
       "rewards": [
@@ -2626,7 +2626,7 @@
       "notesAfter": [
        {
         "type": "tip",
-        "text": "Kill order: Lightning first → Ruby Ring · Fire first → Topaz Ring"
+        "text": "Kill Lightning first for a Ruby Ring, or Fire first for a Topaz Ring"
        }
       ]
      },
@@ -2642,7 +2642,7 @@
      },
      {
       "id": "act4-volcanic-warrens-tp-kingsmarch",
-      "text": "TP to {loc:Kingsmarch}"
+      "text": "Teleport to {loc:Kingsmarch}"
      }
     ],
     "notes": []
@@ -2657,7 +2657,7 @@
     "notes": [
      {
       "type": "tip",
-      "text": "Hidden chest behind waterfall = Skill Gem Lv12 + Spirit Gem Lv12"
+      "text": "The hidden chest behind the waterfall has a level 12 Skill Gem and a level 12 Spirit Gem"
      }
     ],
     "tasks": [
@@ -2671,11 +2671,11 @@
       "optional": true,
       "rewards": [
        {
-        "text": "Skill Gem Lv12",
+        "text": "Level 12 Skill Gem",
         "kind": "gem"
        },
        {
-        "text": "Spirit Gem Lv12",
+        "text": "Level 12 Spirit Gem",
         "kind": "gem"
        }
       ]
@@ -2724,7 +2724,7 @@
      },
      {
       "id": "act4-halls-kill-yama",
-      "text": "Fight {boss:Yama the White} (low life pool — easy stun)",
+      "text": "Fight {boss:Yama the White} (low life, easy to stun)",
       "required": true,
       "boss": true
      },
@@ -2762,18 +2762,18 @@
       "required": true,
       "rewards": [
        {
-        "text": "+5% Fire/Cold/Lightning Res (recommended)",
+        "text": "+5% Fire, Cold and Lightning Resistance (recommended)",
         "kind": "perm"
        },
        {
-        "text": "+5 Str/Dex/Int (alt)",
+        "text": "+5 Strength, Dexterity and Intelligence (alternative)",
         "kind": "perm"
        }
       ]
      },
      {
       "id": "act4-trial-ancestors-sail-kedge",
-      "text": "TP, sail to {loc:Kedge Bay}"
+      "text": "Portal back and sail to {loc:Kedge Bay}"
      }
     ],
     "notes": []
@@ -2788,11 +2788,11 @@
     "tasks": [
      {
       "id": "act4-kedge-bay-dead-mans-chest",
-      "text": "{item:Dead Man's Chest} / {item:Smuggler's Stash}",
+      "text": "{item:Dead Man's Chest} or {item:Smuggler's Stash}",
       "optional": true,
       "rewards": [
        {
-        "text": "Torn Map 1/4",
+        "text": "Torn Map 1 of 4",
         "kind": "item"
        }
       ],
@@ -2829,19 +2829,19 @@
      },
      {
       "id": "act4-journeys-end-talk-freya",
-      "text": "TP to start, talk to {npc:Freya Hartlin}"
+      "text": "Teleport to the start and talk to {npc:Freya Hartlin}"
      },
      {
       "id": "act4-journeys-end-dannig-spikes",
-      "text": "Town → {npc:Dannig} → {item:Verisium Spikes}"
+      "text": "Go to town and get the {item:Verisium Spikes} from {npc:Dannig}"
      },
      {
       "id": "act4-journeys-end-return-freya",
-      "text": "Back to {loc:Journey's End} → {npc:Freya}"
+      "text": "Go back to {loc:Journey's End} and talk to {npc:Freya}"
      },
      {
       "id": "act4-journeys-end-kill-omniphobia",
-      "text": "Totem → kill {boss:Omniphobia}",
+      "text": "Use the totem and kill {boss:Omniphobia}",
       "required": true,
       "boss": true,
       "rewards": [
@@ -2867,13 +2867,13 @@
     "notes": [
      {
       "type": "info",
-      "text": "Requires all 4 Torn Maps turned in at Kingsmarch — give to Makoru, sail, Dannig → Expedition"
+      "text": "You need all 4 Torn Maps. Give them to Makoru in Kingsmarch, sail, then talk to Dannig for the Expedition"
      }
     ],
     "tasks": [
      {
       "id": "act4-plunderers-point-torn-maps",
-      "text": "Give 4 maps to {npc:Makoru} → sail → {npc:Dannig} → Expedition",
+      "text": "Give the 4 maps to {npc:Makoru}, sail, then talk to {npc:Dannig} for the Expedition",
       "optional": true
      }
     ]
@@ -2888,7 +2888,7 @@
     "tasks": [
      {
       "id": "act4-arastas-lorandis",
-      "text": "{npc:Missionari Lorandis} → follow → destroy shield",
+      "text": "Follow {npc:Missionari Lorandis} and destroy the shield",
       "required": true
      },
      {
@@ -2904,12 +2904,12 @@
      },
      {
       "id": "act4-arastas-kill-torvian",
-      "text": "Kill {boss:Torvian} → enter {loc:Excavation}",
+      "text": "Kill {boss:Torvian} and enter {loc:Excavation}",
       "required": true,
       "boss": true,
       "rewards": [
        {
-        "text": "Skill Gem Lv12",
+        "text": "Level 12 Skill Gem",
         "kind": "gem"
        }
       ],
@@ -2955,7 +2955,7 @@
     "tasks": [
      {
       "id": "act4-ngakanu-navigate-maze",
-      "text": "Navigate maze → {loc:Heart of the Tribe}"
+      "text": "Go through the maze to {loc:Heart of the Tribe}"
      },
      {
       "id": "act4-ngakanu-kill-tavaki",
@@ -2965,14 +2965,14 @@
      },
      {
       "id": "act4-ngakanu-tp-rhodri",
-      "text": "TP town → {npc:Rhodri} → sail to final"
+      "text": "Portal to town, talk to {npc:Rhodri} and sail to the last island"
      },
      {
       "id": "act4-ngakanu-mad-butcher",
       "text": "{boss:Harano, the Meat Carver} (Mad Butcher) at the start of the area",
       "rewards": [
        {
-        "text": "Spirit Gem Lv13",
+        "text": "Level 13 Spirit Gem",
         "kind": "gem"
        }
       ],
@@ -2997,11 +2997,11 @@
      },
      {
       "id": "act4-finale-talk-hooded-one",
-      "text": "Return, talk to {npc:Hooded One} → Interludes unlock",
+      "text": "Return and talk to {npc:Hooded One} to unlock the Interludes",
       "notesAfter": [
        {
         "type": "success",
-        "text": "Act IV Complete — proceed to the Interludes"
+        "text": "Act IV complete. Go on to the Interludes"
        }
       ]
      }
@@ -3014,7 +3014,7 @@
   "id": "act5",
   "label": "Act V",
   "title": "Oriath",
-  "subtitle": "4 Weapon Set points, +40 Spirit and 5% Life — all from optional content",
+  "subtitle": "4 Weapon Set points, +40 Spirit and 5% Life, all from optional content",
   "zones": [
    {
     "id": "oriath-harbour",
@@ -3023,7 +3023,7 @@
     "tasks": [
      {
       "id": "act5-harbour-free-cedrus",
-      "text": "Free {npc:Cedrus} at the harbour"
+      "text": "Free {npc:Cedrus} at the harbor"
      },
      {
       "id": "act5-harbour-kill-odyg",
@@ -3044,7 +3044,7 @@
     "tasks": [
      {
       "id": "act5-hideaway-elwynian",
-      "text": "Talk to {npc:Elwynian} at the well — starts {item:Restoring the Supply}",
+      "text": "Talk to {npc:Elwynian} at the well to start {item:Restoring the Supply}",
       "optional": true
      }
     ],
@@ -3116,7 +3116,7 @@
     "tasks": [
      {
       "id": "act5-plaza-cedrus",
-      "text": "Summon {npc:Cedrus} — starts {item:Dear Veronica} and opens {loc:The Grand Arena}",
+      "text": "Summon {npc:Cedrus} to start {item:Dear Veronica} and open {loc:The Grand Arena}",
       "optional": true
      },
      {
@@ -3144,7 +3144,7 @@
      },
      {
       "id": "act5-arena-veronica",
-      "text": "Pick up {item:Veronica}, bring her to {loc:The Hideaway} → {item:Book of Specialisation} from {npc:Cedrus} or {npc:Elwynian}",
+      "text": "Pick up {item:Veronica} and bring her to {loc:The Hideaway}. {npc:Cedrus} or {npc:Elwynian} gives you a {item:Book of Specialisation}",
       "optional": true,
       "rewards": [
        {
@@ -3191,7 +3191,7 @@
     "notes": [
      {
       "type": "tip",
-      "text": "Statue puzzle: three lowered in a row → use the middle one. One lowered → use it, skip one, use two, skip one, use two"
+      "text": "Statue puzzle: if three in a row are lowered, use the middle one. If one is lowered, use it, skip one, use two, skip one, use two"
      }
     ],
     "tags": [
@@ -3205,7 +3205,7 @@
     "tasks": [
      {
       "id": "act5-tombs-progress",
-      "text": "Progress through {loc:The Hallowed Tombs} — side path to {loc:Blighted Crypt}"
+      "text": "Go through {loc:The Hallowed Tombs}. There's a side path to {loc:Blighted Crypt}"
      },
      {
       "id": "act5-tombs-caelus",
@@ -3240,7 +3240,7 @@
         "kind": "perm"
        },
        {
-        "text": "Uncut Skill Gem (Level 14)",
+        "text": "Level 14 Uncut Skill Gem",
         "kind": "gem"
        }
       ]
@@ -3249,7 +3249,7 @@
     "notes": [
      {
       "type": "tip",
-      "text": "Side area off the Hallowed Tombs — the +40 Spirit is easy to walk past"
+      "text": "Side area off the Hallowed Tombs. The +40 Spirit is easy to walk past"
      }
     ],
     "tags": [
@@ -3306,7 +3306,7 @@
     "notes": [
      {
       "type": "tip",
-      "text": "Siro heals off your bleeding — bring a Staunching charm"
+      "text": "Siro heals off your bleeding, so bring a Staunching charm"
      }
     ],
     "tags": [
@@ -3441,7 +3441,7 @@
   "id": "act6",
   "label": "Act VI",
   "title": "The Beast",
-  "subtitle": "4 Weapon Set points — then the Atlas",
+  "subtitle": "4 Weapon Set points, then the Atlas",
   "zones": [
    {
     "id": "all-that-remains",
@@ -3465,7 +3465,7 @@
     "tasks": [
      {
       "id": "act6-expanse-hub",
-      "text": "Hub: Asala's, Doryani's and Tavakai's Dreams open from here — any order"
+      "text": "Hub: Asala's, Doryani's and Tavakai's Dreams open from here, in any order"
      },
      {
       "id": "act6-expanse-oriana",
@@ -3475,7 +3475,7 @@
     "notes": [
      {
       "type": "tip",
-      "text": "Pick the dream order by your resistances — each dream you finish raises the next one by a level (61 → 62 → 63)"
+      "text": "Pick the dream order by your resistances. Each dream you finish raises the next one by a level (61, then 62, then 63)"
      }
     ],
     "tags": [
@@ -3528,7 +3528,7 @@
     "tasks": [
      {
       "id": "act6-tavakai",
-      "text": "Defeat {boss:Tavakai, the Ngakuramakoi} (mostly Physical — dodge the exploding jade)",
+      "text": "Defeat {boss:Tavakai, the Ngakuramakoi} (mostly Physical, and dodge the exploding jade)",
       "required": true,
       "boss": true
      }
@@ -3549,7 +3549,7 @@
      },
      {
       "id": "act6-oriana",
-      "text": "Church of the Fractured: defeat {boss:Oriana, the Fractured} → {item:Book of Specialisation}",
+      "text": "Church of the Fractured: defeat {boss:Oriana, the Fractured} for a {item:Book of Specialisation}",
       "required": true,
       "boss": true,
       "rewards": [
@@ -3588,7 +3588,7 @@
     "tasks": [
      {
       "id": "act6-beast",
-      "text": "Defeat {boss:The Beast} (3 phases: Physical, then Fire/Cold/Lightning)",
+      "text": "Defeat {boss:The Beast} (3 phases: Physical first, then Fire, Cold and Lightning)",
       "required": true,
       "boss": true
      },
@@ -3616,7 +3616,7 @@
     "tasks": [
      {
       "id": "act6-refuge-doryani",
-      "text": "Travel via the World Map, talk to {npc:Doryani} → {item:Book of Specialisation}",
+      "text": "Travel on the World Map and talk to {npc:Doryani} for a {item:Book of Specialisation}",
       "required": true,
       "rewards": [
        {
@@ -3633,7 +3633,7 @@
     "notes": [
      {
       "type": "tip",
-      "text": "Campaign complete — the Ziggurat Refuge is the endgame town"
+      "text": "Campaign complete. The Ziggurat Refuge is the endgame town"
      }
     ],
     "tags": [

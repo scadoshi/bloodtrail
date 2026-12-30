@@ -88,10 +88,10 @@ test "act buffs" {
     provide { std.sys.Host } {
         let r = load_route()?
         let want = [
-            "+4 Skill Points | +30 Spirit | +20 Max Life | +10% Cold Res"
-            "+4 Skill Points | +30% Charm Charges | +10% Lightning Res | First Ascendancy"
-            "+4 Skill Points | +30 Spirit | +10% Fire Res | Permanent buff (pick 1) | 2nd Ascendancy"
-            "+4 Skill Points | +5% Max Mana | +5% Fire/Cold/Lightning Res"
+            "+4 Skill Points | +30 Spirit | +20 Max Life | +10% Cold Resistance"
+            "+4 Skill Points | +30% Charm Charges | +10% Lightning Resistance | First Ascendancy"
+            "+4 Skill Points | +30 Spirit | +10% Fire Resistance | Permanent buff (pick 1) | 2nd Ascendancy"
+            "+4 Skill Points | +5% Max Mana | +5% Fire, Cold and Lightning Resistance"
             "+4 Weapon Set Passive Skill Points | +40 Spirit | 5% increased maximum Life"
             "+4 Weapon Set Passive Skill Points"
         ]

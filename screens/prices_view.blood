@@ -119,6 +119,7 @@ priv fn search(s: State, mut v: ui.View<waystone.Msg>) {
     let id = v.scope_id().child("search").child("field")
     let st = v.style(ui.Style {
         bg: .Some(fill()), radius: 6.0, corners: .Squircle, focus_for: id
+        border_w: 1.0, border: .Some(waystone.theme.field_edge())
         pad: ui.Insets { left: 28.0, top: 5.0, right: 28.0, bottom: 5.0 }
         font: ui.Font.sized(13.0, ui.FACE_REGULAR), color: .Some(waystone.theme.ink())
     })
@@ -154,7 +155,9 @@ priv fn table(s: State, w: f32, mut v: ui.View<waystone.Msg>) {
     v.col("table", ui.Box { h: .Fill, style: card }) { mut v =>
         header(s, w, mut v)
         rule(mut v, "head-rule", 0.0)
-        if s.lines.is_empty() {
+        if waiting(s) {
+            skeleton(w, mut v)
+        } else if s.lines.is_empty() {
             empty(s, w, mut v)
         } else {
             v.scroll("rows", ui.Box { h: .Fill }) { mut v =>
@@ -225,7 +228,7 @@ priv fn row(l: Line, on: bool, w: f32, mut v: ui.View<waystone.Msg>) {
     let under = if two { fit(mut v, l.sub, ui.Font.sized(11.0, ui.FACE_REGULAR), room) } else { "" }
     v.row(l.key, ui.Box { h: .Fixed { pt: if two { 44.0 } else { 34.0 } }, align: .Center, gap: 8.0, pad: ui.Insets.xy(12.0, 0.0), style: st }) { mut v =>
         if !narrow(w) {
-            let star = if on { white } else if l.watched { waystone.theme.ink() } else { waystone.theme.faint() }
+            let star = if on { white } else if l.watched { waystone.theme.ink() } else { waystone.theme.muted() }
             let (mark, label) = if l.watched { ("star.fill", "Stop watching") } else { ("star", "Watch") }
             icon_button(mut v, "star", mark, label, STAR_W - 8.0, star, .Watch { key: l.key.clone() })
         }
@@ -299,6 +302,32 @@ priv fn gap_section(s: State, w: f32, mut v: ui.View<waystone.Msg>) {
     }
 }
 
+/// Nothing to show yet, and nothing has gone wrong.
+priv fn waiting(s: State) -> bool {
+    s.lines.is_empty() && s.loaded < wanted(s).len() && trouble_of(s).len() == 0 && !(s.cat == waystone.ninja.WATCH && s.watch.is_empty())
+}
+
+/// Gray bars where the rows will be, sized like them so nothing moves when prices arrive.
+priv fn skeleton(w: f32, mut v: ui.View<waystone.Msg>) {
+    let bar = v.style(ui.Style { bg: .Some(waystone.theme.hover_bg()), radius: 4.0, corners: .Squircle })
+    v.col("skeleton", ui.Box { h: .Fill, style: v.style(ui.Style { clip_children: true }) }) { mut v =>
+        for i in 0..SKELETON_ROWS {
+            if i > 0 { rule(mut v, "r${i}", 12.0) }
+            v.row_ix(i, ui.Box { h: .Fixed { pt: 34.0 }, align: .Center, gap: 8.0, pad: ui.Insets.xy(12.0, 0.0) }) { mut v =>
+                if !narrow(w) { v.spacer("star", .Fixed { pt: STAR_W }, .Fill) }
+                v.rect("name", ui.Box { style: bar, ..fixed(90.0 + ((i * 37) % 70).to_f32(), 12.0) })
+                v.space()
+                v.rect("value", ui.Box { style: bar, ..fixed(44.0, 12.0) })
+                v.rect("spark", ui.Box { style: bar, ..fixed(spark_w(w), 12.0) })
+                v.rect("change", ui.Box { style: bar, ..fixed(CHANGE_W - 12.0, 12.0) })
+            }
+        }
+    }
+    v.describe_label("Loading prices")
+}
+
+priv const SKELETON_ROWS: u64 = 24
+
 /// What an empty list is waiting for.
 priv fn empty(s: State, w: f32, mut v: ui.View<waystone.Msg>) {
     let ink = v.style(ui.Style { font: ui.Font.aligned(13.0, ui.FACE_REGULAR, .Center), color: .Some(waystone.theme.muted()) })
@@ -306,7 +335,6 @@ priv fn empty(s: State, w: f32, mut v: ui.View<waystone.Msg>) {
     let text = if s.query.trim().len() > 0 && s.loaded > 0 { "No matches for “${s.query.trim()}”" }
         else if s.cat == waystone.ninja.WATCH && s.watch.is_empty() { "Star an item to follow its price here" }
         else if trouble.len() > 0 { "${trouble}. Trying again soon." }
-        else if s.loaded < wanted(s).len() { "Loading prices from poe.ninja" }
         else { "poe.ninja has no prices here yet" }
     v.col("empty", ui.Box { h: .Fill, align: .Center, justify: .Center, gap: 12.0 }) { mut v =>
         v.text_box("t", text, .Fixed { pt: w - 48.0 }, .Hug, ink)
@@ -352,11 +380,7 @@ priv fn footer(s: State, mut v: ui.View<waystone.Msg>) {
 priv fn menu(mut v: ui.View<waystone.Msg>, x: f32, y: f32, body: |mut ui.View<waystone.Msg>| -> ()) {
     let layer = v.style(ui.Style { overlay: true })
     let clear = v.style(ui.Style { bg: .Some(ui.Color.clear()), hover_bg: .Some(ui.Color.clear()), pressed_bg: .Some(ui.Color.clear()) })
-    let panel = v.style(ui.Style {
-        bg: .Some(ui.Color.srgb(48, 48, 51, 1.0)), radius: 8.0, corners: .Squircle, pad: ui.Insets.all(5.0)
-        border_w: 1.0, border: .Some(ui.Color.srgb(74, 74, 78, 1.0))
-        shadow_blur: 24.0, shadow_dy: 8.0, shadow_alpha: 0.45
-    })
+    let panel = v.style(waystone.theme.menu_panel())
     v.stack("menu", ui.Box { h: .Fill, style: layer }) { mut v =>
         v.button_box("away", "", .Fill, .Fill, clear, say(.Close))
         v.col("place", ui.Box { h: .Fill, w: .Hug, pad: ui.Insets { left: x, top: y, right: 0.0, bottom: 0.0 } }) { mut v =>

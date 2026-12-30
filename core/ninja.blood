@@ -220,8 +220,8 @@ priv fn parse_line(l: std.json.Value, cat: str, items: Map<str, Item>) -> Row {
     let details = text_at(l, "detailsId")
     let sub = text_at(l, "baseType")
     let variant = text_at(l, "variant")
-    if variant.len() > 0 { if sub.len() > 0 { sub.push(" · ") }; sub.push(variant) }
-    if l.get_view("corrupted") is .Some(c) && (c.as_bool() ?? false) { if sub.len() > 0 { sub.push(" · ") }; sub.push("Corrupted") }
+    if variant.len() > 0 { if sub.len() > 0 { sub.push(", ") }; sub.push(variant) }
+    if l.get_view("corrupted") is .Some(c) && (c.as_bool() ?? false) { if sub.len() > 0 { sub.push(", ") }; sub.push("Corrupted") }
     let spark: Vec<f64> = []
     let change: Option<f64> = .None
     let line = if l.get_view("sparkline") is .Some(_) { "sparkline" } else { "sparkLine" }
@@ -297,7 +297,7 @@ priv fn precision2(v: f64) -> str {
 
 /// The price format, digit for digit what the original app shows.
 pub fn fmt(v: f64) -> str {
-    if !std.f64.is_finite(v) { return "—" }
+    if !std.f64.is_finite(v) { return "No data" }
     if v >= 100.0 { return grouped(v) }
     if v >= 1.0 { return trim_zeros(std.text.fmt_f64_fixed(v, 2)) }
     if v >= 0.01 { return trim_zeros(std.text.fmt_f64_fixed(v, 3)) }
@@ -306,7 +306,7 @@ pub fn fmt(v: f64) -> str {
 
 /// The economy window's shorter format, for volumes.
 pub fn fmt_short(v: f64) -> str {
-    if !std.f64.is_finite(v) { return "—" }
+    if !std.f64.is_finite(v) { return "No data" }
     let a = std.f64.abs(v)
     if a >= 10000.0 { return "${std.text.fmt_f64_fixed(v / 1000.0, if a >= 100000.0 { 0 } else { 1 })}k" }
     if a >= 100.0 { return grouped(v) }

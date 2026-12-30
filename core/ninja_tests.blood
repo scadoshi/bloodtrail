@@ -28,8 +28,8 @@ test "volumes read exactly as the economy window writes them" {
 }
 
 test "a missing price is a dash" {
-    assert fmt(std.f64.NAN) == "—"
-    assert fmt(std.f64.INFINITY) == "—"
+    assert fmt(std.f64.NAN) == "No data"
+    assert fmt(std.f64.INFINITY) == "No data"
 }
 
 test "changes round and carry a sign" {
@@ -83,7 +83,7 @@ test "odd answers don't break the reader" {
     assert t.rows[0].name == "x"
     assert t.rows[0].value == 0.0
     assert t.rows[0].change is .None
-    assert t.rows[1].sub == "V · Corrupted"
+    assert t.rows[1].sub == "V, Corrupted"
     assert t.rows[1].spark.len() == 1
     assert parse_overview("{}", "ex:Runes")?.rows.is_empty()
     let bad = try { let _ = parse_overview("<html>", "ex:Runes")?; false } catch { _ => true }

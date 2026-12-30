@@ -20,7 +20,7 @@ pub fn detail_card(s: State, d: Detail, w: f32, mut v: ui.View<waystone.Msg>) {
             }
             let star = if d.line.watched { "star.fill" } else { "star" }
             icon_button(mut v, "watch", star, if d.line.watched { "Stop watching" } else { "Watch" }, 16.0, waystone.theme.muted(), .Watch { key: d.line.key.clone() })
-            icon_button(mut v, "site", "safari", "Open on poe.ninja", 16.0, waystone.theme.muted(), .Site { key: d.line.key.clone() })
+            icon_button(mut v, "site", "safari.fill", "Open on poe.ninja", 16.0, waystone.theme.muted(), .Site { key: d.line.key.clone() })
             icon_button(mut v, "close", "xmark", "Close", 16.0, waystone.theme.muted(), .Pick { key: s.picked.clone() })
         }
         v.row("price", ui.Box { align: .Baseline, gap: 6.0 }) { mut v =>
