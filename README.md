@@ -1,50 +1,32 @@
 # Waystone
 
-A Path of Exile 2 companion for the Mac. It reads the game's log file to follow you through the campaign, and it looks and behaves like a normal Mac app.
+A Path of Exile 2 companion for the Mac. It reads the game's log to work out which campaign zone you're in, then shows what to pick up there and where to go next.
 
 ![Campaign screen](docs/campaign.png)
 
-## Where it came from
+This is a port of [P4wny PoE2 Companion](https://github.com/P4wnyhof/p4wny-poe2-companion), an Electron app by P4wnyhof. The features, the search text rules and most of the data come from there. I ported it with Claude to [Blood](https://github.com/anomalyco/blood), a faster, compiled language, and gave it a cleaner UI. The app comes out at about 5 MB.
 
-Waystone is a port of [P4wny PoE2 Companion](https://github.com/P4wnyhof/p4wny-poe2-companion) by P4wnyhof, which is an Electron app. The features, the search text rules and most of the data are from that project, so credit for the idea goes there.
-
-I ported it with Claude to [Blood](https://github.com/anomalyco/blood), a faster, compiled language, and gave it a cleaner UI. The finished app is about 5 MB. Waystone isn't affiliated with P4wnyhof.
-
-## What it does
-
-- Campaign shows the zone you're in, what to pick up there and where to go next, for all six acts.
-- Experience shows how much XP you're getting at your level in the current area.
-- Timer times a campaign run and splits it by act.
-- Item Search builds the text you paste into a vendor, stash or relic search box.
-- Prices lists poe.ninja values with 7-day trends.
-
-If you play in a party, it works out which character is yours, so someone else's level-up doesn't replace your level.
+Besides the campaign route there's a run timer with act splits, a chart of how much XP you're getting for your level, and a builder for the text you paste into vendor and stash search boxes. Prices come from poe.ninja.
 
 ![Prices screen](docs/prices.png)
 
-Ctrl+Shift+Space shows or hides the window. "Keep on top" in the sidebar is meant to float it over the game.
+The log also records your party's level-ups. Waystone works out which character is yours, so a friend hitting 40 doesn't change your level.
 
 ## Building it
 
-There's no download yet. Install [Blood](https://github.com/anomalyco/blood) (I used 0.0.28, and it's early enough that other versions may not work), then:
+There's no download yet. Install Blood (I used 0.0.28; it changes quickly, so other versions may not build this), then:
 
 ```bash
 ./make-app.sh
 open out/Waystone.app
 ```
 
-`blood test` runs the tests.
+Ctrl+Shift+Space shows or hides the window.
 
-## What's missing
+I left out the original's price check, compact overlay and wiki pictures. There's no settings screen either, so the log has to be where the Mac game puts it, in `~/Library/Application Support/Path of Exile 2/Cache/Logs`.
 
-The original's price check, compact overlay and wiki pictures aren't here, and there's no settings screen. It only looks for the log where the Mac version of the game writes it: `~/Library/Application Support/Path of Exile 2/Cache/Logs/Client.txt`.
-
-## Privacy
-
-It reads the game's log and nothing else from the game. Your progress is saved on your Mac in `~/Library/Application Support/Waystone`. The only site it fetches from is poe.ninja, and only while Prices is open.
+Your progress stays on your Mac. The app only goes online to get prices, and only while that screen is open.
 
 ## License
 
-MIT, same as the original. See [LICENSE](LICENSE). The route data comes from ExileXP and the zone levels from GuyThatDies' campaign XP guide; both are credited in [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).
-
-Path of Exile 2 belongs to Grinding Gear Games, who have nothing to do with this project.
+MIT, like the original. The route data is adapted from ExileXP and the zone levels from GuyThatDies' campaign XP guide. Details are in [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt). Grinding Gear Games, who make Path of Exile 2, have nothing to do with this.
