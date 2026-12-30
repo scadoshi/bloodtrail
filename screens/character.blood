@@ -125,7 +125,7 @@ priv fn pace(tint: waystone.theme.Accent, mut v: ui.View<waystone.Msg>, l: wayst
                 for i in 0..n {
                     let col = v.style(ui.Style { hover_bg: .Some(waystone.theme.hover_bg()), radius: 3.0 })
                     let bar = v.style(ui.Style {
-                        bg: .Some(if i == looked { c } else { ui.Color.over_srgb(waystone.theme.card_bg(), c, 0.5) })
+                        bg: .Some(if i == looked { c } else { c.with_alpha(0.24) })
                         radii: .Some(ui.CornerRadii { tl: 3.0, tr: 3.0, br: 0.0, bl: 0.0 })
                     })
                     v.col("l$i", ui.Box { h: .Fill, style: col }) { mut v =>
@@ -241,7 +241,7 @@ priv fn people(tint: waystone.theme.Accent, mut v: ui.View<waystone.Msg>, s: Sta
                         color: .Some(if on { ui.Color.srgb(255, 255, 255, 1.0) } else { waystone.theme.ink() })
                         bg: .Some(if on { waystone.theme.accent(tint) } else { waystone.theme.lift(0.13) })
                         hover_bg: .Some(if on { waystone.theme.accent_hover(tint) } else { waystone.theme.lift(0.19) })
-                        radius: 6.0, corners: .Squircle, pad: ui.Insets.xy(10.0, 4.0), animate: true
+                        radius: 14.0, corners: .Capsule, pad: ui.Insets.xy(10.0, 4.0), animate: true
                     })
                     v.button_box(l.name, label, .Hug, .Fixed { pt: 26.0 }, st, .Character { msg: .Show { name: l.name.clone() } })
                     v.describe(if on { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")

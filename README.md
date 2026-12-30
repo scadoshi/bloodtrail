@@ -14,7 +14,7 @@ The Character screen shows how a character has been played: hours, deaths, the z
 
 ![Character screen](docs/character.png)
 
-Appearance, at the bottom of the sidebar, has eight accent colors and a switch for the glass sidebar.
+Appearance, at the bottom of the sidebar, has eight accent colors and a switch for the glass window.
 
 The log also records your party's level-ups. Waystone works out which character is yours, so a friend hitting 40 doesn't change your level.
 

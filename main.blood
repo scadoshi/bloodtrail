@@ -34,7 +34,7 @@ pub struct State {
     /// macOS's Reduce Transparency setting: no glass.
     pub less_glass: bool = false
     pub accent: waystone.theme.Accent = .Blue
-    /// The sidebar is see-through.
+    /// The desktop or game shows through the window.
     pub glass: bool = true
     /// The Appearance popover is open.
     pub styling: bool = false
@@ -93,23 +93,34 @@ pub fn Screen.symbol(s: Screen) -> str {
 priv const SIDEBAR_W: f32 = 184.0
 priv const ROW_H: f32 = 30.0
 priv const ROW_GAP: f32 = 2.0
+/// Between the pane and the window's edge.
+priv const MARGIN: f32 = 6.0
+
+priv const TILE: f32 = 20.0
 
 priv fn sidebar_row(tint: theme.Accent, mut v: ui.View<Msg>, s: Screen, on: bool, note: str, quiet: ui.Color) {
     let st = v.style(ui.Style {
         bg: .Some(ui.Color.clear()), hover_bg: .Some(if on { ui.Color.clear() } else { theme.hover_bg() })
-        radius: 6.0, corners: .Squircle, pad: ui.Insets.xy(8.0, 0.0)
+        radius: ROW_H * 0.5, corners: .Capsule, pad: ui.Insets.xy(6.0, 0.0)
     })
-    let ink = if on { ui.Color.srgb(255, 255, 255, 1.0) } else { theme.ink() }
-    let label = v.style(theme.text(13.0, ui.FACE_REGULAR, ink))
+    let label = v.style(theme.text(13.0, if on { ui.FACE_MEDIUM } else { ui.FACE_REGULAR }, if on { ui.Color.srgb(255, 255, 255, 1.0) } else { theme.ink() }))
     v.row(s.title(), ui.Box { h: .Fixed { pt: ROW_H }, gap: 8.0, align: .Center, style: st }) { mut v =>
-        v.system_symbol("i", s.symbol(), 18.0, 13.0, ui.FACE_MEDIUM, .Color { color: if on { ink } else { theme.accent_ink(tint) } })
+        tile(mut v, s.symbol(), if on { theme.accent(tint) } else { ui.Color.clear() }, if on { ui.Color.srgb(255, 255, 255, 1.0) } else { quiet })
         v.text("t", s.title(), label)
         if !note.is_empty() {
             v.space()
-            v.text("n", note, v.style(theme.text(12.0, ui.FACE_REGULAR, if on { ink } else { quiet })))
+            v.text("n", note, v.style(theme.text(12.0, ui.FACE_REGULAR, quiet)))
         }
     }
     v.on_click(.Go { screen: s })
+}
+
+/// A small symbol on a rounded square of color.
+priv fn tile(mut v: ui.View<Msg>, symbol: str, bg: ui.Color, ink: ui.Color) {
+    let st = v.style(ui.Style { bg: .Some(bg), radius: 6.0, corners: .Squircle })
+    v.row("tile", ui.Box { w: .Fixed { pt: TILE }, h: .Fixed { pt: TILE }, align: .Center, style: st }) { mut v =>
+        v.system_symbol("i", symbol, TILE, 11.0, ui.FACE_MEDIUM, .Color { color: ink })
+    }
 }
 
 /// The XP share shown beside Experience, or "" until both levels are known.
@@ -117,7 +128,7 @@ fn xp_note(s: State) -> str {
     if waystone.experience.pill(s.experience) is .Some(p) { "${p.percent}%" } else { "" }
 }
 
-/// Whether the sidebar is glass right now.
+/// Whether the window is glass right now.
 pub fn see_through(s: State) -> bool { s.glass && !s.less_glass }
 
 priv const SWATCH: f32 = 22.0
@@ -157,7 +168,7 @@ priv fn styling(mut v: ui.View<Msg>, s: State) {
                 }
                 v.rect("line", ui.Box { h: .Fixed { pt: 1.0 }, style: v.style(ui.Style { bg: .Some(theme.lift(0.24)) }) })
                 v.row("glass", ui.Box { gap: 12.0, align: .Center }) { mut v =>
-                    v.text("t", "Glass sidebar", body)
+                    v.text("t", "Glass window", body)
                     v.space()
                     let on = see_through(s)
                     let track = v.style(ui.Style { bg: .Some(if on { theme.accent(s.accent) } else { theme.lift(0.30) }), radius: 9.0, pad: ui.Insets.all(2.0), animate: true })
@@ -176,13 +187,14 @@ priv fn styling(mut v: ui.View<Msg>, s: State) {
 }
 
 pub fn draw(_w: Win, s: State, mut v: ui.View<Msg>) {
-    let root = v.style(ui.Style {})
-    let side = v.style(ui.Style { bg: .Some(theme.sidebar_bg(see_through(s))), pad: ui.Insets { left: 10.0, top: 52.0, right: 10.0, bottom: 10.0 } })
-    let page = v.style(ui.Style { bg: .Some(theme.window_bg()), pad: ui.Insets { left: 24.0, top: 18.0, right: 24.0, bottom: 0.0 } })
-    let h1 = v.style(theme.text(22.0, ui.FACE_BOLD, theme.ink()))
+    let root = v.style(ui.Style { bg: .Some(theme.sheet_bg(see_through(s))) })
+    let side = v.style(ui.Style { pad: ui.Insets { left: 10.0, top: 52.0, right: 10.0, bottom: 10.0 } })
+    let page = v.style(ui.Style { pad: ui.Insets { left: 21.0, top: 13.0, right: 21.0, bottom: 0.0 }, ..theme.pane(see_through(s)) })
+    let frame = v.style(ui.Style { pad: ui.Insets { left: 0.0, top: MARGIN, right: MARGIN, bottom: MARGIN } })
+    let h1 = v.style(theme.text(13.0, ui.FACE_SEMIBOLD, theme.ink()))
     // Glass can turn out bright, so nothing over it is muted.
     let quiet = if see_through(s) { theme.ink() } else { theme.muted() }
-    let mark = v.style(ui.Style { bg: .Some(theme.accent(s.accent)), radius: 6.0, corners: .Squircle, transition: .Curve(motion.SNAP.enter) })
+    let mark = v.style(ui.Style { bg: .Some(theme.chosen()), radius: ROW_H * 0.5, corners: .Capsule, transition: .Curve(motion.SNAP.enter) })
     let arrive = v.style(ui.Style { fade_enter: true, enter_dy: 6.0 })
     v.key(.Hotkey { id: HOTKEY_TOGGLE }, ui.Mods {}, .ToggleWindow)
     v.stack("all", ui.Box { h: .Fill }) { mut v =>
@@ -202,7 +214,7 @@ pub fn draw(_w: Win, s: State, mut v: ui.View<Msg>) {
                 }
             }
             v.space()
-            let foot = v.style(ui.Style { hover_bg: .Some(theme.hover_bg()), bg: .Some(ui.Color.clear()), radius: 6.0, corners: .Squircle, pad: ui.Insets.xy(8.0, 6.0) })
+            let foot = v.style(ui.Style { hover_bg: .Some(theme.hover_bg()), bg: .Some(ui.Color.clear()), radius: 14.0, corners: .Capsule, pad: ui.Insets.xy(7.0, 6.0) })
             let small = v.style(theme.text(12.0, ui.FACE_REGULAR, quiet))
             v.row("style", ui.Box { gap: 8.0, align: .Center, style: foot }) { mut v =>
                 v.system_symbol("i", "paintpalette.fill", 18.0, 12.0, ui.FACE_MEDIUM, .Color { color: quiet })
@@ -215,10 +227,15 @@ pub fn draw(_w: Win, s: State, mut v: ui.View<Msg>) {
             }
             v.on_click(.ToggleOnTop)
         }
+        v.col("frame", ui.Box { h: .Fill, style: frame }) { mut v =>
         v.col("page", ui.Box { h: .Fill, style: page }) { mut v =>
             // Keyed by screen, so a new one fades in.
             v.col(s.screen.title(), ui.Box { h: .Fill, gap: 16.0, style: arrive }) { mut v =>
-                v.text("title", s.screen.title(), h1)
+                v.row("title", ui.Box { gap: 7.0, align: .Center }) { mut v =>
+                    v.system_symbol("i", s.screen.symbol(), 16.0, 12.0, ui.FACE_MEDIUM, .Color { color: theme.accent_ink(s.accent) })
+                    v.text("t", s.screen.title(), h1)
+                    v.describe_heading()
+                }
                 match s.screen {
                     .Campaign => waystone.campaign.draw(s.accent, s.campaign, mut v)
                     .Character => waystone.character.draw(s.accent, s.character, mut v)
@@ -229,6 +246,7 @@ pub fn draw(_w: Win, s: State, mut v: ui.View<Msg>) {
                 }
             }
         }
+    }
     }
     if s.styling { styling(mut v, s) }
     }

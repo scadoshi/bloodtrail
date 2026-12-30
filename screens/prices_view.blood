@@ -56,12 +56,12 @@ pub fn draw(tint: waystone.theme.Accent, s: State, mut v: ui.View<waystone.Msg>)
 /// Neutral fills, as on the Campaign screen. The renderer blends in linear light, so small alphas go far.
 priv fn fill() -> ui.Color { ui.Color.srgb(255, 255, 255, 0.03) }
 priv fn fill_strong() -> ui.Color { ui.Color.srgb(255, 255, 255, 0.07) }
-priv fn fill_selected() -> ui.Color { ui.Color.srgb(255, 255, 255, 0.13) }
+priv fn fill_selected() -> ui.Color { ui.Color.srgb(255, 255, 255, 0.09) }
 
 priv fn control_style() -> ui.Style {
     ui.Style {
         bg: .Some(fill()), hover_bg: .Some(fill_strong())
-        radius: 6.0, corners: .Squircle, pad: ui.Insets.xy(10.0, 0.0)
+        radius: 14.0, corners: .Capsule, pad: ui.Insets.xy(10.0, 0.0)
     }
 }
 
@@ -97,7 +97,7 @@ priv fn toolbar(s: State, w: f32, mut v: ui.View<waystone.Msg>) {
 }
 
 priv fn unit_switch(s: State, width: f32, mut v: ui.View<waystone.Msg>) {
-    let rail = v.style(ui.Style { bg: .Some(fill()), radius: 7.0, corners: .Squircle, pad: ui.Insets.all(2.0) })
+    let rail = v.style(ui.Style { bg: .Some(fill()), radius: 14.0, corners: .Capsule, pad: ui.Insets.all(2.0) })
     let each = (width - 4.0) / s.units.len().to_f32()
     let at: u64 = 0
     for i in 0..s.units.len() { if s.units[i].id == s.unit { at = i } }
@@ -109,7 +109,7 @@ priv fn unit_switch(s: State, width: f32, mut v: ui.View<waystone.Msg>) {
                 font: ui.Font.aligned(12.0, if on { ui.FACE_SEMIBOLD } else { ui.FACE_REGULAR }, .Center)
                 color: .Some(waystone.theme.ink())
                 bg: .Some(ui.Color.clear()), hover_bg: .Some(if on { ui.Color.clear() } else { fill() })
-                radius: 5.0, corners: .Squircle
+                radius: 14.0, corners: .Capsule
             })
             v.button_box(u.id, u.name, .Fixed { pt: each }, .Fill, st, say(.Unit { id: u.id.clone() }))
             v.describe(if on { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")
@@ -120,7 +120,7 @@ priv fn unit_switch(s: State, width: f32, mut v: ui.View<waystone.Msg>) {
 priv fn search(s: State, mut v: ui.View<waystone.Msg>) {
     let id = v.scope_id().child("search").child("field")
     let st = v.style(ui.Style {
-        bg: .Some(fill()), radius: 6.0, corners: .Squircle, focus_for: id
+        bg: .Some(fill()), radius: 14.0, corners: .Capsule, focus_for: id
         border_w: 1.0, border: .Some(waystone.theme.field_edge())
         pad: ui.Insets { left: 28.0, top: 5.0, right: 28.0, bottom: 5.0 }
         font: ui.Font.sized(13.0, ui.FACE_REGULAR), color: .Some(waystone.theme.ink())
@@ -137,7 +137,7 @@ priv fn search(s: State, mut v: ui.View<waystone.Msg>) {
 }
 
 priv fn icon_button(mut v: ui.View<waystone.Msg>, key: str, symbol: str, label: str, size: f32, color: ui.Color, move msg: Msg) {
-    let st = v.style(ui.Style { radius: 5.0, corners: .Squircle, bg: .Some(ui.Color.clear()), hover_bg: .Some(fill_strong()) })
+    let st = v.style(ui.Style { radius: 14.0, corners: .Capsule, bg: .Some(ui.Color.clear()), hover_bg: .Some(fill_strong()) })
     v.row(key, ui.Box { align: .Center, justify: .Center, style: st, ..fixed(size + 8.0, size + 8.0) }) { mut v =>
         v.system_symbol("i", symbol, size, size - 1.0, ui.FACE_REGULAR, .Color { color })
     }
@@ -393,7 +393,7 @@ priv fn menu(mut v: ui.View<waystone.Msg>, x: f32, y: f32, body: |mut ui.View<wa
 }
 
 priv fn menu_item(tint: waystone.theme.Accent, mut v: ui.View<waystone.Msg>, key: str, label: str, width: f32, on: bool, move msg: Msg) {
-    let st = v.style(ui.Style { bg: .Some(ui.Color.clear()), hover_bg: .Some(waystone.theme.accent(tint)), radius: 5.0, corners: .Squircle, pad: ui.Insets.xy(6.0, 0.0) })
+    let st = v.style(ui.Style { bg: .Some(ui.Color.clear()), hover_bg: .Some(waystone.theme.accent(tint)), radius: 7.0, corners: .Squircle, pad: ui.Insets.xy(6.0, 0.0) })
     let ink = v.style(waystone.theme.text(13.0, ui.FACE_REGULAR, waystone.theme.ink()))
     let shown = fit(mut v, label, ui.Font.sized(13.0, ui.FACE_REGULAR), width - 32.0)
     v.row(key, ui.Box { align: .Center, gap: 5.0, style: st, ..fixed(width, 23.0) }) { mut v =>

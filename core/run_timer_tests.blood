@@ -277,7 +277,7 @@ test "clicking through reset, and picking a bar" {
     let scene = ui.Scene.open<waystone.Msg>(512, 560.0, 900.0)
     scene.prefer(.Instant)
     let shell = ui.Window.headless(.Dark)
-    let page = ui.key("all").child("root").child("page")
+    let page = ui.key("all").child("root").child("frame").child("page")
     let body = page.child("Timer").child("scroll").child("body")
     let clock = body.child("clock")
     assert click(mut scene, mut s, mut shell, clock.child("buttons").child("reset"))

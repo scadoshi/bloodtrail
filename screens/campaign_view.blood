@@ -12,7 +12,7 @@ priv fn send(move m: Msg) -> waystone.Msg { waystone.Msg.Campaign { msg: move m 
 /// Neutral fills for controls. The renderer blends in linear light, so small alphas go a long way.
 priv fn fill() -> ui.Color { ui.Color.srgb(255, 255, 255, 0.03) }
 priv fn fill_strong() -> ui.Color { ui.Color.srgb(255, 255, 255, 0.07) }
-priv fn fill_selected() -> ui.Color { ui.Color.srgb(255, 255, 255, 0.13) }
+priv fn fill_selected() -> ui.Color { ui.Color.srgb(255, 255, 255, 0.09) }
 
 priv fn styled(mut v: ui.View<waystone.Msg>, size: f32, face: u8, ink: ui.Color) -> ui.StyleId {
     v.style(waystone.theme.text(size, face, ink))
@@ -68,7 +68,7 @@ priv fn more_menu(tint: waystone.theme.Accent, mut v: ui.View<waystone.Msg>, s: 
                 if s.asking_reset { ask_reset(mut v, s) } else {
                     let st = v.style(ui.Style {
                         font: ui.Font.sized(13.0, ui.FACE_REGULAR), color: .Some(waystone.theme.ink())
-                        bg: .Some(ui.Color.clear()), hover_bg: .Some(waystone.theme.accent(tint)), radius: 5.0, corners: .Squircle, pad: ui.Insets.xy(8.0, 0.0)
+                        bg: .Some(ui.Color.clear()), hover_bg: .Some(waystone.theme.accent(tint)), radius: 7.0, corners: .Squircle, pad: ui.Insets.xy(8.0, 0.0)
                     })
                     v.button_box("reset", "Reset progress...", .Fill, .Fixed { pt: 24.0 }, st, send(.AskReset))
                 }
@@ -88,7 +88,7 @@ priv fn ask_reset(mut v: ui.View<waystone.Msg>, s: State) {
             if s.reset_wait > 0 {
                 let st = v.style(ui.Style {
                     font: ui.Font.aligned(12.0, ui.FACE_MEDIUM, .Center), color: .Some(waystone.theme.muted())
-                    bg: .Some(fill()), radius: 6.0, corners: .Squircle, pad: ui.Insets.xy(10.0, 4.0)
+                    bg: .Some(fill()), radius: 14.0, corners: .Capsule, pad: ui.Insets.xy(10.0, 4.0)
                 })
                 v.text("wait", "Reset in ${s.reset_wait}", st)
                 v.describe(ui.DISABLED, "")
@@ -101,7 +101,7 @@ priv fn ask_reset(mut v: ui.View<waystone.Msg>, s: State) {
 }
 
 priv fn act_picker(mut v: ui.View<waystone.Msg>, s: State, width: f32) {
-    let rail = v.style(ui.Style { bg: .Some(fill()), radius: 7.0, corners: .Squircle, pad: ui.Insets.all(2.0) })
+    let rail = v.style(ui.Style { bg: .Some(fill()), radius: 14.0, corners: .Capsule, pad: ui.Insets.all(2.0) })
     let n = s.route.acts.len()
     let w = (width - 4.0) / n.to_f32()
     v.stack("acts", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: 28.0 }, style: rail }) { mut v =>
@@ -112,7 +112,7 @@ priv fn act_picker(mut v: ui.View<waystone.Msg>, s: State, width: f32) {
                 font: ui.Font.aligned(12.0, if on { ui.FACE_SEMIBOLD } else { ui.FACE_REGULAR }, .Center)
                 color: .Some(waystone.theme.ink())
                 bg: .Some(ui.Color.clear()), hover_bg: .Some(if on { ui.Color.clear() } else { fill() })
-                radius: 5.0, corners: .Squircle, pad: ui.Insets.xy(2.0, 0.0)
+                radius: 14.0, corners: .Capsule, pad: ui.Insets.xy(2.0, 0.0)
             })
             v.button_box("a$i", s.route.acts[i].label, .Fixed { pt: w }, .Fill, st, send(.ShowAct { act: i }))
             v.describe(if on { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")
@@ -123,7 +123,7 @@ priv fn act_picker(mut v: ui.View<waystone.Msg>, s: State, width: f32) {
 priv fn icon_button(mut v: ui.View<waystone.Msg>, key: str, name: str, label: str, enabled: bool, move msg: Msg) {
     let st = v.style(ui.Style {
         bg: .Some(fill()), hover_bg: .Some(if enabled { fill_strong() } else { fill() })
-        radius: 6.0, corners: .Squircle
+        radius: 14.0, corners: .Capsule
     })
     v.row(key, ui.Box { w: .Fixed { pt: 28.0 }, h: .Fixed { pt: 24.0 }, align: .Center, justify: .Center, style: st }) { mut v =>
         symbol(mut v, "i", name, 11.0, if enabled { waystone.theme.ink() } else { waystone.theme.faint() })
@@ -137,7 +137,7 @@ priv fn icon_button(mut v: ui.View<waystone.Msg>, key: str, name: str, label: st
 priv fn text_button(mut v: ui.View<waystone.Msg>, key: str, label: str, bg: ui.Color, hover: ui.Color, ink: ui.Color, move msg: Msg) {
     let st = v.style(ui.Style {
         font: ui.Font.aligned(12.0, ui.FACE_MEDIUM, .Center), color: .Some(ink)
-        bg: .Some(bg), hover_bg: .Some(hover), radius: 6.0, corners: .Squircle, pad: ui.Insets.xy(10.0, 0.0)
+        bg: .Some(bg), hover_bg: .Some(hover), radius: 14.0, corners: .Capsule, pad: ui.Insets.xy(10.0, 0.0)
     })
     v.button_box(key, label, .Hug, .Fixed { pt: 24.0 }, st, send(move msg))
 }

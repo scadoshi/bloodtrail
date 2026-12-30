@@ -217,7 +217,7 @@ priv fn level_row(mut v: ui.View<waystone.Msg>, key: str, title: str, detail: st
             color: .Some(if shown.is_empty() { waystone.theme.muted() } else { waystone.theme.ink() })
             bg: .Some(waystone.theme.hover_bg())
             border_w: 1.0, border: .Some(waystone.theme.field_edge())
-            radius: 6.0, corners: .Squircle, pad: ui.Insets.xy(8.0, 4.0), focus_for: id
+            radius: 14.0, corners: .Capsule, pad: ui.Insets.xy(8.0, 4.0), focus_for: id
         })
         v.field("field", "Level", shown, .{ w: .Fixed { pt: 60.0 }, h: .Fixed { pt: 26.0 }, style: field }, send)
         v.describe_label(title)
@@ -334,7 +334,7 @@ priv fn waystones(mut v: ui.View<waystone.Msg>, l: u32) {
 priv fn tier_cell(mut v: ui.View<waystone.Msg>, l: u32, t: u32) {
     let m = waystone.xp.mult(l, waystone.xp.tier_area(t))
     let c = tone_color(waystone.xp.tone(m))
-    let cell = v.style(ui.Style { bg: .Some(c.with_alpha(0.16)), radius: 6.0, corners: .Squircle, pad: ui.Insets.xy(0.0, 5.0) })
+    let cell = v.style(ui.Style { bg: .Some(c.with_alpha(0.16)), radius: 14.0, corners: .Capsule, pad: ui.Insets.xy(0.0, 5.0) })
     let name = v.style(ui.Style { text_align: .Some(.Center), ..waystone.theme.text(11.0, ui.FACE_MEDIUM, waystone.theme.ink()) })
     let pct = v.style(ui.Style { text_align: .Some(.Center), ..waystone.theme.text(11.0, ui.FACE_REGULAR, waystone.theme.muted()) })
     v.col("t$t", ui.Box { gap: 1.0, style: cell }) { mut v =>
