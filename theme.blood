@@ -25,9 +25,13 @@ pub fn pane(glass: bool) -> ui.Style {
 fn lit_edge() -> ui.GlassRim { ui.GlassRim { width: 0.75, glow_spread: 5.0, glow: 0.012, sheen: 0.8, corner: 0.5 } }
 /// The capsule behind the open screen's name.
 pub fn chosen() -> ui.Color { ui.Color.srgb(255, 255, 255, 0.05) }
-/// The blur behind the window. This is macOS's frosted material: its newer glass shows only what's
-/// inside the window, so behind a sidebar it comes out plain gray.
-pub fn window_glass() -> ui.GlassKnobs { ui.GlassKnobs { frost_opacity: 1.0, ..ui.GlassKnobs.off() } }
+/// What macOS draws behind the window: with glass on, a blur of what's there. This is its frosted
+/// material: its newer glass shows only what's inside the window, so here it comes out plain gray.
+/// The floating window has no corners of its own, so it gets a normal window's, 18 points. That's
+/// the pane's plus the margin around it.
+pub fn window_look(glass: bool, floating: bool) -> ui.GlassKnobs {
+    ui.GlassKnobs { frost_opacity: if glass { 1.0 } else { 0.0 }, corner_radius: if floating { 18.0 } else { 0.0 }, ..ui.GlassKnobs.off() }
+}
 pub fn card_bg() -> ui.Color { lift(0.05) }
 pub fn hover_bg() -> ui.Color { lift(0.10) }
 /// White, thin enough that over the window color it looks `amount` lighter. The renderer blends in

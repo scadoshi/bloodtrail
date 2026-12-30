@@ -101,7 +101,7 @@ priv const TILE: f32 = 20.0
 priv fn sidebar_row(tint: theme.Accent, mut v: ui.View<Msg>, s: Screen, on: bool, note: str, quiet: ui.Color) {
     let st = v.style(ui.Style {
         bg: .Some(ui.Color.clear()), hover_bg: .Some(if on { ui.Color.clear() } else { theme.hover_bg() })
-        radius: ROW_H * 0.5, corners: .Capsule, pad: ui.Insets.xy(6.0, 0.0)
+        radius: ROW_H * 0.5, corners: .Capsule, pad: ui.Insets { left: (ROW_H - TILE) * 0.5, top: 0.0, right: 11.0, bottom: 0.0 }
     })
     let label = v.style(theme.text(13.0, if on { ui.FACE_MEDIUM } else { ui.FACE_REGULAR }, if on { ui.Color.srgb(255, 255, 255, 1.0) } else { theme.ink() }))
     v.row(s.title(), ui.Box { h: .Fixed { pt: ROW_H }, gap: 8.0, align: .Center, style: st }) { mut v =>
@@ -115,9 +115,10 @@ priv fn sidebar_row(tint: theme.Accent, mut v: ui.View<Msg>, s: Screen, on: bool
     v.on_click(.Go { screen: s })
 }
 
-/// A small symbol on a rounded square of color.
+/// A small symbol on a disc of color. A disc because it sits as far from the row's round end as from
+/// its top and bottom, so its corners have to follow the same curve.
 priv fn tile(mut v: ui.View<Msg>, symbol: str, bg: ui.Color, ink: ui.Color) {
-    let st = v.style(ui.Style { bg: .Some(bg), radius: 6.0, corners: .Squircle })
+    let st = v.style(ui.Style { bg: .Some(bg), radius: TILE * 0.5, corners: .Capsule })
     v.row("tile", ui.Box { w: .Fixed { pt: TILE }, h: .Fixed { pt: TILE }, align: .Center, style: st }) { mut v =>
         v.system_symbol("i", symbol, TILE, 11.0, ui.FACE_MEDIUM, .Color { color: ink })
     }
@@ -214,7 +215,7 @@ pub fn draw(_w: Win, s: State, mut v: ui.View<Msg>) {
                 }
             }
             v.space()
-            let foot = v.style(ui.Style { hover_bg: .Some(theme.hover_bg()), bg: .Some(ui.Color.clear()), radius: 14.0, corners: .Capsule, pad: ui.Insets.xy(7.0, 6.0) })
+            let foot = v.style(ui.Style { hover_bg: .Some(theme.hover_bg()), bg: .Some(ui.Color.clear()), radius: 14.0, corners: .Capsule, pad: ui.Insets.xy(6.0, 6.0) })
             let small = v.style(theme.text(12.0, ui.FACE_REGULAR, quiet))
             v.row("style", ui.Box { gap: 8.0, align: .Center, style: foot }) { mut v =>
                 v.system_symbol("i", "paintpalette.fill", 18.0, 12.0, ui.FACE_MEDIUM, .Color { color: quiet })
@@ -426,7 +427,7 @@ fn live(net: waystone.ninja_fetch.Net, trial: Option<Trial>) needs { std.sys.Clo
         }
         let look = (win, see_through(s))
         if glassy != .Some(look) && r.is_open(win) {
-            let _ = r.with_window(win) { mut w => let _ = w.set_glass(if look.1 { theme.window_glass() } else { ui.GlassKnobs.off() }) }
+            let _ = r.with_window(win) { mut w => let _ = w.set_glass(theme.window_look(look.1, win == .Float)) }
             glassy = .Some(look)
         }
         if s.poll_due {
