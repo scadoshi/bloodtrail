@@ -31,9 +31,10 @@ pub fn look_named(name: str) -> Look {
     .Dark
 }
 
-/// What a screen is drawn in: its theme and the accent on it.
+/// What a screen is drawn in: its theme, the accent on it, whether the window is glass, and whether
+/// the page is scrolled down.
 @derive(Copy, Eq, Show)
-pub struct Tint { look: Look = .Dark, accent: Accent = .Blue }
+pub struct Tint { look: Look = .Dark, accent: Accent = .Blue, glass: bool = false, scrolled: bool = false }
 
 pub fn window_bg(l: Look) -> ui.Color {
     match l {
@@ -56,10 +57,21 @@ pub fn sheet_bg(l: Look, glass: bool) -> ui.Color {
 pub fn system(l: Look) -> ui.tokens.Theme { if l == .Light { .Light } else { .Dark } }
 /// The edge of a pane or menu: white at `alpha`, or a soft gray line in the light theme.
 fn edge(t: Tint, alpha: f32) -> ui.Color { if t.look == .Light { ui.Color.srgb(0, 0, 0, 0.16) } else { ui.Color.srgb(255, 255, 255, alpha) } }
+/// How much of the pane shows over the glass.
+const PANE_SOLID: f32 = 0.74
+/// The pane's color as it looks, solid. With glass on that's a close guess, since a little of the
+/// desktop shows through.
+fn pane_bg(t: Tint) -> ui.Color {
+    let bg = window_bg(t.look)
+    if !t.glass { return bg }
+    let sheet = sheet_bg(t.look, true)
+    let under = 1.0 - PANE_SOLID
+    ui.Color { r: bg.r * PANE_SOLID + sheet.r * under, g: bg.g * PANE_SOLID + sheet.g * under, b: bg.b * PANE_SOLID + sheet.b * under, a: 1.0 }
+}
 /// The rounded pane that holds a screen, with a lit edge.
 pub fn pane(t: Tint, glass: bool) -> ui.Style {
     ui.Style {
-        bg: .Some(if glass { window_bg(t.look).with_alpha(0.74) } else { window_bg(t.look) }), radius: 14.0, corners: .Rounded, clip_children: true
+        bg: .Some(if glass { window_bg(t.look).with_alpha(PANE_SOLID) } else { window_bg(t.look) }), radius: 14.0, corners: .Rounded, clip_children: true
         glass: .Surface, border_w: 1.0, border: .Some(edge(t, 0.10)), glass_rim: .Some(lit_edge())
     }
 }
@@ -207,8 +219,31 @@ pub fn card(t: Tint) -> ui.Style {
 /// The margin under a page.
 pub const PAGE_END: f32 = 24.0
 
-/// For a page that scrolls. It runs to the window's edge, and the margin comes after the last row.
-pub fn page_scroll() -> ui.Style { ui.Style { pad: ui.Insets { left: 0.0, top: 0.0, right: 0.0, bottom: PAGE_END } } }
+/// The gap above a page that scrolls.
+pub const PAGE_GAP: f32 = 16.0
+/// How the fade in that gap runs: (points tall, solid at its top, solid at its bottom).
+const FADE: [(f32, f32, f32); 4] = [(5.0, 1.0, 1.0), (4.0, 1.0, 0.9), (4.0, 0.9, 0.6), (3.0, 0.6, 0.0)]
+
+/// A page that scrolls below what stays put above it. It runs to the window's edge, and the margin
+/// comes after the last row. The gap above scrolls too, under a strip of the pane's color, so rows
+/// fade out before they reach what's above. The strip shows only once the page has moved, because over
+/// glass it's a slightly different color. (Blood's own `scroll_fade_top` does nothing on Mac or Windows yet.)
+pub fn page<Msg>(t: Tint, mut v: ui.View<Msg>, key: str, spacing: f32, body: |mut ui.View<Msg>| -> ()) {
+    let st = v.style(ui.Style { pad: ui.Insets { left: 0.0, top: PAGE_GAP, right: 0.0, bottom: PAGE_END } })
+    let bg = pane_bg(t)
+    let on = std.num.clamp<f32>(v.spring("fade $key", if t.scrolled { 1.0 } else { 0.0 }, motion.SNAP), 0.0, 1.0)
+    v.stack("$key page", ui.Box { h: .Fill }) { mut v =>
+        v.scroll(key, ui.Box { h: .Fill, gap: spacing, style: st }) { mut v => body(mut v) }
+        v.col("fade", ui.Box {}) { mut v =>
+            v.decorative()
+            for i in 0..FADE.len() {
+                let (h, top, bottom) = FADE[i]
+                let part = v.style(ui.Style { gradient: .Some(ui.Gradient { from: bg.with_alpha(top * on), to: bg.with_alpha(bottom * on), vertical: true }) })
+                v.rect("$i", ui.Box { h: .Fixed { pt: h }, style: part })
+            }
+        }
+    }
+}
 
 /// A floating menu.
 pub fn menu_panel(t: Tint) -> ui.Style {

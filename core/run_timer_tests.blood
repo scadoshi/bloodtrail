@@ -278,7 +278,7 @@ test "clicking through reset, and picking a bar" {
     scene.prefer(.Instant)
     let shell = ui.Window.headless(.Dark)
     let page = ui.key("all").child("root").child("frame").child("page")
-    let body = page.child("Timer").child("scroll").child("body")
+    let body = page.child("Timer").child("scroll page").child("scroll").child("body")
     let clock = body.child("clock")
     assert click(mut scene, mut s, mut shell, clock.child("buttons").child("reset"))
     assert s.timer.confirm == .Reset && s.timer.book.run.is_some()
@@ -289,7 +289,7 @@ test "clicking through reset, and picking a bar" {
     assert s.timer.book.run.is_none() && s.timer.book.pb.is_some()
     s.screen = .Experience
     scene.invalidate()
-    let bar = page.child("Experience").child("scroll").child("body").child("chart").child("card").child("bars").child("a41")
+    let bar = page.child("Experience").child("scroll page").child("scroll").child("body").child("chart").child("card").child("bars").child("a41")
     assert click(mut scene, mut s, mut shell, bar)
     assert bloodtrail.experience.area(s.experience) == .Some(41)
 }

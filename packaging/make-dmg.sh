@@ -3,9 +3,10 @@
 set -eu
 cd "$(dirname "$0")/.."
 export PATH="$HOME/.blood/bin:$PATH"
-out=out/dmg
-rm -rf "$out"
-mkdir -p "$out/disk"
+# Not under this folder: Blood reads everything in it, and won't take the link to /Applications.
+out=$(mktemp -d)
+trap 'rm -rf "$out"' EXIT
+mkdir -p out "$out/disk"
 blood build -o "$out/arm64"
 blood build --target x86_64-apple-macosx15.0 -o "$out/x86_64"
 app="$out/disk/Bloodtrail.app"

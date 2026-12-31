@@ -123,7 +123,7 @@ priv fn has_input(s: State) -> bool {
 }
 
 pub fn draw(tint: bloodtrail.theme.Tint, s: State, mut v: ui.View<bloodtrail.Msg>) {
-    v.col("search", ui.Box { h: .Fill, gap: 12.0 }) { mut v =>
+    v.col("search", ui.Box { h: .Fill }) { mut v =>
         v.row("tools", ui.Box { gap: 12.0, align: .Center }) { mut v =>
             let on: u64 = if s.mode == .Vendor { 0 } else { 1 }
             segments(tint, mut v, "mode", ["Vendor", "Relics"], on, SEGMENTS_W) { i =>
@@ -132,6 +132,7 @@ pub fn draw(tint: bloodtrail.theme.Tint, s: State, mut v: ui.View<bloodtrail.Msg
             v.space()
             filter_field(tint, s, mut v)
         }
+        v.spacer("above result", .Fill, .Fixed { pt: 12.0 })
         result_card(tint, s, mut v)
         match s.mode {
             .Vendor => vendor_options(tint, s, mut v)

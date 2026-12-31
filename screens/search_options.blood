@@ -177,7 +177,7 @@ priv fn not_loaded(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>) 
 
 priv fn vendor_options(tint: bloodtrail.theme.Tint, s: State, mut v: ui.View<bloodtrail.Msg>) {
     let filter = std.text.trim(s.filter.value)
-    v.scroll("vendor", ui.Box { h: .Fill, gap: 10.0, style: v.style(bloodtrail.theme.page_scroll()) }) { mut v =>
+    bloodtrail.theme.page(tint, mut v, "vendor", 10.0) { mut v =>
         if s.vendor.groups.len() == 0 { not_loaded(tint, mut v) }
         if filter.is_empty() && s.vendor.groups.len() > 0 {
             section(tint, mut v, "presets_head", "Presets", "Replaces your picks. Click again to clear.")
@@ -256,7 +256,7 @@ priv fn word_fields(tint: bloodtrail.theme.Tint, s: State, mut v: ui.View<bloodt
 priv fn relic_options(tint: bloodtrail.theme.Tint, s: State, mut v: ui.View<bloodtrail.Msg>) {
     let filter = std.text.trim(s.filter.value)
     let small = v.style(bloodtrail.theme.text(11.0, ui.FACE_REGULAR, bloodtrail.theme.muted(tint)))
-    v.scroll("relics", ui.Box { h: .Fill, gap: 10.0, style: v.style(bloodtrail.theme.page_scroll()) }) { mut v =>
+    bloodtrail.theme.page(tint, mut v, "relics", 10.0) { mut v =>
         if s.relics.len() == 0 { not_loaded(tint, mut v); return }
         v.row("join", ui.Box { gap: 10.0, align: .Center }) { mut v =>
             segments(tint, mut v, "seg", ["Any of", "All of"], if s.match_all { 1 } else { 0 }, 160.0) { i =>

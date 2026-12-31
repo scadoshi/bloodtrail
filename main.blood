@@ -31,6 +31,8 @@ pub struct State {
     pub screen: Screen = .Campaign
     pub visible: bool = true
     pub on_top: bool = false
+    /// Whether the open page is scrolled down.
+    pub scrolled: bool = false
     /// macOS's Reduce Motion setting: things fade but don't move.
     pub less_motion: bool = false
     /// macOS's Reduce Transparency setting: no glass.
@@ -161,7 +163,7 @@ pub fn see_through(s: State) -> bool { !s.no_glass && s.glass && !s.less_glass }
 
 /// The theme and accent to draw in right now.
 pub fn tint(s: State) -> theme.Tint {
-    theme.Tint { look: s.look, accent: match s.look { .Dark => s.accent, .Light => s.light_accent, .Blood => s.blood_accent } }
+    theme.Tint { look: s.look, accent: match s.look { .Dark => s.accent, .Light => s.light_accent, .Blood => s.blood_accent }, glass: see_through(s), scrolled: s.scrolled }
 }
 
 priv const SWATCH: f32 = 22.0
@@ -330,13 +332,18 @@ pub fn draw(_w: Win, s: State, mut v: ui.View<Msg>) {
         v.col("frame", ui.Box { h: .Fill, style: frame }) { mut v =>
         v.col("page", ui.Box { h: .Fill, style: page }) { mut v =>
             // Keyed by screen, so a new one fades in.
-            v.col(s.screen.title(), ui.Box { h: .Fill, gap: 16.0, style: arrive }) { mut v =>
+            v.col(s.screen.title(), ui.Box { h: .Fill, style: arrive }) { mut v =>
                 v.row("title", ui.Box { gap: 7.0, align: .Center }) { mut v =>
                     v.system_symbol("i", theme.symbol(s.screen.symbol()), 16.0, 12.0, ui.FACE_MEDIUM, .Color { color: theme.accent_ink(t) })
                     v.text("t", s.screen.title(), h1)
                     v.describe_heading()
                 }
-                if s.log_missing && !(s.screen is .Search | .Prices) { no_log(t, mut v) }
+                if s.log_missing && !(s.screen is .Search | .Prices) {
+                    v.spacer("above log", .Fill, .Fixed { pt: theme.PAGE_GAP })
+                    no_log(t, mut v)
+                }
+                // The others leave the gap themselves, so it can scroll.
+                if s.screen is .Campaign | .Search { v.spacer("above", .Fill, .Fixed { pt: theme.PAGE_GAP }) }
                 match s.screen {
                     .Campaign => bloodtrail.campaign.draw(t, s.campaign, mut v)
                     .Character => bloodtrail.character.draw(t, s.character, mut v)
@@ -523,6 +530,8 @@ fn live(net: bloodtrail.ninja_fetch.Net, trial: Option<Trial>) needs { std.sys.C
             let _ = r.with_window(win) { mut w => if !w.set_glass(theme.window_look(look.1, win == .Float)) && look.1 { s.no_glass = true } }
             glassy = .Some(look)
         }
+        let down = scrolled(mut r, win)
+        if down != s.scrolled { s.scrolled = down; r.invalidate(win) }
         if s.poll_due {
             s.poll_due = false
             if follow(mut tail, mut s) { r.invalidate_all() }
@@ -565,6 +574,20 @@ fn live(net: bloodtrail.ninja_fetch.Net, trial: Option<Trial>) needs { std.sys.C
         }
     }
     save_changed(s, dir, mut last)
+}
+
+/// Whether the page is scrolled down. Views can't ask, so this looks at what scrolls near the bottom
+/// of the window, where there's only ever the page.
+fn scrolled(mut r: ui.app.Runner<Win, Msg>, win: Win) -> bool needs { ui.WindowHost } {
+    let size = r.window(win) ?? ui.WindowInfo {}
+    let .Some(at) = r.find_slot(win) else { return false }
+    let slot = r.take_slot(at)
+    if move slot is .Some(w) {
+        let y = if w.session.scene.scroll_range(size.w - 60.0, size.h - 40.0) is .Some(page) { w.session.scene.scroll_of(ui.Id { bits: page.key }) } else { 0.0 }
+        r.restore_slot(at, move w)
+        return y > 0.5
+    }
+    false
 }
 
 /// Whether a macOS Accessibility setting is on. Read once, when Bloodtrail opens.

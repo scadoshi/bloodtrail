@@ -19,10 +19,9 @@ priv fn symbol(mut v: ui.View<bloodtrail.Msg>, key: str, name: str, size: f32, i
 
 pub fn draw(tint: bloodtrail.theme.Tint, s: State, mut v: ui.View<bloodtrail.Msg>) {
     let width = v.width() - CHROME_W
-    let body = v.style(bloodtrail.theme.page_scroll())
     if s.menu_open { v.key(.Escape, ui.Mods {}, send(.CloseMenu)) }
     v.stack("page", ui.Box { h: .Fill }) { mut v =>
-        v.col("body", ui.Box { h: .Fill, gap: 16.0 }) { mut v =>
+        v.col("body", ui.Box { h: .Fill }) { mut v =>
             if s.route.len() == 0 {
                 v.text("empty", "No campaign route. Bloodtrail reads it from route.json in its data folder.", styled(mut v, 13.0, ui.FACE_REGULAR, bloodtrail.theme.muted(tint)))
             } else {
@@ -30,7 +29,7 @@ pub fn draw(tint: bloodtrail.theme.Tint, s: State, mut v: ui.View<bloodtrail.Msg
                     act_picker(tint, mut v, s, width - MENU_BUTTON_W - 8.0)
                     icon_button(tint, mut v, "more", "ellipsis", "More", true, .ToggleMenu)
                 }
-                v.scroll("campaign", ui.Box { h: .Fill, gap: 20.0, style: body }) { mut v =>
+                bloodtrail.theme.page(tint, mut v, "campaign", 20.0) { mut v =>
                     if s.shown() is .Some(i) {
                         hero(tint, mut v, s, i, width)
                         zone_route(tint, mut v, s, i, width)

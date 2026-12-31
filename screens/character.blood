@@ -280,7 +280,7 @@ pub fn draw(tint: bloodtrail.theme.Tint, s: State, mut v: ui.View<bloodtrail.Msg
     let body_w = std.num.min<f32>(v.width() - CHROME_W, PAGE_MAX)
     let dim = v.style(bloodtrail.theme.text(13.0, ui.FACE_REGULAR, bloodtrail.theme.muted(tint)))
     let foot = v.style(bloodtrail.theme.text(11.0, ui.FACE_REGULAR, bloodtrail.theme.muted(tint)))
-    v.scroll("scroll", ui.Box { h: .Fill, style: v.style(bloodtrail.theme.page_scroll()) }) { mut v =>
+    bloodtrail.theme.page(tint, mut v, "scroll", 0.0) { mut v =>
         v.col("body", ui.Box { gap: 20.0, max_w: PAGE_MAX }) { mut v =>
             let .Some(l) = s.journal.show(s.shown) else {
                 v.text("empty", "Nothing yet. This fills in from the game's log once your character gains a level.", dim)

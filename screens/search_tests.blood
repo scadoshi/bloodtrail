@@ -32,7 +32,7 @@ test "typing in the custom, leave-out and filter fields" {
         w.prefer(.Instant)
         let sh = ui.FakeShell {}
         let _ = w.step_with(s, mut sh, ui.OutlineText {}, draw)
-        let words = ui.key("search").child("vendor").child("words")
+        let words = ui.key("search").child("vendor page").child("vendor").child("words")
         let custom = words.child("include").child("custom")
         let exclude = words.child("leave_out").child("exclude")
         w.input_with(mut s, ui.Input.Focus { id: custom }, draw, on)
