@@ -31,8 +31,8 @@ pub struct State {
     pub screen: Screen = .Campaign
     pub visible: bool = true
     pub on_top: bool = false
-    /// Whether the open page is scrolled down.
-    pub scrolled: bool = false
+    /// How far down the open page is scrolled, up to `theme.FADE_IN`.
+    pub scrolled: f32 = 0.0
     /// macOS's Reduce Motion setting: things fade but don't move.
     pub less_motion: bool = false
     /// macOS's Reduce Transparency setting: no glass.
@@ -576,18 +576,18 @@ fn live(net: bloodtrail.ninja_fetch.Net, trial: Option<Trial>) needs { std.sys.C
     save_changed(s, dir, mut last)
 }
 
-/// Whether the page is scrolled down. Views can't ask, so this looks at what scrolls near the bottom
+/// How far down the page is scrolled, up to `theme.FADE_IN`. Views can't ask, so this looks at what scrolls near the bottom
 /// of the window, where there's only ever the page.
-fn scrolled(mut r: ui.app.Runner<Win, Msg>, win: Win) -> bool needs { ui.WindowHost } {
+fn scrolled(mut r: ui.app.Runner<Win, Msg>, win: Win) -> f32 needs { ui.WindowHost } {
     let size = r.window(win) ?? ui.WindowInfo {}
-    let .Some(at) = r.find_slot(win) else { return false }
+    let .Some(at) = r.find_slot(win) else { return 0.0 }
     let slot = r.take_slot(at)
     if move slot is .Some(w) {
         let y = if w.session.scene.scroll_range(size.w - 60.0, size.h - 40.0) is .Some(page) { w.session.scene.scroll_of(ui.Id { bits: page.key }) } else { 0.0 }
         r.restore_slot(at, move w)
-        return y > 0.5
+        return std.num.clamp<f32>(y, 0.0, theme.FADE_IN)
     }
-    false
+    0.0
 }
 
 /// Whether a macOS Accessibility setting is on. Read once, when Bloodtrail opens.

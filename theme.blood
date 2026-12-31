@@ -31,10 +31,10 @@ pub fn look_named(name: str) -> Look {
     .Dark
 }
 
-/// What a screen is drawn in: its theme, the accent on it, whether the window is glass, and whether
-/// the page is scrolled down.
+/// What a screen is drawn in: its theme, the accent on it, whether the window is glass, and how
+/// far down the page is scrolled, up to `FADE_IN`.
 @derive(Copy, Eq, Show)
-pub struct Tint { look: Look = .Dark, accent: Accent = .Blue, glass: bool = false, scrolled: bool = false }
+pub struct Tint { look: Look = .Dark, accent: Accent = .Blue, glass: bool = false, scrolled: f32 = 0.0 }
 
 pub fn window_bg(l: Look) -> ui.Color {
     match l {
@@ -221,25 +221,40 @@ pub const PAGE_END: f32 = 24.0
 
 /// The gap above a page that scrolls.
 pub const PAGE_GAP: f32 = 16.0
-/// How the fade in that gap runs: (points tall, solid at its top, solid at its bottom).
-const FADE: [(f32, f32, f32); 4] = [(5.0, 1.0, 1.0), (4.0, 1.0, 0.9), (4.0, 0.9, 0.6), (3.0, 0.6, 0.0)]
+/// The fade at the top of a scrolled page: solid for a few points, then steps that thin out.
+const FADE_SOLID: f32 = 6.0
+const FADE_STEP: f32 = 3.5
+const FADE_STEPS: u64 = 8
+/// How far a page scrolls before its fade is at full strength.
+pub const FADE_IN: f32 = 24.0
+
+/// How much of the pane's color covers a page `x` of the way down the fade (0 to 1). Colors mix by
+/// light, where white text shows through far longer than it looks like it should, and dark text far
+/// less, so each gets its own curve.
+fn cover(t: Tint, x: f32) -> f32 {
+    let seen = x * x * (3.0 - 2.0 * x)
+    if t.look == .Light { std.f32.pow(1.0 - seen, 2.2) } else { 1.0 - std.f32.pow(seen, 2.2) }
+}
 
 /// A page that scrolls below what stays put above it. It runs to the window's edge, and the margin
 /// comes after the last row. The gap above scrolls too, under a strip of the pane's color, so rows
-/// fade out before they reach what's above. The strip shows only once the page has moved, because over
-/// glass it's a slightly different color. (Blood's own `scroll_fade_top` does nothing on Mac or Windows yet.)
+/// fade out before they reach what's above. The strip grows in as the page moves, so nothing is
+/// faded at rest. (Blood's own `scroll_fade_top` does nothing on Mac or Windows yet.)
 pub fn page<Msg>(t: Tint, mut v: ui.View<Msg>, key: str, spacing: f32, body: |mut ui.View<Msg>| -> ()) {
     let st = v.style(ui.Style { pad: ui.Insets { left: 0.0, top: PAGE_GAP, right: 0.0, bottom: PAGE_END } })
     let bg = pane_bg(t)
-    let on = std.num.clamp<f32>(v.spring("fade $key", if t.scrolled { 1.0 } else { 0.0 }, motion.SNAP), 0.0, 1.0)
+    let on = std.num.clamp<f32>(v.spring("fade $key", std.num.min<f32>(t.scrolled / FADE_IN, 1.0), motion.SNAP), 0.0, 1.0)
     v.stack("$key page", ui.Box { h: .Fill }) { mut v =>
         v.scroll(key, ui.Box { h: .Fill, gap: spacing, style: st }) { mut v => body(mut v) }
         v.col("fade", ui.Box {}) { mut v =>
             v.decorative()
-            for i in 0..FADE.len() {
-                let (h, top, bottom) = FADE[i]
+            let solid = v.style(ui.Style { bg: .Some(bg.with_alpha(on)) })
+            v.rect("solid", ui.Box { h: .Fixed { pt: FADE_SOLID }, style: solid })
+            for i in 0..FADE_STEPS {
+                let top = cover(t, i.to_f32() / FADE_STEPS.to_f32())
+                let bottom = cover(t, (i + 1).to_f32() / FADE_STEPS.to_f32())
                 let part = v.style(ui.Style { gradient: .Some(ui.Gradient { from: bg.with_alpha(top * on), to: bg.with_alpha(bottom * on), vertical: true }) })
-                v.rect("$i", ui.Box { h: .Fixed { pt: h }, style: part })
+                v.rect("$i", ui.Box { h: .Fixed { pt: FADE_STEP }, style: part })
             }
         }
     }

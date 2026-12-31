@@ -12,7 +12,7 @@ A Path of Exile 2 companion for Mac and Windows. It reads the game's log to work
 
 You get those because the downloads aren't signed with a developer certificate yet.
 
-The Windows version is new. It passes its tests on GitHub's Windows machines with a made-up game log, but nobody has tried it on a real PC or with a real log yet.
+The Windows version is new. It passes its tests on GitHub's Windows machines with a made-up game log, but nobody has tried it on a real PC or with a real log yet. The Mac download is built for Apple silicon and Intel, but nobody has tried it on an Intel Mac.
 
 ## About it
 
@@ -45,7 +45,7 @@ Install Blood (I used 0.0.28; it changes quickly, so other versions may not buil
 open out/Bloodtrail.app
 ```
 
-`packaging/make-dmg.sh` makes the Mac download, which runs on Apple silicon and Intel.
+`packaging/make-dmg.sh` makes the Mac download.
 
 On Windows, run `packaging/windows.ps1` instead. It needs LLVM and the Visual Studio Build Tools, and makes `out/Bloodtrail-Setup.exe`.
 
