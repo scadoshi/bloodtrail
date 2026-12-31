@@ -34,12 +34,6 @@ jobs:
           $bin >> $env:GITHUB_PATH
           & "$bin\blood.exe" --version
           clang --version
-      - name: Test
-        shell: pwsh
-        run: |
-          blood check
-          if ($LASTEXITCODE) { exit 1 }
-          blood test (Get-ChildItem -Recurse -Filter *_tests.blood | Resolve-Path -Relative | ForEach-Object { $_.TrimStart('.', '\') -replace '\\', '/' })
       - name: Build
         shell: pwsh
         run: ./packaging/windows.ps1
@@ -51,6 +45,34 @@ jobs:
             $p = Start-Process out\Waystone\waystone.exe -ArgumentList '--shot', "out\pictures\$($x -replace ' ', '').png", "`"$x`"" -PassThru -Wait
             "$x $($p.ExitCode)"
           }
+      - name: Open the real app and photograph the desktop
+        shell: pwsh
+        run: |
+          # A sample log where the game's own installer would put it.
+          $logs = 'C:\Program Files (x86)\Grinding Gear Games\Path of Exile 2\logs'
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          function Photo($name) {
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            $bmp.Save("$PWD\out\pictures\$name.png")
+          }
+          $p = Start-Process out\Waystone\waystone.exe -PassThru
+          Start-Sleep 8
+          Photo 'desktop-no-log'
+          New-Item -ItemType Directory -Force $logs | Out-Null
+          Copy-Item packaging\sample-log.txt "$logs\Client.txt"
+          Start-Sleep 12
+          Photo 'desktop-with-log'
+          if ($p.HasExited) { throw "Waystone quit with $($p.ExitCode)" }
+          Stop-Process -Id $p.Id
+      - name: Test
+        if: always()
+        shell: pwsh
+        run: |
+          blood check
+          if ($LASTEXITCODE) { exit 1 }
+          blood test (Get-ChildItem -Recurse -Filter *_tests.blood | Resolve-Path -Relative | ForEach-Object { $_.TrimStart('.', '\') -replace '\\', '/' })
       - uses: actions/upload-artifact@v4
         if: always()
         with:

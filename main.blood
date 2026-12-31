@@ -439,7 +439,7 @@ fn wall_ms() -> u64 needs { std.sys.Clock } { (std.sys.Clock.wall().ns / 1_000_0
 /// A run without a window, for checking the whole loop: how long, where to save, which log.
 struct Trial { ms: u64, dir: str, log: str, shot: str }
 
-fn live(net: waystone.ninja_fetch.Net, trial: Option<Trial>) needs { std.sys.Clock, ui.desktop.Host, std.sys.Env, std.sys.Fs, std.sys.Process, ui.WindowHost } {
+fn live(net: waystone.ninja_fetch.Net, trial: Option<Trial>) needs { std.sys.Clock, desktop.Host, std.sys.Env, std.sys.Fs, std.sys.Process, ui.WindowHost } {
     let r = if trial.is_some() { ui.app.Runner.open_headless<Win, Msg>() } else { ui.app.Runner.open<Win, Msg>() }
     defer r.close()
     let s = State {}
@@ -485,12 +485,12 @@ fn live(net: waystone.ninja_fetch.Net, trial: Option<Trial>) needs { std.sys.Clo
         if s.prices.open_url is .Some(url) {
             let to = url.clone()
             s.prices.open_url = .None
-            ui.desktop.open_url(to) catch { _ => {} }
+            desktop.open_url(to) catch { _ => {} }
         }
         if s.choosing_log {
             s.choosing_log = false
-            let ask = ui.desktop.OpenFileOptions { title: .Some("Choose Path of Exile 2's Client.txt"), allowed_extensions: ["txt"] }
-            let picked = (ui.desktop.open_files(ask) catch { _ => .None }) ?? []
+            let ask = desktop.OpenFileOptions { title: .Some("Choose Path of Exile 2's Client.txt"), allowed_extensions: ["txt"] }
+            let picked = (desktop.open_files(ask) catch { _ => .None }) ?? []
             if !picked.is_empty() {
                 s.log_at = picked[0].clone()
                 s.log_found = false
@@ -614,7 +614,7 @@ pub fn main() -> u8 {
         } else { .None }
         provide {
             std.tasks.PoolTasks, crypto.awslc.Sys, crypto.awslc.Live, tls.awslc.Sys, tls.awslc.Live
-            http.DnsLookup, http.ClientFetch(http.ClientFetchConfig.default()), ui.desktop.Host.Live
+            http.DnsLookup, http.ClientFetch(http.ClientFetchConfig.default()), desktop.Host.Live
         } {
             waystone.ninja_fetch.with_worker { net => live(net, trial) }
         }

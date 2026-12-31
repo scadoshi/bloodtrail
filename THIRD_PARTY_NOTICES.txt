@@ -26,3 +26,6 @@ SOFTWARE.
 
 
 Recommended zone levels in data/levels.json come from "How To: Campaign EXP" by GuyThatDies (https://mobalytics.gg/poe-2/profile/guythatdies/guides/how-to-campaign-exp).
+
+
+vendor/desktop is a copy of the ui.desktop package from Blood 0.0.28 (https://github.com/anomalyco/blood), renamed and changed in win/desktop_win.c so it builds on Windows. MIT License, Copyright (c) 2026 Anomaly. The full text is in vendor/desktop/LICENSE.
