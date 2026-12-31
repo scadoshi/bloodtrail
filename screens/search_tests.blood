@@ -9,7 +9,7 @@ priv fn on(mut s: bloodtrail.search.State, move msg: bloodtrail.Msg, move cmds: 
     cmds
 }
 
-priv fn draw(s: bloodtrail.search.State, mut v: ui.View<bloodtrail.Msg>) { bloodtrail.search.draw(.Blue, s, mut v) }
+priv fn draw(s: bloodtrail.search.State, mut v: ui.View<bloodtrail.Msg>) { bloodtrail.search.draw(bloodtrail.theme.Tint {}, s, mut v) }
 
 priv fn send(mut s: bloodtrail.search.State, move msg: bloodtrail.search.Msg) {
     let cmds = ui.Cmds.new<bloodtrail.Msg>()

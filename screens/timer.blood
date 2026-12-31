@@ -124,7 +124,7 @@ priv enum Push { Primary, Plain, Danger }
 
 priv fn send(msg: Msg) -> bloodtrail.Msg { .Timer { msg: msg.clone() } }
 
-priv fn push(tint: bloodtrail.theme.Accent, mut v: ui.View<bloodtrail.Msg>, key: str, label: str, kind: Push, on: bool, msg: Msg) {
+priv fn push(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, key: str, label: str, kind: Push, on: bool, msg: Msg) {
     let white = ui.Color.srgb(255, 255, 255, 1.0)
     let accent = bloodtrail.theme.accent(tint)
     let bg = if kind == .Primary { accent } else { white.with_alpha(FILL) }
@@ -188,7 +188,7 @@ pub fn status(s: State) -> str {
 
 priv fn delta_ink(ms: i64) -> ui.Color { if ms <= 0 { bloodtrail.theme.green() } else { bloodtrail.theme.orange() } }
 
-priv fn clock_card(tint: bloodtrail.theme.Accent, s: State, mut v: ui.View<bloodtrail.Msg>, body_w: f32) {
+priv fn clock_card(tint: bloodtrail.theme.Tint, s: State, mut v: ui.View<bloodtrail.Msg>, body_w: f32) {
     let card = v.style(ui.Style { pad: ui.Insets.all(16.0), ..bloodtrail.theme.card() })
     let sub = bloodtrail.theme.text(13.0, ui.FACE_REGULAR, bloodtrail.theme.muted())
     let total = if s.book.run is .Some(r) { r.elapsed(s.now_ms) } else { 0 }
@@ -221,7 +221,7 @@ priv fn clock_card(tint: bloodtrail.theme.Accent, s: State, mut v: ui.View<blood
     }
 }
 
-priv fn confirm_row(tint: bloodtrail.theme.Accent, mut v: ui.View<bloodtrail.Msg>, ask: str, yes: str, msg: Msg) {
+priv fn confirm_row(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, ask: str, yes: str, msg: Msg) {
     let body = v.style(bloodtrail.theme.text(13.0, ui.FACE_REGULAR, bloodtrail.theme.ink()))
     v.row("confirm", ui.Box { gap: 8.0, align: .Center }) { mut v =>
         v.text_box("ask", ask, .Fill, .Hug, body)
@@ -240,7 +240,7 @@ priv fn cell(mut v: ui.View<bloodtrail.Msg>, key: str, text: str, w: f32, face: 
 priv fn time_w(mut v: ui.View<bloodtrail.Msg>) -> f32 { std.num.max<f32>(76.0, v.measure_text("00:00:00.00", ui.Font.sized(13.0, ui.FACE_TABULAR_MONO)) + 4.0) }
 priv fn delta_w(mut v: ui.View<bloodtrail.Msg>) -> f32 { std.num.max<f32>(58.0, v.measure_text("+0:00:00", ui.Font.sized(13.0, ui.FACE_TABULAR_MONO)) + 4.0) }
 
-priv fn split_row(tint: bloodtrail.theme.Accent, s: State, mut v: ui.View<bloodtrail.Msg>, act: u32) {
+priv fn split_row(tint: bloodtrail.theme.Tint, s: State, mut v: ui.View<bloodtrail.Msg>, act: u32) {
     let r = bloodtrail.run_timer.row(s.book, act, s.now_ms)
     let mono = ui.FACE_TABULAR_MONO
     let bg = if r.current { bloodtrail.theme.accent(tint).with_alpha(0.14) } else { ui.Color.clear() }
@@ -264,7 +264,7 @@ priv fn split_row(tint: bloodtrail.theme.Accent, s: State, mut v: ui.View<bloodt
     }
 }
 
-priv fn splits_card(tint: bloodtrail.theme.Accent, s: State, mut v: ui.View<bloodtrail.Msg>) {
+priv fn splits_card(tint: bloodtrail.theme.Tint, s: State, mut v: ui.View<bloodtrail.Msg>) {
     let card = v.style(bloodtrail.theme.card())
     let bar = v.style(ui.Style { pad: ui.Insets.xy(16.0, 0.0) })
     let muted = bloodtrail.theme.muted()
@@ -299,7 +299,7 @@ priv fn fact(mut v: ui.View<bloodtrail.Msg>, key: str, title: str, value: str, f
     }
 }
 
-priv fn best_card(tint: bloodtrail.theme.Accent, s: State, mut v: ui.View<bloodtrail.Msg>, body_w: f32) {
+priv fn best_card(tint: bloodtrail.theme.Tint, s: State, mut v: ui.View<bloodtrail.Msg>, body_w: f32) {
     let card = v.style(bloodtrail.theme.card())
     let any_best = s.book.pb.is_some() || s.book.best.view_of() != bloodtrail.run_timer.no_splits().view_of()
     let pad = v.style(ui.Style { pad: ui.Insets.xy(16.0, 10.0) })
@@ -337,7 +337,7 @@ priv fn best_card(tint: bloodtrail.theme.Accent, s: State, mut v: ui.View<bloodt
     }
 }
 
-pub fn draw(tint: bloodtrail.theme.Accent, s: State, mut v: ui.View<bloodtrail.Msg>) {
+pub fn draw(tint: bloodtrail.theme.Tint, s: State, mut v: ui.View<bloodtrail.Msg>) {
     let body_w = std.num.min<f32>(v.width() - CHROME_W, PAGE_MAX)
     v.scroll("scroll", ui.Box { h: .Fill, style: v.style(bloodtrail.theme.page_scroll()) }) { mut v =>
         v.col("body", ui.Box { gap: 20.0, max_w: PAGE_MAX }) { mut v =>

@@ -37,6 +37,27 @@ test "picking an accent and turning glass off" {
     assert !s.styling && s.screen == .Campaign
 }
 
+test "each theme keeps its own accent" {
+    let s = bloodtrail.State {}
+    let scene = ui.Scene.open<bloodtrail.Msg>(1024, 760.0, 900.0)
+    scene.prefer(.Instant)
+    let shell = ui.Window.headless(.Dark)
+    let all = ui.key("all")
+    assert click(mut scene, mut s, mut shell, all.child("root").child("side").child("style"))
+    let panel = all.child("styling").child("place").child("panel")
+    assert click(mut scene, mut s, mut shell, panel.child("looks").child("choices").child("Blood"))
+    assert s.look == .Blood && bloodtrail.tint(s).accent == .Red && s.styling
+    assert click(mut scene, mut s, mut shell, panel.child("colors").child("dots").child("Teal"))
+    assert bloodtrail.tint(s).accent == .Teal
+    assert click(mut scene, mut s, mut shell, panel.child("looks").child("choices").child("Dark"))
+    assert s.look == .Dark && bloodtrail.tint(s).accent == .Blue
+}
+
+test "every theme keeps its name" {
+    for l in bloodtrail.theme.LOOKS { assert bloodtrail.theme.look_named(l.title()) == l }
+    assert bloodtrail.theme.look_named("nonsense") == .Dark
+}
+
 test "every accent keeps its name" {
     for a in bloodtrail.theme.ACCENTS { assert bloodtrail.theme.accent_named(a.title()) == a }
     assert bloodtrail.theme.accent_named("nonsense") == .Blue

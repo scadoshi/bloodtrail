@@ -46,7 +46,7 @@ priv fn matches(filter: str, text: str) -> bool {
     std.text.lower(text).contains(std.text.lower(filter))
 }
 
-priv fn push_button(tint: bloodtrail.theme.Accent, mut v: ui.View<bloodtrail.Msg>, key: str, label: str, primary: bool, enabled: bool, move msg: bloodtrail.Msg) {
+priv fn push_button(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, key: str, label: str, primary: bool, enabled: bool, move msg: bloodtrail.Msg) {
     let ink = if enabled { if primary { white() } else { bloodtrail.theme.ink() } } else { bloodtrail.theme.faint() }
     let blue = bloodtrail.theme.accent(tint)
     let st = v.style(ui.Style {
@@ -111,7 +111,7 @@ priv fn filter_field(s: State, mut v: ui.View<bloodtrail.Msg>) {
     }
 }
 
-priv fn chip(tint: bloodtrail.theme.Accent, mut v: ui.View<bloodtrail.Msg>, key: str, label: str, on: bool, move msg: bloodtrail.Msg) {
+priv fn chip(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, key: str, label: str, on: bool, move msg: bloodtrail.Msg) {
     let blue = bloodtrail.theme.accent(tint)
     let st = v.style(ui.Style {
         font: ui.Font.aligned(13.0, ui.FACE_REGULAR, .Center)
@@ -127,7 +127,7 @@ priv fn chip(tint: bloodtrail.theme.Accent, mut v: ui.View<bloodtrail.Msg>, key:
 priv struct Chip { label: str, on: bool, pick: bloodtrail.search_text.Pick }
 
 /// Lays chips out left to right, starting a new line when the next one won't fit.
-priv fn chip_lines(tint: bloodtrail.theme.Accent, mut v: ui.View<bloodtrail.Msg>, chips: [Chip]) {
+priv fn chip_lines(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, chips: [Chip]) {
     let room = v.width() - CHIP_CHROME_W
     let font = ui.Font.sized(13.0, ui.FACE_REGULAR)
     let from: u64 = 0
@@ -171,7 +171,7 @@ priv fn not_loaded(mut v: ui.View<bloodtrail.Msg>) {
     v.text_box("missing", "The option list didn't load. Reinstall Bloodtrail to restore its data files.", .Fill, .Hug, st)
 }
 
-priv fn vendor_options(tint: bloodtrail.theme.Accent, s: State, mut v: ui.View<bloodtrail.Msg>) {
+priv fn vendor_options(tint: bloodtrail.theme.Tint, s: State, mut v: ui.View<bloodtrail.Msg>) {
     let filter = std.text.trim(s.filter.value)
     v.scroll("vendor", ui.Box { h: .Fill, gap: 10.0, style: v.style(bloodtrail.theme.page_scroll()) }) { mut v =>
         if s.vendor.groups.len() == 0 { not_loaded(mut v) }
@@ -208,7 +208,7 @@ priv fn vendor_options(tint: bloodtrail.theme.Accent, s: State, mut v: ui.View<b
     }
 }
 
-priv fn group_card(tint: bloodtrail.theme.Accent, mut v: ui.View<bloodtrail.Msg>, ix: u64, name: str, single: bool, chips: [Chip]) {
+priv fn group_card(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, ix: u64, name: str, single: bool, chips: [Chip]) {
     let card = v.style(ui.Style { pad: ui.Insets { left: 12.0, top: 9.0, right: 12.0, bottom: 12.0 }, ..bloodtrail.theme.card() })
     let head = v.style(bloodtrail.theme.text(13.0, ui.FACE_MEDIUM, bloodtrail.theme.ink()))
     let small = v.style(bloodtrail.theme.text(11.0, ui.FACE_REGULAR, bloodtrail.theme.muted()))
@@ -249,7 +249,7 @@ priv fn word_fields(s: State, mut v: ui.View<bloodtrail.Msg>) {
     }
 }
 
-priv fn relic_options(tint: bloodtrail.theme.Accent, s: State, mut v: ui.View<bloodtrail.Msg>) {
+priv fn relic_options(tint: bloodtrail.theme.Tint, s: State, mut v: ui.View<bloodtrail.Msg>) {
     let filter = std.text.trim(s.filter.value)
     let small = v.style(bloodtrail.theme.text(11.0, ui.FACE_REGULAR, bloodtrail.theme.muted()))
     v.scroll("relics", ui.Box { h: .Fill, gap: 10.0, style: v.style(bloodtrail.theme.page_scroll()) }) { mut v =>
@@ -268,7 +268,7 @@ priv fn relic_options(tint: bloodtrail.theme.Accent, s: State, mut v: ui.View<bl
 }
 
 /// Returns whether any relic of this kind passed the filter.
-priv fn relic_card(tint: bloodtrail.theme.Accent, s: State, mut v: ui.View<bloodtrail.Msg>, kind: str, title: str, filter: str) -> bool {
+priv fn relic_card(tint: bloodtrail.theme.Tint, s: State, mut v: ui.View<bloodtrail.Msg>, kind: str, title: str, filter: str) -> bool {
     let show: Vec<u64> = []
     for i in 0..s.relics.len() {
         if s.relics[i].kind == kind && matches(filter, s.relics[i].mod) { show.push(i) }
@@ -286,7 +286,7 @@ priv fn relic_card(tint: bloodtrail.theme.Accent, s: State, mut v: ui.View<blood
     true
 }
 
-priv fn relic_row(tint: bloodtrail.theme.Accent, s: State, mut v: ui.View<bloodtrail.Msg>, i: u64) {
+priv fn relic_row(tint: bloodtrail.theme.Tint, s: State, mut v: ui.View<bloodtrail.Msg>, i: u64) {
     let on = s.relic_picks.contains(i.to_u32())
     let row = v.style(ui.Style { bg: .Some(ui.Color.clear()), hover_bg: .Some(bloodtrail.theme.hover_bg()), pad: ui.Insets.xy(12.0, 7.0) })
     let name = v.style(bloodtrail.theme.text(13.0, ui.FACE_REGULAR, bloodtrail.theme.ink()))

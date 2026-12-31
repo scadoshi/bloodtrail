@@ -99,7 +99,7 @@ priv fn hero(mut v: ui.View<bloodtrail.Msg>, l: bloodtrail.journal.Life) {
 }
 
 /// A bar per level, as tall as the time it took.
-priv fn pace(tint: bloodtrail.theme.Accent, mut v: ui.View<bloodtrail.Msg>, l: bloodtrail.journal.Life, body_w: f32) {
+priv fn pace(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, l: bloodtrail.journal.Life, body_w: f32) {
     let all = l.pace()
     let from = if all.len() > LEVELS { all.len() - LEVELS } else { 0 }
     let shown = all.slice(from, all.len())
@@ -272,7 +272,7 @@ priv fn people(mut v: ui.View<bloodtrail.Msg>, s: State, showing: str, body_w: f
 
 priv const CHOICE_H: f32 = 24.0
 
-pub fn draw(tint: bloodtrail.theme.Accent, s: State, mut v: ui.View<bloodtrail.Msg>) {
+pub fn draw(tint: bloodtrail.theme.Tint, s: State, mut v: ui.View<bloodtrail.Msg>) {
     let body_w = std.num.min<f32>(v.width() - CHROME_W, PAGE_MAX)
     let dim = v.style(bloodtrail.theme.text(13.0, ui.FACE_REGULAR, bloodtrail.theme.muted()))
     let foot = v.style(bloodtrail.theme.text(11.0, ui.FACE_REGULAR, bloodtrail.theme.muted()))

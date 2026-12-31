@@ -122,7 +122,7 @@ priv fn has_input(s: State) -> bool {
     }
 }
 
-pub fn draw(tint: bloodtrail.theme.Accent, s: State, mut v: ui.View<bloodtrail.Msg>) {
+pub fn draw(tint: bloodtrail.theme.Tint, s: State, mut v: ui.View<bloodtrail.Msg>) {
     v.col("search", ui.Box { h: .Fill, gap: 12.0 }) { mut v =>
         v.row("tools", ui.Box { gap: 12.0, align: .Center }) { mut v =>
             let on: u64 = if s.mode == .Vendor { 0 } else { 1 }
@@ -140,7 +140,7 @@ pub fn draw(tint: bloodtrail.theme.Accent, s: State, mut v: ui.View<bloodtrail.M
     }
 }
 
-priv fn result_card(tint: bloodtrail.theme.Accent, s: State, mut v: ui.View<bloodtrail.Msg>) {
+priv fn result_card(tint: bloodtrail.theme.Tint, s: State, mut v: ui.View<bloodtrail.Msg>) {
     let out = result(s)
     let n = bloodtrail.search_text.length(out)
     let over = n > bloodtrail.search_text.LIMIT

@@ -22,7 +22,7 @@ priv fn symbol(mut v: ui.View<bloodtrail.Msg>, key: str, name: str, size: f32, i
     v.system_symbol(key, bloodtrail.theme.symbol(name), size + 5.0, size, ui.FACE_MEDIUM, .Color { color: ink })
 }
 
-pub fn draw(tint: bloodtrail.theme.Accent, s: State, mut v: ui.View<bloodtrail.Msg>) {
+pub fn draw(tint: bloodtrail.theme.Tint, s: State, mut v: ui.View<bloodtrail.Msg>) {
     let width = v.width() - CHROME_W
     let body = v.style(bloodtrail.theme.page_scroll())
     if s.menu_open { v.key(.Escape, ui.Mods {}, send(.CloseMenu)) }
@@ -57,10 +57,10 @@ priv const MENU_BUTTON_W: f32 = 28.0
 priv const MENU_W: f32 = 236.0
 
 /// The page's menu, below its button. A click anywhere else closes it.
-priv fn more_menu(tint: bloodtrail.theme.Accent, mut v: ui.View<bloodtrail.Msg>, s: State, width: f32) {
+priv fn more_menu(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, s: State, width: f32) {
     let layer = v.style(ui.Style { overlay: true })
     let clear = v.style(ui.Style { bg: .Some(ui.Color.clear()), hover_bg: .Some(ui.Color.clear()), pressed_bg: .Some(ui.Color.clear()) })
-    let panel = v.style(bloodtrail.theme.menu_panel())
+    let panel = v.style(bloodtrail.theme.menu_panel(tint.look))
     v.stack("menu", ui.Box { h: .Fill, style: layer }) { mut v =>
         v.button_box("away", "", .Fill, .Fill, clear, send(.CloseMenu))
         v.col("place", ui.Box { h: .Fill, w: .Hug, pad: ui.Insets { left: std.num.max(width - MENU_W, 0.0), top: 34.0, right: 0.0, bottom: 0.0 } }) { mut v =>
@@ -142,7 +142,7 @@ priv fn text_button(mut v: ui.View<bloodtrail.Msg>, key: str, label: str, bg: ui
     v.button_box(key, label, .Hug, .Fixed { pt: 24.0 }, st, send(move msg))
 }
 
-priv fn hero(tint: bloodtrail.theme.Accent, mut v: ui.View<bloodtrail.Msg>, s: State, i: u64, width: f32) {
+priv fn hero(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, s: State, i: u64, width: f32) {
     let z = s.route.zone(i)
     let here = i == s.progress.cur
     let card = v.style(ui.Style { pad: ui.Insets.xy(16.0, 14.0), ..bloodtrail.theme.card() })
@@ -231,7 +231,7 @@ priv fn hairline(mut v: ui.View<bloodtrail.Msg>, key: str, inset: f32) {
 }
 
 /// The act as one line of zones, top to bottom, with what each one gives.
-priv fn zone_route(tint: bloodtrail.theme.Accent, mut v: ui.View<bloodtrail.Msg>, s: State, shown: u64, width: f32) {
+priv fn zone_route(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, s: State, shown: u64, width: f32) {
     let act = s.route.acts[s.act].clone()
     let first = s.route.first_of(s.act) ?? 0
     let n = act.zones.len()
@@ -300,7 +300,7 @@ priv fn stop_height(lines: Vec<Vec<bloodtrail.route.Prize>>) -> f32 {
 }
 
 /// One zone on the line: its dot, its name, and everything to get there.
-priv fn stop_row(tint: bloodtrail.theme.Accent, mut v: ui.View<bloodtrail.Msg>, s: State, i: u64, k: u64, n: u64, shown: bool, room: f32) {
+priv fn stop_row(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, s: State, i: u64, k: u64, n: u64, shown: bool, room: f32) {
     let z = s.route.zone(i)
     let here = i == s.progress.cur
     let passed = i < s.progress.cur
@@ -336,7 +336,7 @@ priv fn stop_row(tint: bloodtrail.theme.Accent, mut v: ui.View<bloodtrail.Msg>, 
 }
 
 /// The line beside a zone, colored as far as the player has come, with the zone's dot on it.
-priv fn rail(tint: bloodtrail.theme.Accent, mut v: ui.View<bloodtrail.Msg>, here: bool, passed: bool, done: bool, above: bool, below: bool) {
+priv fn rail(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, here: bool, passed: bool, done: bool, above: bool, below: bool) {
     let blue = bloodtrail.theme.accent_ink(tint)
     let walked = v.style(ui.Style { bg: .Some(blue.with_alpha(0.55)) })
     let ahead = v.style(ui.Style { bg: .Some(bloodtrail.theme.lift(0.20)) })
@@ -377,7 +377,7 @@ priv fn slot(mut v: ui.View<bloodtrail.Msg>, key: str, w: f32, name: str, size: 
     }
 }
 
-priv fn power_ups(tint: bloodtrail.theme.Accent, mut v: ui.View<bloodtrail.Msg>, s: State, i: u64, width: f32) {
+priv fn power_ups(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, s: State, i: u64, width: f32) {
     let z = s.route.zone(i)
     let power = z.power_tasks()
     v.col("power$i", ui.Box { gap: 8.0, style: v.style(bloodtrail.theme.fading(ui.Style {})) }) { mut v =>
@@ -407,7 +407,7 @@ priv fn ticked(s: State, z: bloodtrail.route.Zone, tasks: Vec<u64>) -> str {
 }
 
 /// A tickable task: what it gives, large, then how to get it.
-priv fn task_row(tint: bloodtrail.theme.Accent, mut v: ui.View<bloodtrail.Msg>, s: State, t: bloodtrail.route.Task, width: f32) {
+priv fn task_row(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, s: State, t: bloodtrail.route.Task, width: f32) {
     let done = s.progress.done.contains(t.id)
     let ink = if done { bloodtrail.theme.muted() } else { bloodtrail.theme.ink() }
     let muted = bloodtrail.theme.muted()
@@ -445,7 +445,7 @@ priv fn task_height(mut v: ui.View<bloodtrail.Msg>, t: bloodtrail.route.Task, wi
 }
 
 /// The round checkbox Reminders uses.
-priv fn tick(tint: bloodtrail.theme.Accent, mut v: ui.View<bloodtrail.Msg>, done: bool) {
+priv fn tick(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, done: bool) {
     v.system_symbol("tick", bloodtrail.theme.symbol(if done { "checkmark.circle.fill" } else { "circle" }), 20.0, 16.0, ui.FACE_REGULAR, .Color {
         color: if done { bloodtrail.theme.accent_ink(tint) } else { bloodtrail.theme.muted() }
     })
@@ -471,7 +471,7 @@ priv fn note_row(mut v: ui.View<bloodtrail.Msg>, key: str, n: bloodtrail.route.N
     }
 }
 
-priv fn route_steps(tint: bloodtrail.theme.Accent, mut v: ui.View<bloodtrail.Msg>, s: State, i: u64, width: f32) {
+priv fn route_steps(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, s: State, i: u64, width: f32) {
     let z = s.route.zone(i)
     let steps = z.route_tasks()
     if steps.is_empty() { return }

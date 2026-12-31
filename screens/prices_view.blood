@@ -28,7 +28,7 @@ priv fn tone_color(tone: i8) -> ui.Color {
     if tone > 0 { bloodtrail.theme.green() } else if tone < 0 { bloodtrail.theme.red() } else { bloodtrail.theme.muted() }
 }
 
-pub fn draw(tint: bloodtrail.theme.Accent, s: State, mut v: ui.View<bloodtrail.Msg>) {
+pub fn draw(tint: bloodtrail.theme.Tint, s: State, mut v: ui.View<bloodtrail.Msg>) {
     let w = std.num.max(v.width() - PAGE_CHROME_W, 280.0)
     let tall = v.height() >= TALL
     v.key(.Escape, ui.Mods {}, say(.Close))
@@ -45,8 +45,8 @@ pub fn draw(tint: bloodtrail.theme.Accent, s: State, mut v: ui.View<bloodtrail.M
         }
         match s.menu {
             .None => {}
-            .Category => menu(mut v, 0.0, 36.0) { mut v => category_menu(tint, s, mut v) }
-            .League => menu(mut v, std.num.max(w - 266.0, 0.0), 76.0) { mut v => league_menu(tint, s, mut v) }
+            .Category => menu(tint, mut v, 0.0, 36.0) { mut v => category_menu(tint, s, mut v) }
+            .League => menu(tint, mut v, std.num.max(w - 266.0, 0.0), 76.0) { mut v => league_menu(tint, s, mut v) }
         }
     }
 }
@@ -152,7 +152,7 @@ priv fn narrow(w: f32) -> bool { w < 440.0 }
 priv fn spark_w(w: f32) -> f32 { if narrow(w) { 44.0 } else { 72.0 } }
 priv fn value_w(w: f32) -> f32 { if narrow(w) { 64.0 } else { 76.0 } }
 
-priv fn table(tint: bloodtrail.theme.Accent, s: State, w: f32, mut v: ui.View<bloodtrail.Msg>) {
+priv fn table(tint: bloodtrail.theme.Tint, s: State, w: f32, mut v: ui.View<bloodtrail.Msg>) {
     let card = v.style(bloodtrail.theme.card())
     v.col("table", ui.Box { h: .Fill, style: card }) { mut v =>
         header(s, w, mut v)
@@ -216,7 +216,7 @@ priv fn number(mut v: ui.View<bloodtrail.Msg>, key: str, text: str, width: f32, 
     v.text_box(key, text, .Fixed { pt: width }, .Hug, st)
 }
 
-priv fn row(tint: bloodtrail.theme.Accent, l: Line, on: bool, w: f32, mut v: ui.View<bloodtrail.Msg>) {
+priv fn row(tint: bloodtrail.theme.Tint, l: Line, on: bool, w: f32, mut v: ui.View<bloodtrail.Msg>) {
     let two = l.sub.len() > 0
     let st = v.style(ui.Style {
         bg: .Some(if on { bloodtrail.theme.accent(tint) } else { ui.Color.clear() })
@@ -380,10 +380,10 @@ priv fn footer(s: State, mut v: ui.View<bloodtrail.Msg>) {
 // Menus
 
 /// A floating panel at (`x`, `y`) of the page. A click anywhere else closes it.
-priv fn menu(mut v: ui.View<bloodtrail.Msg>, x: f32, y: f32, body: |mut ui.View<bloodtrail.Msg>| -> ()) {
+priv fn menu(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, x: f32, y: f32, body: |mut ui.View<bloodtrail.Msg>| -> ()) {
     let layer = v.style(ui.Style { overlay: true })
     let clear = v.style(ui.Style { bg: .Some(ui.Color.clear()), hover_bg: .Some(ui.Color.clear()), pressed_bg: .Some(ui.Color.clear()) })
-    let panel = v.style(bloodtrail.theme.menu_panel())
+    let panel = v.style(bloodtrail.theme.menu_panel(tint.look))
     v.stack("menu", ui.Box { h: .Fill, style: layer }) { mut v =>
         v.button_box("away", "", .Fill, .Fill, clear, say(.Close))
         v.col("place", ui.Box { h: .Fill, w: .Hug, pad: ui.Insets { left: x, top: y, right: 0.0, bottom: 0.0 } }) { mut v =>
@@ -392,7 +392,7 @@ priv fn menu(mut v: ui.View<bloodtrail.Msg>, x: f32, y: f32, body: |mut ui.View<
     }
 }
 
-priv fn menu_item(tint: bloodtrail.theme.Accent, mut v: ui.View<bloodtrail.Msg>, key: str, label: str, width: f32, on: bool, move msg: Msg) {
+priv fn menu_item(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, key: str, label: str, width: f32, on: bool, move msg: Msg) {
     let st = v.style(ui.Style { bg: .Some(ui.Color.clear()), hover_bg: .Some(bloodtrail.theme.accent(tint)), radius: 7.0, corners: .Squircle, pad: ui.Insets.xy(6.0, 0.0) })
     let ink = v.style(bloodtrail.theme.text(13.0, ui.FACE_REGULAR, bloodtrail.theme.ink()))
     let shown = fit(mut v, label, ui.Font.sized(13.0, ui.FACE_REGULAR), width - 32.0)
@@ -410,7 +410,7 @@ priv fn menu_head(mut v: ui.View<bloodtrail.Msg>, key: str, label: str) {
     v.row(key, ui.Box { h: .Fixed { pt: 22.0 }, align: .Center, pad: ui.Insets.xy(6.0, 0.0) }) { mut v => v.text("t", label, st) }
 }
 
-priv fn category_menu(tint: bloodtrail.theme.Accent, s: State, mut v: ui.View<bloodtrail.Msg>) {
+priv fn category_menu(tint: bloodtrail.theme.Tint, s: State, mut v: ui.View<bloodtrail.Msg>) {
     let each: f32 = 154.0
     v.row("columns", ui.Box { w: .Hug, gap: 6.0 }) { mut v =>
         v.col("exchange", ui.Box { w: .Fixed { pt: each } }) { mut v =>
@@ -433,7 +433,7 @@ priv fn category_menu(tint: bloodtrail.theme.Accent, s: State, mut v: ui.View<bl
     }
 }
 
-priv fn league_menu(tint: bloodtrail.theme.Accent, s: State, mut v: ui.View<bloodtrail.Msg>) {
+priv fn league_menu(tint: bloodtrail.theme.Tint, s: State, mut v: ui.View<bloodtrail.Msg>) {
     let each: f32 = 256.0
     v.col("leagues", ui.Box { w: .Fixed { pt: each } }) { mut v =>
         menu_item(tint, mut v, "follow", "Follow the current league", each, s.pinned is .None, .FollowLeague)
