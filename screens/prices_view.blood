@@ -216,7 +216,6 @@ priv fn row(tint: bloodtrail.theme.Tint, l: Line, on: bool, w: f32, mut v: ui.Vi
     let st = v.style(ui.Style {
         bg: .Some(if on { bloodtrail.theme.accent(tint) } else { ui.Color.clear() })
         hover_bg: .Some(if on { bloodtrail.theme.accent(tint) } else { bloodtrail.theme.hover_bg(tint) })
-        border_w: 1.0, border: .Some(if on { bloodtrail.theme.neon(tint) } else { ui.Color.clear() })
     })
     let white = ui.Color.srgb(255, 255, 255, 1.0)
     let soft = bloodtrail.theme.on_accent_soft(tint)

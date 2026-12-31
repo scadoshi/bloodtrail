@@ -339,8 +339,7 @@ priv fn rail(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, here: 
     let size: f32 = if here { 20.0 } else if done { 16.0 } else { 10.0 }
     let dot = v.style(ui.Style {
         bg: .Some(if here { bloodtrail.theme.accent(tint) } else if done { bloodtrail.theme.lift(tint, 0.18) } else { ui.Color.clear() })
-        radius: size * 0.5, corners: .Capsule, border_w: if here { 1.0 } else if done { 0.0 } else { 1.5 }
-        border: .Some(if here { bloodtrail.theme.neon(tint) } else { bloodtrail.theme.lift(tint, 0.36) })
+        radius: size * 0.5, corners: .Capsule, border_w: if here || done { 0.0 } else { 1.5 }, border: .Some(bloodtrail.theme.lift(tint, 0.36))
     })
     v.col("rail", ui.Box { w: .Fixed { pt: RAIL_W }, h: .Fill, gap: 2.0, align: .Center }) { mut v =>
         v.decorative()

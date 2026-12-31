@@ -98,10 +98,8 @@ pub fn lift(t: Tint, amount: f32) -> ui.Color {
 /// A chart's bars that aren't picked. On white they need more color to tell apart.
 pub fn dim(t: Tint, c: ui.Color) -> ui.Color { c.with_alpha(if t.look == .Light { 0.62 } else { 0.24 }) }
 
-// The blood theme's neon: a thin bright edge on whatever is picked, with a soft halo around it.
+// The blood theme's neon: a red fill on whatever is picked, with a faint halo around it.
 
-/// The edge of something picked that is filled with the accent.
-pub fn neon(t: Tint) -> ui.Color { if t.look == .Blood { accent_ink(t).with_alpha(0.75) } else { ui.Color.clear() } }
 /// How far past the edge the halo reaches, in points, and in how many steps it fades.
 priv const HALO: f32 = 7.0
 priv const HALO_STEPS: u64 = 12
@@ -255,12 +253,12 @@ pub fn flow<Msg>(mut v: ui.View<Msg>, name: str, lo: f32, hi: f32) -> (f32, f32)
 /// How far a bubble draws in at its sides while it is `times` its usual length.
 pub fn squash(times: f32) -> f32 { std.num.clamp<f32>((times - 1.0) * 1.6, 0.0, 3.0) }
 
-/// A bubble's look: a fill with a lit edge, a neon one in the blood theme.
+/// A bubble's look: a fill with a lit edge, or plain red in the blood theme, where the halo is enough.
 pub fn bubble(t: Tint, color: ui.Color, radius: f32) -> ui.Style {
-    let blood = t.look == .Blood
-    let rim = if blood { accent_ink(t).with_alpha(0.55) } else if t.look == .Light { ui.Color.srgb(0, 0, 0, 0.10) } else { ui.Color.srgb(255, 255, 255, 0.07) }
+    if t.look == .Blood { return ui.Style { bg: .Some(accent(t).with_alpha(0.42)), radius, corners: .Rounded } }
+    let rim = if t.look == .Light { ui.Color.srgb(0, 0, 0, 0.10) } else { ui.Color.srgb(255, 255, 255, 0.07) }
     ui.Style {
-        bg: .Some(if blood { accent(t).with_alpha(0.22) } else if t.look == .Light { white() } else { color }), radius, corners: .Rounded
+        bg: .Some(if t.look == .Light { white() } else { color }), radius, corners: .Rounded
         glass: .Surface, border_w: 1.0, border: .Some(rim), glass_rim: .Some(lit_edge())
     }
 }
