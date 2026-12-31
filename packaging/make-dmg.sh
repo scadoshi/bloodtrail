@@ -12,6 +12,11 @@ blood build --target x86_64-apple-macosx15.0 -o "$out/x86_64"
 app="$out/disk/Bloodtrail.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources/data"
 lipo -create "$out/arm64" "$out/x86_64" -output "$app/Contents/MacOS/bloodtrail"
+# macOS gives apps built with an older kit, like the one on GitHub's machines, its old flat window
+# buttons. Say it was built with the current one.
+vtool -set-build-version macos 15.0 27.2 -replace -output "$out/bloodtrail" "$app/Contents/MacOS/bloodtrail"
+mv "$out/bloodtrail" "$app/Contents/MacOS/bloodtrail"
+chmod 755 "$app/Contents/MacOS/bloodtrail"
 cp packaging/Info.plist "$app/Contents/Info.plist"
 cp packaging/icon/bloodtrail.icns LICENSE THIRD_PARTY_NOTICES.txt "$app/Contents/Resources/"
 cp data/*.json "$app/Contents/Resources/data/"
