@@ -1,7 +1,7 @@
 #!/bin/sh
 # Makes bloodtrail.icns and bloodtrail.ico from the three drawings beside it.
 # The small one has heavier lines and no glow, for 32 to 48 pixels.
-# The tiny one is only the B and the red triangle, for 24 and under. Windows gets it at 32 too,
+# The tiny one is bolder still, for 24 and under. Windows gets it at 32 too,
 # because the taskbar shrinks that size.
 # Needs rsvg-convert (librsvg) and magick (ImageMagick).
 set -eu

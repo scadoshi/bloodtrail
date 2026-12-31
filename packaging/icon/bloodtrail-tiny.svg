@@ -2,5 +2,4 @@
 <radialGradient id="t" cx=".5" cy=".5" r=".72"><stop offset="0" stop-color="#A3121F"/><stop offset=".5" stop-color="#4E0A14"/><stop offset="1" stop-color="#17060A"/></radialGradient>
 <filter id="g" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="15"/></filter></defs>
 <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#t)"/>
-<path d="M288 304 L564 304 L668 408 L564 512 L668 616 L564 720 L288 720 L252 684 L252 340 Z M252 512 L564 512" fill="none" stroke="#FFD9D2" stroke-width="100" stroke-linejoin="miter"/>
-<path d="M684 512 L845 351 L845 673 Z" fill="#FF2A3C"/></svg>
+<g fill="none"><g stroke="#FFD9D2" color="#FFD9D2"><g transform="translate(539.6 512)"><path d="M209.8 0 L290.1 -80.3 V80.3 Z" fill="#FF2A3C" stroke="none"/><path d="M-80.3 -310.0 L0 -390.3 L80.3 -310.0 Z" transform="rotate(0)" fill="currentColor" stroke="none"/><path d="M-80.3 -310.0 L0 -390.3 L80.3 -310.0 Z" transform="rotate(180)" fill="currentColor" stroke="none"/><path d="M-80.3 -310.0 L0 -390.3 L80.3 -310.0 Z" transform="rotate(270)" fill="currentColor" stroke="none"/><path d="M-98.6 -238.0 L98.6 -238.0 L222.3 -114.3 L107.9 0.0 L222.3 114.3 L98.6 238.0 L-98.6 238.0 L-238.0 98.6 L-238.0 -98.6 Z M-238.0 0 H107.9" stroke-width="76" stroke-linejoin="miter" stroke-miterlimit="6" stroke-linecap="butt"/></g></g></g></svg>
