@@ -86,6 +86,25 @@ jobs:
           Photo 'desktop-shortcut'
           if ($p.HasExited) { throw "Bloodtrail quit with $($p.ExitCode)" }
           Stop-Process -Id $p.Id
+          # See-through, as a normal window and on top, with and without the keyboard.
+          $save = "$env:APPDATA\Bloodtrail\app.json"
+          foreach ($c in @(0.6, $false), @(0.3, $false), @(0.6, $true), @(0.3, $true)) {
+            Start-Sleep 1
+            $j = Get-Content $save -Raw | ConvertFrom-Json
+            $j | Add-Member opacity $c[0] -Force
+            $j.on_top = $c[1]
+            [IO.File]::WriteAllText($save, ($j | ConvertTo-Json -Depth 20 -Compress))
+            $kind = if ($c[1]) { 'top' } else { 'normal' }
+            $p = Start-Process "$env:LOCALAPPDATA\Programs\Bloodtrail\bloodtrail.exe" -PassThru
+            Start-Sleep 5
+            Photo "opacity-$kind-$($c[0])"
+            $n = Start-Process notepad -PassThru
+            Start-Sleep 3
+            Photo "opacity-$kind-$($c[0])-behind"
+            Stop-Process -Id $n.Id -ErrorAction SilentlyContinue
+            if ($p.HasExited) { throw "Bloodtrail quit with $($p.ExitCode)" }
+            Stop-Process -Id $p.Id
+          }
       - name: Test
         if: always()
         shell: pwsh

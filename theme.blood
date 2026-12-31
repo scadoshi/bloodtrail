@@ -44,34 +44,45 @@ pub fn window_bg(l: Look) -> ui.Color {
         .Blood => ui.Color.srgb(46, 5, 12, 1.0)
     }
 }
-/// The sheet the whole window sits on. With glass on, some of the blurred desktop or game behind
-/// the window comes through.
-pub fn sheet_bg(l: Look, glass: bool) -> ui.Color {
+/// The least solid the window gets, so it can't be lost.
+pub const FAINTEST: f32 = 0.3
+/// How solid the window starts out. macOS blurs what's behind it. Windows doesn't, so there it
+/// starts solid.
+pub fn first_opacity() -> f32 { if bloodtrail.places.on_windows() { 1.0 } else { 0.62 } }
+
+/// The sheet the whole window sits on. Below full `opacity`, some of the desktop or game behind the
+/// window comes through.
+pub fn sheet_bg(l: Look, opacity: f32) -> ui.Color {
+    let glass = opacity < 1.0
+    // Light and Blood lose their color sooner, so less comes through.
+    let tinted = 1.0 - (1.0 - opacity) * 0.79
     match l {
-        .Dark => if glass { ui.Color.srgb(38, 38, 40, 0.62) } else { ui.Color.srgb(52, 52, 54, 1.0) }
-        .Light => if glass { ui.Color.srgb(232, 232, 236, 0.70) } else { ui.Color.srgb(226, 226, 230, 1.0) }
-        .Blood => if glass { ui.Color.srgb(58, 6, 16, 0.70) } else { ui.Color.srgb(70, 9, 21, 1.0) }
+        .Dark => if glass { ui.Color.srgb(38, 38, 40, opacity) } else { ui.Color.srgb(52, 52, 54, 1.0) }
+        .Light => if glass { ui.Color.srgb(232, 232, 236, tinted) } else { ui.Color.srgb(226, 226, 230, 1.0) }
+        .Blood => if glass { ui.Color.srgb(58, 6, 16, tinted) } else { ui.Color.srgb(70, 9, 21, 1.0) }
     }
 }
 /// What the system's own parts of the window follow: its frosted glass, buttons and text cursor.
 pub fn system(l: Look) -> ui.tokens.Theme { if l == .Light { .Light } else { .Dark } }
 /// The edge of a pane or menu: white at `alpha`, or a soft gray line in the light theme.
 fn edge(t: Tint, alpha: f32) -> ui.Color { if t.look == .Light { ui.Color.srgb(0, 0, 0, 0.16) } else { ui.Color.srgb(255, 255, 255, alpha) } }
-/// How much of the pane shows over the glass.
-const PANE_SOLID: f32 = 0.74
+/// How solid the pane is on top of the sheet. Without a blur behind it the pane needs to let more
+/// through to look see-through at all.
+fn pane_solid() -> f32 { if bloodtrail.places.on_windows() { 0.5 } else { 0.74 } }
 /// The pane's color as it looks, solid. With glass on that's a close guess, since a little of the
 /// desktop shows through.
 fn pane_bg(t: Tint) -> ui.Color {
     let bg = window_bg(t.look)
     if !t.glass { return bg }
-    let sheet = sheet_bg(t.look, true)
-    let under = 1.0 - PANE_SOLID
-    ui.Color { r: bg.r * PANE_SOLID + sheet.r * under, g: bg.g * PANE_SOLID + sheet.g * under, b: bg.b * PANE_SOLID + sheet.b * under, a: 1.0 }
+    let sheet = sheet_bg(t.look, 0.99)
+    let over = pane_solid()
+    let under = 1.0 - over
+    ui.Color { r: bg.r * over + sheet.r * under, g: bg.g * over + sheet.g * under, b: bg.b * over + sheet.b * under, a: 1.0 }
 }
 /// The rounded pane that holds a screen, with a lit edge.
 pub fn pane(t: Tint, glass: bool) -> ui.Style {
     ui.Style {
-        bg: .Some(if glass { window_bg(t.look).with_alpha(PANE_SOLID) } else { window_bg(t.look) }), radius: 14.0, corners: .Rounded, clip_children: true
+        bg: .Some(if glass { window_bg(t.look).with_alpha(pane_solid()) } else { window_bg(t.look) }), radius: 14.0, corners: .Rounded, clip_children: true
         glass: .Surface, border_w: 1.0, border: .Some(edge(t, 0.10)), glass_rim: .Some(lit_edge())
     }
 }
