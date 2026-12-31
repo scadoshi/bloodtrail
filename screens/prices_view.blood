@@ -389,10 +389,12 @@ priv fn menu(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, x: f32
 
 priv fn menu_item(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, key: str, label: str, width: f32, on: bool, move msg: Msg) {
     let st = v.style(ui.Style { bg: .Some(ui.Color.clear()), hover_bg: .Some(bloodtrail.theme.accent(tint)), radius: 7.0, corners: .Squircle, pad: ui.Insets.xy(6.0, 0.0) })
-    let ink = v.style(bloodtrail.theme.text(13.0, ui.FACE_REGULAR, bloodtrail.theme.ink(tint)))
+    // White once the accent is behind it.
+    let color = if v.is_hovered(v.scope_id().child(key)) { ui.Color.srgb(255, 255, 255, 1.0) } else { bloodtrail.theme.ink(tint) }
+    let ink = v.style(bloodtrail.theme.text(13.0, ui.FACE_REGULAR, color))
     let shown = fit(mut v, label, ui.Font.sized(13.0, ui.FACE_REGULAR), width - 32.0)
     v.row(key, ui.Box { align: .Center, gap: 5.0, style: st, ..fixed(width, 23.0) }) { mut v =>
-        if on { v.system_symbol("on", bloodtrail.theme.symbol("checkmark"), 12.0, 10.0, ui.FACE_SEMIBOLD, .Color { color: bloodtrail.theme.ink(tint) }) }
+        if on { v.system_symbol("on", bloodtrail.theme.symbol("checkmark"), 12.0, 10.0, ui.FACE_SEMIBOLD, .Color { color }) }
         else { v.spacer("off", .Fixed { pt: 12.0 }, .Fill) }
         v.text("t", shown, ink)
     }

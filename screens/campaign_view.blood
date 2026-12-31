@@ -62,7 +62,7 @@ priv fn more_menu(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, s
             v.col("panel", ui.Box { w: .Fixed { pt: MENU_W }, style: panel }) { mut v =>
                 if s.asking_reset { ask_reset(tint, mut v, s) } else {
                     let st = v.style(ui.Style {
-                        font: ui.Font.sized(13.0, ui.FACE_REGULAR), color: .Some(bloodtrail.theme.ink(tint))
+                        font: ui.Font.sized(13.0, ui.FACE_REGULAR), color: .Some(bloodtrail.theme.ink(tint)), hover_color: .Some(ui.Color.srgb(255, 255, 255, 1.0))
                         bg: .Some(ui.Color.clear()), hover_bg: .Some(bloodtrail.theme.accent(tint)), radius: 7.0, corners: .Squircle, pad: ui.Insets.xy(8.0, 0.0)
                     })
                     v.button_box("reset", "Reset progress...", .Fill, .Fixed { pt: 24.0 }, st, send(.AskReset))
