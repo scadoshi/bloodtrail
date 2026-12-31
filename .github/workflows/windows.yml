@@ -88,7 +88,12 @@ jobs:
           Stop-Process -Id $p.Id
           # See-through, as a normal window and on top, with and without the keyboard.
           $save = "$env:APPDATA\Bloodtrail\app.json"
-          foreach ($c in @(0.6, $false, 3), @(0.6, $false, 4), @(0.3, $true, 3), @(0.3, $true, 4), @(0.6, $true, 4)) {
+          $look = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
+          "Transparency effects were $((Get-ItemProperty $look).EnableTransparency)"
+          Set-ItemProperty $look EnableTransparency 1 -Type DWord
+          Stop-Process -Name explorer -Force
+          Start-Sleep 4
+          foreach ($c in @(0.6, $false, 3), @(0.6, $false, 4), @(0.4, $true, 3), @(0.4, $true, 4), @(0.6, $true, 0), @(0.4, $true, 0)) {
             Start-Sleep 1
             $j = Get-Content $save -Raw | ConvertFrom-Json
             $j | Add-Member opacity $c[0] -Force

@@ -45,7 +45,7 @@ pub fn window_bg(l: Look) -> ui.Color {
     }
 }
 /// The least solid the window gets, so it can't be lost.
-pub const FAINTEST: f32 = 0.3
+pub const FAINTEST: f32 = 0.4
 /// How solid the window starts out. macOS blurs what's behind it. Windows doesn't, so there it
 /// starts solid.
 pub fn first_opacity() -> f32 { if bloodtrail.places.on_windows() { 1.0 } else { 0.62 } }
