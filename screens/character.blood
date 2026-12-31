@@ -45,6 +45,8 @@ pub fn demo() -> State {
 priv const PAGE_MAX: f32 = 760.0
 /// What the sidebar and page padding take from the window's width.
 priv const CHROME_W: f32 = 232.0
+/// A line of the time over a bar.
+priv const TIME_H: f32 = 13.0
 priv const PLOT_H: f32 = 96.0
 /// Characters dropped before this level get no button.
 priv const KEPT_LEVEL: u32 = 5
@@ -121,8 +123,16 @@ priv fn pace(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, l: blo
             let lead = if looked == slow { "Slowest: reaching level" } else { "Reaching level" }
             v.text("note", "$lead ${shown[looked].0} took ${bloodtrail.journal.span(shown[looked].1)}", info)
             let c = bloodtrail.theme.accent_ink(tint)
-            v.row("bars", ui.Box { h: .Fixed { pt: PLOT_H }, gap }) { mut v =>
+            // Each bar has its time over it, hours above minutes. Bars too thin for that only show it
+            // in the line above, when pointed at.
+            let over = ui.Font.aligned(10.0, ui.FACE_TABULAR_MONO, .Center)
+            let timed = v.measure_text("59m", over) <= bar_w + gap
+            let tall: u64 = 0
+            if timed { for x in shown { tall = std.num.max<u64>(tall, bloodtrail.journal.span(x.1).split(" ").len()) } }
+            let room = tall.to_f32() * TIME_H
+            v.row("bars", ui.Box { h: .Fixed { pt: PLOT_H + room }, gap }) { mut v =>
                 for i in 0..n {
+                    let time = v.style(ui.Style { font: over, color: .Some(if i == looked { bloodtrail.theme.ink(tint) } else { bloodtrail.theme.muted(tint) }) })
                     let col = v.style(ui.Style { hover_bg: .Some(bloodtrail.theme.hover_bg(tint)), radius: 3.0 })
                     let bar = v.style(ui.Style {
                         bg: .Some(if i == looked { c } else { bloodtrail.theme.dim(tint, c) })
@@ -130,6 +140,7 @@ priv fn pace(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, l: blo
                     })
                     v.col("l$i", ui.Box { h: .Fill, style: col }) { mut v =>
                         v.spacer("up", .Fill, .Fill)
+                        if timed { for part in bloodtrail.journal.span(shown[i].1).split(" ") { v.text_box(part, part, .Fill, .Fixed { pt: TIME_H }, time) } }
                         v.rect("bar", ui.Box { h: .Fixed { pt: std.num.max<f32>(2.0, shown[i].1.to_f32() / most.to_f32() * PLOT_H) }, style: bar })
                     }
                     v.describe(0, "Level ${shown[i].0}, ${bloodtrail.journal.span(shown[i].1)}")
