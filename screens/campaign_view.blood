@@ -240,7 +240,7 @@ priv fn zone_route(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, 
     let done: u64 = 0
     let buffs: u64 = 0
     let taken: u64 = 0
-    let full: f32 = 12.0
+    let full: f32 = ROUTE_EDGE * 2.0
     for k in 0..n {
         if s.route.zone_done(s.progress, first + k) { done += 1 }
         for p in s.route.zone(first + k).prizes(s.progress) { if p.buff { buffs += 1; if p.got { taken += 1 } } }
@@ -251,8 +251,12 @@ priv fn zone_route(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, 
         v.col("card", ui.Box { style: v.style(bloodtrail.theme.card(tint)) }) { mut v =>
             let h = v.spring("rows", full, motion.SNAP)
             bloodtrail.theme.reveal(mut v, "rows", h, full) { mut v =>
-                v.col("stops", ui.Box { pad: ui.Insets.xy(0.0, 6.0) }) { mut v =>
-                    for k in from..to { stop_row(tint, mut v, s, first + k, k, n, first + k == shown, room) }
+                v.col("stops", ui.Box {}) { mut v =>
+                    for k in from..to {
+                        let top = if k == from { ROUTE_EDGE } else { 0.0 }
+                        let bottom = if k + 1 == to { ROUTE_EDGE } else { 0.0 }
+                        stop_row(tint, mut v, s, first + k, k, n, first + k == shown, room, top, bottom)
+                    }
                 }
             }
             if n > FOLDED {
@@ -270,6 +274,8 @@ priv fn zone_route(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, 
 
 priv const ROUTE_PAD: f32 = 12.0
 priv const RAIL_W: f32 = 20.0
+/// Extra room in the first and last rows. It's part of the row, so a highlight reaches the card's edge.
+priv const ROUTE_EDGE: f32 = 6.0
 /// The zone's name line, and one line of rewards.
 priv const NAME_H: f32 = 28.0
 priv const PRIZE_H: f32 = 18.0
@@ -294,7 +300,7 @@ priv fn stop_height(lines: Vec<Vec<bloodtrail.route.Prize>>) -> f32 {
 }
 
 /// One zone on the line: its dot, its name, and everything to get there.
-priv fn stop_row(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, s: State, i: u64, k: u64, n: u64, shown: bool, room: f32) {
+priv fn stop_row(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, s: State, i: u64, k: u64, n: u64, shown: bool, room: f32, top: f32, bottom: f32) {
     let z = s.route.zone(i)
     let here = i == s.progress.cur
     let passed = i < s.progress.cur
@@ -307,9 +313,9 @@ priv fn stop_row(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, s:
         bg: .Some(if shown { bloodtrail.theme.here(tint) } else { ui.Color.clear() }), hover_bg: .Some(if shown { bloodtrail.theme.fill_strong(tint) } else { bloodtrail.theme.hover_bg(tint) })
         fade_enter: true, pad: ui.Insets.xy(ROUTE_PAD, 0.0)
     })
-    v.row_ix(i, ui.Box { h: .Fixed { pt: stop_height(lines) }, gap: 10.0, style: st }) { mut v =>
-        rail(tint, mut v, here, passed, done, k > 0, k + 1 < n)
-        v.col("text", ui.Box {}) { mut v =>
+    v.row_ix(i, ui.Box { h: .Fixed { pt: top + stop_height(lines) + bottom }, gap: 10.0, style: st }) { mut v =>
+        rail(tint, mut v, here, passed, done, k > 0, k + 1 < n, top)
+        v.col("text", ui.Box { pad: ui.Insets { top } }) { mut v =>
             v.row("name", ui.Box { h: .Fixed { pt: NAME_H }, gap: 8.0, align: .Center }) { mut v =>
                 let quiet = lines.is_empty() && !here && !shown
                 v.text("t", z.name, styled(mut v, 13.0, if here || shown { ui.FACE_SEMIBOLD } else { ui.FACE_REGULAR }, if quiet { muted } else { bloodtrail.theme.ink(tint) }))
@@ -330,7 +336,7 @@ priv fn stop_row(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, s:
 }
 
 /// The line beside a zone, colored as far as the player has come, with the zone's dot on it.
-priv fn rail(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, here: bool, passed: bool, done: bool, above: bool, below: bool) {
+priv fn rail(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, here: bool, passed: bool, done: bool, above: bool, below: bool, top: f32) {
     let blue = bloodtrail.theme.accent_ink(tint)
     let walked = v.style(ui.Style { bg: .Some(blue.with_alpha(0.55)) })
     let ahead = v.style(ui.Style { bg: .Some(bloodtrail.theme.lift(tint, 0.20)) })
@@ -342,7 +348,7 @@ priv fn rail(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, here: 
     })
     v.col("rail", ui.Box { w: .Fixed { pt: RAIL_W }, h: .Fill, gap: 2.0, align: .Center }) { mut v =>
         v.decorative()
-        v.rect("up", ui.Box { w: .Fixed { pt: 2.0 }, h: .Fixed { pt: (NAME_H - size) * 0.5 - 2.0 }, style: if !above { clear } else if here || passed { walked } else { ahead } })
+        v.rect("up", ui.Box { w: .Fixed { pt: 2.0 }, h: .Fixed { pt: top + (NAME_H - size) * 0.5 - 2.0 }, style: if !above { clear } else if here || passed { walked } else { ahead } })
         v.stack("mark", ui.Box { w: .Fixed { pt: size }, h: .Fixed { pt: size } }) { mut v =>
         if here { bloodtrail.theme.halo(tint, mut v, size, size, 0.7) }
         v.row("dot", ui.Box { h: .Fill, align: .Center, justify: .Center, style: dot }) { mut v =>
