@@ -530,8 +530,12 @@ fn live(net: bloodtrail.ninja_fetch.Net, trial: Option<Trial>) needs { std.sys.C
             let _ = r.with_window(win) { mut w => if !w.set_glass(theme.window_look(look.1, win == .Float)) && look.1 { s.no_glass = true } }
             glassy = .Some(look)
         }
-        let down = scrolled(mut r, win)
-        if down != s.scrolled { s.scrolled = down; r.invalidate(win) }
+        // An open sheet or menu covers the page, so it can't be read, and it can't scroll either.
+        let prices_menu = match s.prices.menu { .None => false, _ => true }
+        if !s.styling && !s.campaign.menu_open && !prices_menu {
+            let down = scrolled(mut r, win)
+            if down != s.scrolled { s.scrolled = down; r.invalidate(win) }
+        }
         if s.poll_due {
             s.poll_due = false
             if follow(mut tail, mut s) { r.invalidate_all() }
