@@ -15,6 +15,7 @@ lipo -create "$out/arm64" "$out/x86_64" -output "$app/Contents/MacOS/bloodtrail"
 cp packaging/Info.plist "$app/Contents/Info.plist"
 cp packaging/icon/bloodtrail.icns LICENSE THIRD_PARTY_NOTICES.txt "$app/Contents/Resources/"
 cp data/*.json "$app/Contents/Resources/data/"
+cp packaging/update.sh "$app/Contents/Resources/"
 codesign --force --sign - "$app"
 # Dragging one onto the other installs it.
 ln -s /Applications "$out/disk/Applications"

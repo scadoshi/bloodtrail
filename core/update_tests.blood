@@ -1,0 +1,58 @@
+namespace bloodtrail.update_tests
+
+test "versions compare as numbers" {
+    assert bloodtrail.update.newer("0.1.10", "0.1.9") && bloodtrail.update.newer("1.0.0", "0.9.9")
+    assert !bloodtrail.update.newer("0.1.2", "0.1.2") && !bloodtrail.update.newer("0.1.1", "0.1.2")
+    assert !bloodtrail.update.newer("nonsense", "0.1.2") && !bloodtrail.update.newer("1.0", "0.1.2") && !bloodtrail.update.newer("", "")
+}
+
+const SUM: str = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+fn answer(url: str, digest: str) -> str {
+    "{\"tag_name\":\"v0.2.0\",\"assets\":[{\"name\":\"other.txt\"},{\"name\":\"Bloodtrail.dmg\",\"digest\":\"$digest\",\"browser_download_url\":\"$url\"}]}"
+}
+
+test "only a checkable installer from our own releases counts" {
+    let good = "https://github.com/scadoshi/bloodtrail/releases/download/v0.2.0/Bloodtrail.dmg"
+    let .Some(r) = bloodtrail.update.read_release(answer(good, "sha256:$SUM"), "Bloodtrail.dmg") else { assert false; return }
+    assert r.version == "0.2.0" && r.url == good && r.sha256 == SUM
+    assert bloodtrail.update.read_release(answer("https://example.com/Bloodtrail.dmg", "sha256:$SUM"), "Bloodtrail.dmg").is_none()
+    assert bloodtrail.update.read_release(answer(good, ""), "Bloodtrail.dmg").is_none()
+    assert bloodtrail.update.read_release(answer(good, "sha256:$SUM"), "Bloodtrail-Setup.exe").is_none()
+    assert bloodtrail.update.read_release("nope", "Bloodtrail.dmg").is_none()
+}
+
+test "the checksum is SHA-256" {
+    assert bloodtrail.sha256.hex(std.bytes.of_str("abc")) == SUM
+    // Around where the padding needs another block.
+    let known: Vec<(u64, str)> = [(0, "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"), (55, "9f4390f8d30c2dd92ec9f095b65e2b9ae9b0a925a5258e241c9f1e910f734318"), (56, "b35439a4ac6f0948b6d6f9e3c6af0f5f590ce20f1bde7090ef7970686ec6738a"), (64, "ffe054fe7ae0cb6dc65c3af9b61d5209f439851db43d0ba5997337df154668eb"), (1000, "41edece42d63e8d9bf515a9ba6932e1c20cbc9f5a5d134645adb5db1b9737ea3")]
+    for (n, sum) in known {
+        let data: Vec<u8> = []
+        for _ in 0..n { data.push(97) }
+        assert bloodtrail.sha256.hex(data) == sum
+    }
+}
+
+test "an app that can't be replaced where it is says so" {
+    assert bloodtrail.update.app_folder("/Applications/Bloodtrail.app/Contents/MacOS/bloodtrail") == .Some("/Applications/Bloodtrail.app")
+    assert bloodtrail.update.app_folder("/Volumes/Bloodtrail/Bloodtrail.app/Contents/MacOS/bloodtrail").is_none()
+    assert bloodtrail.update.app_folder("/private/var/folders/x/AppTranslocation/y/d/Bloodtrail.app/Contents/MacOS/bloodtrail").is_none()
+    assert bloodtrail.update.app_folder("/tmp/out/bloodtrail").is_none()
+}
+
+test "every place that names the version agrees" {
+    provide { std.sys.Host } {
+        let v = bloodtrail.update.VERSION
+        assert (std.sys.Fs.read_text("package.blood") catch { _ => "" }).contains("version: \"$v\"")
+        assert (std.sys.Fs.read_text("packaging/Info.plist") catch { _ => "" }).contains("<key>CFBundleShortVersionString</key><string>$v</string>")
+        assert (std.sys.Fs.read_text("packaging/windows.iss") catch { _ => "" }).contains("AppVersion=$v")
+    }
+}
+
+test "a failed update offers the download page" {
+    let r = bloodtrail.update.Release { version: "0.2.0", url: "", sha256: "" }
+    let s = bloodtrail.update.State { phase: .Ready, found: .Some(r) }
+    assert bloodtrail.update.note(s) == "Update to 0.2.0"
+    s.tried = "0.2.0"
+    assert bloodtrail.update.note(s) == "Get 0.2.0"
+    assert bloodtrail.update.note(bloodtrail.update.State {}) == ""
+}

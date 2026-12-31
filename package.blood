@@ -1,6 +1,6 @@
 Package {
     name: "bloodtrail"
-    version: "0.1.2"
+    version: "0.1.3"
     entry: "bloodtrail.main"
     windows: Windows { icon: "packaging/icon/bloodtrail.ico", product: "Bloodtrail", description: "Bloodtrail" }
     ffi: Ffi {

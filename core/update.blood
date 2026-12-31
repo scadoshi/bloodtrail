@@ -1,0 +1,208 @@
+/// Finds a newer Bloodtrail on GitHub, downloads its installer and hands over to it.
+///
+/// A worker thread asks GitHub, so the window never waits. Nothing is installed until the player
+/// clicks the update.
+namespace bloodtrail.update
+
+/// This build's version. A test keeps it the same as the ones in `package.blood` and `packaging`.
+pub const VERSION: str = "0.1.3"
+pub const PAGE: str = "https://github.com/scadoshi/bloodtrail/releases/latest"
+priv const LATEST: str = "https://api.github.com/repos/scadoshi/bloodtrail/releases/latest"
+/// Installers come from here and nowhere else.
+priv const FILES: str = "https://github.com/scadoshi/bloodtrail/releases/download/"
+priv const AGENT: str = "Bloodtrail/0.1"
+priv const BIGGEST: u64 = 64 * 1024 * 1024
+/// How often to look while the app is open.
+priv const EVERY_MS: u64 = 6 * 3600 * 1000
+
+@derive(std.Eq, std.Show)
+pub struct Release { version: str, url: str, sha256: str }
+
+pub enum Ask { Look, Fetch { r: Release } }
+pub enum Reply { Newest { r: Option<Release> }, File { r: Release, bytes: Vec<u8> }, Failed }
+
+pub enum Phase { Idle, Ready, Busy, Failed }
+
+pub struct State {
+    pub phase: Phase = .Idle
+    pub found: Option<Release> = .None
+    /// The version this copy counts as; tests pretend it's older.
+    pub version: str = VERSION
+    /// The version a click last tried to install. If it's still on offer, it didn't take.
+    pub tried: str = ""
+    pub wanted: bool = false
+    pub next_ms: u64 = 0
+}
+
+pub enum Msg { Click }
+
+pub fn update(mut s: State, move msg: Msg) { match move msg { .Click => if s.found.is_some() { s.wanted = true } } }
+
+/// What the sidebar says, or "" while there's nothing to say.
+pub fn note(s: State) -> str {
+    let .Some(r) = s.found else { return "" }
+    match s.phase {
+        .Idle => ""
+        .Ready => if s.tried == r.version { "Get ${r.version}" } else { "Update to ${r.version}" }
+        .Busy => "Updating…"
+        .Failed => "Try update again"
+    }
+}
+
+/// Whether version `a` is newer than `b`. Anything that isn't three numbers is never newer.
+pub fn newer(a: str, b: str) -> bool {
+    let .Some(x) = parts(a) else { return false }
+    let .Some(y) = parts(b) else { return false }
+    for i in 0..3u64 { if x[i] != y[i] { return x[i] > y[i] } }
+    false
+}
+
+priv fn parts(v: str) -> Option<Vec<u64>> {
+    let out: Vec<u64> = []
+    for p in v.split(".") { out.push(std.num.parse_u64(p) catch { _ => return .None }) }
+    if out.len() == 3 { .Some(out) } else { .None }
+}
+
+/// The release in GitHub's answer, with this system's installer. `.None` when it has none that can
+/// be checked.
+pub fn read_release(json: str, installer: str) -> Option<Release> {
+    let root = std.json.Value.parse(json) catch { _ => return .None }
+    let tag = text(root, "tag_name")
+    if !tag.starts_with("v") { return .None }
+    let version = tag[1..tag.len()].clone()
+    let .Some(assets) = root.get_view("assets") else { return .None }
+    for i in 0..assets.len() {
+        let a = assets.at(i) catch { _ => return .None }
+        if text(a, "name") != installer { continue }
+        let url = text(a, "browser_download_url")
+        let digest = text(a, "digest")
+        if url != "$FILES$tag/$installer" || !digest.starts_with("sha256:") || digest.len() != 71 { return .None }
+        return .Some(Release { version, url, sha256: digest[7..71].clone() })
+    }
+    .None
+}
+
+priv fn text(v: std.json.Value, key: str) -> str {
+    let .Some(x) = v.get_view(key) else { return "" }
+    x.as_str() ?? ""
+}
+
+pub fn installer() -> str { if bloodtrail.places.on_windows() { "Bloodtrail-Setup.exe" } else { "Bloodtrail.dmg" } }
+
+/// The UI thread's end of the line to the worker.
+pub struct Net { asks: view std.sync.Channel<Ask>, replies: view std.sync.Channel<Reply> }
+
+/// Runs `body` with a worker beside it, then stops the worker.
+@inline
+pub fn with_worker(body: |Net| -> ()) needs { http.Client, std.tasks.Tasks } {
+    let asks = std.sync.Channel.new<Ask>(2)
+    defer std.sync.Channel.release(move asks)
+    let replies = std.sync.Channel.new<Reply>(2)
+    defer std.sync.Channel.release(move replies)
+    scope {
+        let worker = fork { serve(asks, replies) }
+        body(Net { asks, replies })
+        std.sync.Channel.close(asks)
+        std.sync.Channel.close(replies)
+        worker.cancel()
+    }
+}
+
+priv fn serve(asks: std.sync.Channel<Ask>, replies: std.sync.Channel<Reply>) needs { http.Client, std.tasks.Tasks } {
+    while true {
+        let a = asks.recv() catch { std.sync.ChannelClosed {} => return }
+        if replies.send(answer(move a)).is_err() { return }
+    }
+}
+
+priv fn answer(move a: Ask) -> Reply needs { http.Client } {
+    match move a {
+        .Look => {
+            let body = get(LATEST, 1024 * 1024) catch { _ => return .Failed }
+            .Newest { r: read_release(std.text.from_utf8(body) catch { _ => return .Failed }, installer()) }
+        }
+        .Fetch { r } => {
+            let bytes = get(r.url, BIGGEST) catch { _ => return .Failed }
+            if bloodtrail.sha256.hex(bytes) != r.sha256 { return .Failed }
+            .File { r, bytes }
+        }
+    }
+}
+
+priv fn get(url: str, most: u64) -> Vec<u8> needs { http.Client } fails { http.ClientError, http.InvalidHeader } {
+    let req = http.ClientRequest.get(url)
+        .with_timeout(http.ClientTimeout { connect_ms: 8_000, headers_ms: 15_000, total_ms: 180_000, idle_ms: 15_000 })
+        .with_max_response_bytes(most)
+        .with_header("User-Agent", AGENT)?
+    let resp = http.execute_with_redirects(req, http.RedirectConfig {})?
+    if resp.status != 200 { return [] }
+    resp.body.clone()
+}
+
+/// What the main loop should do next.
+pub enum Next { Wait, Page, Install { r: Release, bytes: Vec<u8> } }
+
+/// Asks when it's time, and takes in answers.
+pub fn pump(mut s: State, net: Net, now: u64) -> (bool, Next) {
+    let changed = false
+    if now >= s.next_ms && !(s.phase is .Busy) {
+        s.next_ms = now + EVERY_MS
+        let _ = net.asks.try_send(.Look)
+    }
+    if s.wanted {
+        s.wanted = false
+        if s.found is .Some(r) && !(s.phase is .Busy) {
+            if r.version == s.tried { return (true, .Page) }
+            if net.asks.try_send(.Fetch { r: r.clone() }).is_ok() { s.phase = .Busy }
+            changed = true
+        }
+    }
+    if net.replies.try_recv().ok() is .Some(reply) {
+        match move reply {
+            .Newest { r } => if r is .Some(x) && newer(x.version, s.version) { s.found = .Some(x.clone()); s.phase = .Ready; changed = true }
+            .Failed => if s.phase is .Busy { s.phase = .Failed; changed = true }
+            .File { r, bytes } => { return (true, .Install { r, bytes }) }
+        }
+    }
+    (changed, .Wait)
+}
+
+/// The `.app` this runs from, or `.None` when it can't be replaced where it is: opened straight from
+/// the disk image, or from the place macOS runs downloads it doesn't trust yet.
+pub fn app_folder(exe: str) -> Option<str> {
+    let at = exe.find(".app/Contents/MacOS/") catch { NotFound => return .None }
+    if exe.starts_with("/Volumes/") || exe.contains("/AppTranslocation/") { return .None }
+    .Some(exe[0..at + 4].clone())
+}
+
+/// Saves the installer and starts it. Bloodtrail has to quit right after, so it can be replaced.
+/// False means nothing was started.
+pub fn install(dir: str, bytes: Vec<u8>) -> bool needs { std.sys.Fs, std.sys.Process } {
+    let folder = "$dir/update"
+    let file = "$folder/${installer()}"
+    let exe = std.sys.Process.self_path() catch { _ => return false }
+    let argv: Vec<str> = if bloodtrail.places.on_windows() {
+        [file.replace("/", "\\"), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/REOPEN=1"]
+    } else {
+        let .Some(app) = app_folder(exe) else { return false }
+        ["/bin/sh", "$app/Contents/Resources/update.sh", "${std.sys.Process.pid()}", file.clone(), app]
+    }
+    std.sys.Fs.make_dir_all(folder) catch { _ => return false }
+    // The script goes with the app it replaces, so it runs from a copy.
+    if !bloodtrail.places.on_windows() {
+        let script = std.sys.Fs.read(argv[1]) catch { _ => return false }
+        std.sys.Fs.write("$folder/update.sh", script) catch { _ => return false }
+        argv[1] = "$folder/update.sh"
+    }
+    std.sys.Fs.write(file, bytes) catch { _ => return false }
+    let how = std.sys.SpawnOptions { stdin: .Null, stdout: .Null, stderr: .Null, own_group: true, reset_sigpipe: true, detached: true }
+    let child = std.sys.spawn_io(std.sys.argv_command(argv), how) catch { _ => return false }
+    match move child.detach() {
+        .Ok(_) => true
+        .Err(e) => {
+            let std.sys.IoDetachError { child: left, .. } = e
+            left.abort()
+            false
+        }
+    }
+}

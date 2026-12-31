@@ -22,6 +22,7 @@ pub enum Msg {
     PickAccent { accent: bloodtrail.theme.Accent }
     PickLook { look: bloodtrail.theme.Look }
     SetOpacity { to: f32 }
+    Update { msg: bloodtrail.update.Msg }
     Timer { msg: bloodtrail.timer.Msg }
     Search { msg: bloodtrail.search.Msg }
     Prices { msg: bloodtrail.prices.Msg }
@@ -65,6 +66,7 @@ pub struct State {
     pub timer: bloodtrail.timer.State = bloodtrail.timer.State {}
     pub search: bloodtrail.search.State = bloodtrail.search.State {}
     pub prices: bloodtrail.prices.State = bloodtrail.prices.State {}
+    pub update: bloodtrail.update.State = bloodtrail.update.State {}
 }
 
 fn demo(screen: Screen) -> State {
@@ -350,6 +352,15 @@ pub fn draw(_w: Win, s: State, mut v: ui.View<Msg>) {
             v.space()
             let foot = v.style(ui.Style { hover_bg: .Some(theme.hover_bg(t)), bg: .Some(ui.Color.clear()), radius: 14.0, corners: .Capsule, pad: ui.Insets.xy(6.0, 6.0) })
             let small = v.style(theme.text(12.0, ui.FACE_REGULAR, quiet))
+            let news = bloodtrail.update.note(s.update)
+            if !news.is_empty() {
+                let fresh = v.style(theme.text(12.0, ui.FACE_SEMIBOLD, theme.accent_ink(t)))
+                v.row("update", ui.Box { gap: 8.0, align: .Center, style: foot }) { mut v =>
+                    v.system_symbol("i", theme.symbol("arrow.down.circle.fill"), 18.0, 12.0, ui.FACE_MEDIUM, .Color { color: theme.accent_ink(t) })
+                    v.text("t", news, fresh)
+                }
+                v.on_click(.Update { msg: .Click })
+            }
             v.row("style", ui.Box { gap: 8.0, align: .Center, style: foot }) { mut v =>
                 v.system_symbol("i", theme.symbol("paintpalette.fill"), 18.0, 12.0, ui.FACE_MEDIUM, .Color { color: quiet })
                 v.text("t", "Appearance", small)
@@ -406,6 +417,7 @@ pub fn update(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
         .PickAccent { accent } => match s.look { .Dark => s.accent = accent, .Light => s.light_accent = accent, .Blood => s.blood_accent = accent }
         .PickLook { look } => s.look = look
         .SetOpacity { to } => s.opacity = std.num.clamp<f32>(to, theme.FAINTEST, 1.0)
+        .Update { msg } => bloodtrail.update.update(mut s.update, move msg)
         .Character { msg } => bloodtrail.character.update(mut s.character, move msg)
         .Experience { msg } => bloodtrail.experience.update(mut s.experience, move msg, mut cmds)
         .Timer { msg } => bloodtrail.timer.update(mut s.timer, move msg, mut cmds)
@@ -435,7 +447,7 @@ pub fn shell(s: State, mut sh: ui.app.Shell<Win, Msg>) {
 
 /// What Bloodtrail itself remembers between launches.
 @derive(std.Json)
-struct Saved { who: bloodtrail.who.Roster, seen: str, on_top: bool = false, accent: str = "Blue", look: str = "Dark", light_accent: str = "Blue", blood_accent: str = "Red", glass: bool = true, opacity: f32 = 0.0, log_at: str = "" }
+struct Saved { who: bloodtrail.who.Roster, seen: str, on_top: bool = false, accent: str = "Blue", look: str = "Dark", light_accent: str = "Blue", blood_accent: str = "Red", glass: bool = true, opacity: f32 = 0.0, tried: str = "", log_at: str = "" }
 
 /// Hands one log event to every screen. Party members' level-ups stop here.
 pub fn deliver(mut s: State, e: bloodtrail.log.Event, catchup: bool) needs { std.sys.Clock } {
@@ -483,7 +495,7 @@ fn saved_parts(s: State) -> Vec<(str, str)> {
         ("journal.json", bloodtrail.journal.to_json(s.character.journal)),
         ("prices.json", bloodtrail.prices.to_json(s.prices)),
         ("timer.json", bloodtrail.timer.to_json(s.timer)),
-        ("app.json", std.json.encode(Saved { who: s.who.clone(), seen: s.seen.clone(), on_top: s.on_top, accent: s.accent.title(), look: s.look.title(), light_accent: s.light_accent.title(), blood_accent: s.blood_accent.title(), glass: s.opacity < 1.0, opacity: s.opacity, log_at: s.log_at.clone() })),
+        ("app.json", std.json.encode(Saved { who: s.who.clone(), seen: s.seen.clone(), on_top: s.on_top, accent: s.accent.title(), look: s.look.title(), light_accent: s.light_accent.title(), blood_accent: s.blood_accent.title(), glass: s.opacity < 1.0, opacity: s.opacity, tried: s.update.tried.clone(), log_at: s.log_at.clone() })),
     ]
 }
 
@@ -505,6 +517,7 @@ fn restore_all(mut s: State, dir: str) needs { std.sys.Fs } {
     // Up to 0.1.2 this was a switch.
     s.opacity = if app.opacity > 0.0 { std.num.clamp<f32>(app.opacity, theme.FAINTEST, 1.0) } else if app.glass { theme.first_opacity() } else { 1.0 }
     s.log_at = app.log_at.clone()
+    s.update.tried = app.tried.clone()
 }
 
 /// A saved file's text, or "" when there is none yet; every `restore` ignores "".
@@ -528,7 +541,7 @@ fn wall_ms() -> u64 needs { std.sys.Clock } { (std.sys.Clock.wall().ns / 1_000_0
 /// A run without a window, for checking the whole loop: how long, where to save, which log.
 struct Trial { ms: u64, dir: str, log: str, shot: str }
 
-fn live(net: bloodtrail.ninja_fetch.Net, trial: Option<Trial>) needs { Backing, std.sys.Clock, desktop.Host, std.sys.Env, std.sys.Fs, std.sys.Process, ui.WindowHost } {
+fn live(net: bloodtrail.ninja_fetch.Net, news: bloodtrail.update.Net, trial: Option<Trial>, pretend: str) needs { Backing, std.sys.Clock, desktop.Host, std.sys.Env, std.sys.Fs, std.sys.Process, ui.WindowHost } {
     let r = if trial.is_some() { ui.app.Runner.open_headless<Win, Msg>() } else { ui.app.Runner.open<Win, Msg>() }
     defer r.close()
     let s = State {}
@@ -543,6 +556,7 @@ fn live(net: bloodtrail.ninja_fetch.Net, trial: Option<Trial>) needs { Backing, 
         for old in bloodtrail.places.old_support_dirs() { bloodtrail.places.bring_saves(old, dir) }
     }
     restore_all(mut s, dir)
+    if !pretend.is_empty() { s.update.version = pretend.clone(); s.update.tried = "" }
     let last = saved_parts(s)
     let tail = bloodtrail.log.Tail { path: if s.log_at.is_empty() { log.clone() } else { s.log_at.clone() } }
     let looks: u64 = 0
@@ -586,6 +600,22 @@ fn live(net: bloodtrail.ninja_fetch.Net, trial: Option<Trial>) needs { Backing, 
             save_changed(s, dir, mut last)
         }
         if bloodtrail.prices.pump(mut s.prices, net, wall_ms(), s.visible && s.screen == .Prices) { r.invalidate_all() }
+        if trial is .None {
+            let (redraw, next) = bloodtrail.update.pump(mut s.update, news, wall_ms())
+            if redraw { r.invalidate_all() }
+            if !pretend.is_empty() && s.update.phase is .Ready { s.update.wanted = true }
+            match move next {
+                .Wait => {}
+                .Page => desktop.open_url(bloodtrail.update.PAGE) catch { _ => {} }
+                .Install { r: release, bytes } => {
+                    s.update.tried = release.version.clone()
+                    if bloodtrail.update.install(dir, bytes) { break }
+                    // It can't be replaced from here, so the next click opens the download page.
+                    s.update.phase = .Ready
+                    r.invalidate_all()
+                }
+            }
+        }
         if s.prices.open_url is .Some(url) {
             let to = url.clone()
             s.prices.open_url = .None
@@ -741,11 +771,13 @@ pub fn main() -> u8 {
         let trial: Option<Trial> = if args.len() == 5 && args[0] == "--trial" {
             .Some(Trial { ms: std.num.parse_u64(args[1]) catch { _ => 5000 }, dir: args[2].clone(), log: args[3].clone(), shot: args[4].clone() })
         } else { .None }
+        // --update-from VERSION: updates at once, as a copy that old would.
+        let pretend = if args.len() == 2 && args[0] == "--update-from" { args[1].clone() } else { "" }
         provide {
             std.tasks.PoolTasks, crypto.awslc.Sys, crypto.awslc.Live, tls.awslc.Sys, tls.awslc.Live
             http.DnsLookup, http.ClientFetch(http.ClientFetchConfig.default()), desktop.Host.Live
         } {
-            bloodtrail.ninja_fetch.with_worker { net => live(net, trial) }
+            bloodtrail.update.with_worker { news => bloodtrail.ninja_fetch.with_worker { net => live(net, news, trial, pretend) } }
         }
         0
     }

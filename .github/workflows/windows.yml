@@ -88,23 +88,44 @@ jobs:
           Stop-Process -Id $p.Id
           # See-through, as a normal window and on top, with and without the keyboard.
           $save = "$env:APPDATA\Bloodtrail\app.json"
-          foreach ($c in @(0.6, $false), @(0.3, $false), @(0.6, $true), @(0.3, $true)) {
+          foreach ($c in @(0.6, $false, 3), @(0.6, $false, 4), @(0.3, $true, 3), @(0.3, $true, 4), @(0.6, $true, 4)) {
             Start-Sleep 1
             $j = Get-Content $save -Raw | ConvertFrom-Json
             $j | Add-Member opacity $c[0] -Force
             $j.on_top = $c[1]
             [IO.File]::WriteAllText($save, ($j | ConvertTo-Json -Depth 20 -Compress))
+            $env:BLOODTRAIL_BLUR = $c[2]
             $kind = if ($c[1]) { 'top' } else { 'normal' }
             $p = Start-Process "$env:LOCALAPPDATA\Programs\Bloodtrail\bloodtrail.exe" -PassThru
-            Start-Sleep 5
-            Photo "opacity-$kind-$($c[0])"
+            Start-Sleep 4
+            Photo "blur$($c[2])-$kind-$($c[0])"
             $n = Start-Process notepad -PassThru
-            Start-Sleep 3
-            Photo "opacity-$kind-$($c[0])-behind"
+            Start-Sleep 2
+            Photo "blur$($c[2])-$kind-$($c[0])-behind"
             Stop-Process -Id $n.Id -ErrorAction SilentlyContinue
             if ($p.HasExited) { throw "Bloodtrail quit with $($p.ExitCode)" }
             Stop-Process -Id $p.Id
           }
+      - name: Update itself
+        shell: pwsh
+        run: |
+          $dir = "$env:LOCALAPPDATA\Programs\Bloodtrail"
+          function Installed { (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{7B0C3C52-5E0B-4B53-9C0E-6E3B7A1D4F20}_is1').DisplayVersion }
+          "Installed $(Installed)"
+          # The newest public release, fetched, checked and installed by the app itself.
+          $latest = (Invoke-RestMethod https://api.github.com/repos/scadoshi/bloodtrail/releases/latest).tag_name.TrimStart('v')
+          $p = Start-Process "$dir\bloodtrail.exe" -ArgumentList '--update-from', '0.0.1' -PassThru
+          if (-not $p.WaitForExit(60000)) { throw 'It never quit to update' }
+          foreach ($i in 1..30) { Start-Sleep 1; if ((Installed) -eq $latest) { break } }
+          "Updated itself to $(Installed)"
+          if ((Installed) -ne $latest) { throw 'It did not update' }
+          Start-Sleep 3
+          # This build's installer, the way the app starts it. It has to open the app afterward.
+          Get-Process bloodtrail -ErrorAction SilentlyContinue | Stop-Process
+          Start-Process out\Bloodtrail-Setup.exe -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/REOPEN=1'
+          foreach ($i in 1..30) { Start-Sleep 1; if (Get-Process bloodtrail -ErrorAction SilentlyContinue) { break } }
+          "Reopened as $(Installed)"
+          Get-Process bloodtrail | Stop-Process
       - name: Test
         if: always()
         shell: pwsh

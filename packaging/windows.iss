@@ -2,7 +2,7 @@
 [Setup]
 AppId={{7B0C3C52-5E0B-4B53-9C0E-6E3B7A1D4F20}
 AppName=Bloodtrail
-AppVersion=0.1.2
+AppVersion=0.1.3
 AppPublisher=scadoshi
 AppPublisherURL=https://github.com/scadoshi/bloodtrail
 DefaultDirName={localappdata}\Programs\Bloodtrail
@@ -29,3 +29,11 @@ Name: "{userprograms}\Bloodtrail"; Filename: "{app}\bloodtrail.exe"
 
 [Run]
 Filename: "{app}\bloodtrail.exe"; Description: "Open Bloodtrail"; Flags: nowait postinstall skipifsilent
+; Bloodtrail updating itself: open the new one.
+Filename: "{app}\bloodtrail.exe"; Flags: nowait; Check: Reopen
+
+[Code]
+function Reopen: Boolean;
+begin
+  Result := ExpandConstant('{param:REOPEN|0}') = '1';
+end;
