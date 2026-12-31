@@ -1,4 +1,4 @@
-/// Waystone: a Path of Exile 2 companion for the Mac.
+/// Waystone: a Path of Exile 2 companion.
 namespace waystone
 
 @derive(Copy, Eq, Show)
@@ -17,6 +17,7 @@ pub enum Msg {
     Campaign { msg: waystone.campaign.Msg }
     Character { msg: waystone.character.Msg }
     Experience { msg: waystone.experience.Msg }
+    ChooseLog
     ToggleStyling
     PickAccent { accent: waystone.theme.Accent }
     ToggleGlass
@@ -41,6 +42,14 @@ pub struct State {
     /// Set by `Poll`; the main loop reads the log, since callbacks can't do IO.
     pub poll_due: bool = false
     pub log_found: bool = false
+    /// Looked for the log and didn't find it.
+    pub log_missing: bool = false
+    /// Set by `ChooseLog`; the main loop opens the file picker.
+    pub choosing_log: bool = false
+    /// The log the player pointed to, or "" to look in the usual places.
+    pub log_at: str = ""
+    /// This system can't draw the glass.
+    pub no_glass: bool = false
     pub who: waystone.who.Roster = waystone.who.Roster {}
     /// Stamp of the newest log line used. On launch only newer lines are replayed, so a zone the
     /// player set by hand stays put.
@@ -108,7 +117,7 @@ priv fn sidebar_row(mut v: ui.View<Msg>, s: Screen, on: bool, note: str, quiet: 
     })
     let label = v.style(theme.text(13.0, if on { ui.FACE_MEDIUM } else { ui.FACE_REGULAR }, if on { ui.Color.srgb(255, 255, 255, 1.0) } else { theme.ink() }))
     v.row(s.title(), ui.Box { h: .Fixed { pt: ROW_H }, gap: 8.0, align: .Center, style: st }) { mut v =>
-        v.system_symbol("i", s.symbol(), TILE, 11.0, ui.FACE_MEDIUM, .Color { color: if on { ui.Color.srgb(255, 255, 255, 1.0) } else { quiet } })
+        v.system_symbol("i", theme.symbol(s.symbol()), TILE, 11.0, ui.FACE_MEDIUM, .Color { color: if on { ui.Color.srgb(255, 255, 255, 1.0) } else { quiet } })
         v.text("t", s.title(), label)
         if !note.is_empty() {
             v.space()
@@ -118,13 +127,32 @@ priv fn sidebar_row(mut v: ui.View<Msg>, s: Screen, on: bool, note: str, quiet: 
     v.on_click(.Go { screen: s })
 }
 
+/// Says that the log can't be found, and what to do about it.
+priv fn no_log(mut v: ui.View<Msg>) {
+    let card = v.style(ui.Style { pad: ui.Insets.xy(14.0, 11.0), ..theme.card() })
+    let button = v.style(ui.Style {
+        bg: .Some(theme.lift(0.12)), hover_bg: .Some(theme.lift(0.18)), radius: 14.0, corners: .Capsule, pad: ui.Insets.xy(12.0, 0.0)
+    })
+    v.row("no_log", ui.Box { gap: 10.0, align: .Center, style: card }) { mut v =>
+        v.system_symbol("i", theme.symbol("exclamationmark.triangle.fill"), 18.0, 13.0, ui.FACE_MEDIUM, .Color { color: theme.orange() })
+        v.col("text", ui.Box { gap: 2.0 }) { mut v =>
+            v.text("t", "Can't find the game's log", v.style(theme.text(13.0, ui.FACE_SEMIBOLD, theme.ink())))
+            v.text("how", "Start Path of Exile 2 once, or choose its Client.txt.", v.style(theme.text(12.0, ui.FACE_REGULAR, theme.muted())))
+        }
+        v.row("choose", ui.Box { w: .Hug, h: .Fixed { pt: 28.0 }, align: .Center, style: button }) { mut v =>
+            v.text("t", "Choose", v.style(theme.text(12.0, ui.FACE_MEDIUM, theme.ink())))
+        }
+        v.on_click(.ChooseLog)
+    }
+}
+
 /// The XP share shown beside Experience, or "" until both levels are known.
 fn xp_note(s: State) -> str {
     if waystone.experience.pill(s.experience) is .Some(p) { "${p.percent}%" } else { "" }
 }
 
 /// Whether the window is glass right now.
-pub fn see_through(s: State) -> bool { s.glass && !s.less_glass }
+pub fn see_through(s: State) -> bool { !s.no_glass && s.glass && !s.less_glass }
 
 priv const SWATCH: f32 = 22.0
 
@@ -191,6 +219,7 @@ priv fn styling(mut v: ui.View<Msg>, s: State) {
                 }
                 v.on_click(.ToggleGlass)
                 v.describe_switch(see_through(s))
+                if s.no_glass { v.text("cant", "This version of Windows can't show it.", small) }
                 if s.less_glass { v.text("why", "Off because Reduce transparency is on in macOS.", small) }
             }
         }
@@ -245,12 +274,12 @@ pub fn draw(_w: Win, s: State, mut v: ui.View<Msg>) {
             let foot = v.style(ui.Style { hover_bg: .Some(theme.hover_bg()), bg: .Some(ui.Color.clear()), radius: 14.0, corners: .Capsule, pad: ui.Insets.xy(6.0, 6.0) })
             let small = v.style(theme.text(12.0, ui.FACE_REGULAR, quiet))
             v.row("style", ui.Box { gap: 8.0, align: .Center, style: foot }) { mut v =>
-                v.system_symbol("i", "paintpalette.fill", 18.0, 12.0, ui.FACE_MEDIUM, .Color { color: quiet })
+                v.system_symbol("i", theme.symbol("paintpalette.fill"), 18.0, 12.0, ui.FACE_MEDIUM, .Color { color: quiet })
                 v.text("t", "Appearance", small)
             }
             v.on_click(.ToggleStyling)
             v.row("ontop", ui.Box { gap: 8.0, align: .Center, style: foot }) { mut v =>
-                v.system_symbol("i", "pin.fill", 18.0, 12.0, ui.FACE_MEDIUM, .Color { color: if s.on_top { theme.accent_ink(s.accent) } else { quiet } })
+                v.system_symbol("i", theme.symbol("pin.fill"), 18.0, 12.0, ui.FACE_MEDIUM, .Color { color: if s.on_top { theme.accent_ink(s.accent) } else { quiet } })
                 v.text("t", if s.on_top { "On top of game" } else { "Keep on top" }, small)
             }
             v.on_click(.ToggleOnTop)
@@ -260,10 +289,11 @@ pub fn draw(_w: Win, s: State, mut v: ui.View<Msg>) {
             // Keyed by screen, so a new one fades in.
             v.col(s.screen.title(), ui.Box { h: .Fill, gap: 16.0, style: arrive }) { mut v =>
                 v.row("title", ui.Box { gap: 7.0, align: .Center }) { mut v =>
-                    v.system_symbol("i", s.screen.symbol(), 16.0, 12.0, ui.FACE_MEDIUM, .Color { color: theme.accent_ink(s.accent) })
+                    v.system_symbol("i", theme.symbol(s.screen.symbol()), 16.0, 12.0, ui.FACE_MEDIUM, .Color { color: theme.accent_ink(s.accent) })
                     v.text("t", s.screen.title(), h1)
                     v.describe_heading()
                 }
+                if s.log_missing && !(s.screen is .Search | .Prices) { no_log(mut v) }
                 match s.screen {
                     .Campaign => waystone.campaign.draw(s.accent, s.campaign, mut v)
                     .Character => waystone.character.draw(s.accent, s.character, mut v)
@@ -288,6 +318,7 @@ pub fn update(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
         .ToggleOnTop => s.on_top = !s.on_top
         .Quit => cmds.quit()
         .Campaign { msg } => waystone.campaign.update(mut s.campaign, move msg, mut cmds)
+        .ChooseLog => s.choosing_log = true
         .ToggleStyling => s.styling = !s.styling
         .PickAccent { accent } => s.accent = accent
         .ToggleGlass => s.glass = !s.glass
@@ -319,7 +350,7 @@ pub fn shell(s: State, mut sh: ui.app.Shell<Win, Msg>) {
 
 /// What Waystone itself remembers between launches.
 @derive(std.Json)
-struct Saved { who: waystone.who.Roster, seen: str, on_top: bool = false, accent: str = "Blue", glass: bool = true }
+struct Saved { who: waystone.who.Roster, seen: str, on_top: bool = false, accent: str = "Blue", glass: bool = true, log_at: str = "" }
 
 /// Hands one log event to every screen. Party members' level-ups stop here.
 pub fn deliver(mut s: State, e: waystone.log.Event, catchup: bool) needs { std.sys.Clock } {
@@ -341,24 +372,6 @@ fn fan_out(mut s: State, e: waystone.log.Event, catchup: bool) needs { std.sys.C
     waystone.campaign.on_log(mut s.campaign, e, false)
     waystone.experience.on_log(mut s.experience, e, catchup)
     waystone.timer.on_log(mut s.timer, e, catchup)
-}
-
-fn log_path() -> str needs { std.sys.Env } {
-    let home = std.sys.Env.var("HOME") ?? ""
-    "$home/Library/Application Support/Path of Exile 2/Cache/Logs/Client.txt"
-}
-
-/// Bundled JSON: inside Waystone.app, or `data/` when run from the project folder.
-fn data_dir() -> str needs { std.sys.Process } {
-    let exe = std.sys.Process.self_path() catch { _ => return "data" }
-    let at = exe.find("/MacOS/") catch { NotFound => return "data" }
-    "${exe[0..at]}/Resources/data"
-}
-
-/// Where Waystone keeps its own settings and progress.
-fn support_dir() -> str needs { std.sys.Env } {
-    let home = std.sys.Env.var("HOME") ?? ""
-    "$home/Library/Application Support/Waystone"
 }
 
 /// Writes through a temporary file, so a crash can't leave half a file behind.
@@ -385,7 +398,7 @@ fn saved_parts(s: State) -> Vec<(str, str)> {
         ("journal.json", waystone.journal.to_json(s.character.journal)),
         ("prices.json", waystone.prices.to_json(s.prices)),
         ("timer.json", waystone.timer.to_json(s.timer)),
-        ("app.json", std.json.encode(Saved { who: s.who.clone(), seen: s.seen.clone(), on_top: s.on_top, accent: s.accent.title(), glass: s.glass })),
+        ("app.json", std.json.encode(Saved { who: s.who.clone(), seen: s.seen.clone(), on_top: s.on_top, accent: s.accent.title(), glass: s.glass, log_at: s.log_at.clone() })),
     ]
 }
 
@@ -402,6 +415,7 @@ fn restore_all(mut s: State, dir: str) needs { std.sys.Fs } {
     s.on_top = app.on_top
     s.accent = theme.accent_named(app.accent)
     s.glass = app.glass
+    s.log_at = app.log_at.clone()
 }
 
 /// A saved file's text, or "" when there is none yet; every `restore` ignores "".
@@ -429,16 +443,17 @@ fn live(net: waystone.ninja_fetch.Net, trial: Option<Trial>) needs { std.sys.Clo
     let r = if trial.is_some() { ui.app.Runner.open_headless<Win, Msg>() } else { ui.app.Runner.open<Win, Msg>() }
     defer r.close()
     let s = State {}
-    let dir = if trial is .Some(t) { t.dir.clone() } else { support_dir() }
-    let log = if trial is .Some(t) { t.log.clone() } else { log_path() }
+    let dir = if trial is .Some(t) { t.dir.clone() } else { waystone.places.support_dir() }
+    let log = if trial is .Some(t) { t.log.clone() } else { waystone.places.find_log() }
     let end_ms = if trial is .Some(t) { wall_ms() + t.ms } else { 0 }
     if trial.is_some() { s.screen = .Prices }
     s.less_motion = wants("reduceMotion")
     s.less_glass = wants("reduceTransparency")
-    let _ = load_data(mut s, data_dir())
+    let _ = load_data(mut s, waystone.places.data_dir())
     restore_all(mut s, dir)
     let last = saved_parts(s)
-    let tail = waystone.log.Tail { path: log }
+    let tail = waystone.log.Tail { path: if s.log_at.is_empty() { log.clone() } else { s.log_at.clone() } }
+    let looks: u64 = 0
     let hooked: Option<Win> = .None
     let glassy: Option<(Win, bool)> = .None
     waystone.timer.tick(mut s.timer, wall_ms())
@@ -454,12 +469,16 @@ fn live(net: waystone.ninja_fetch.Net, trial: Option<Trial>) needs { std.sys.Clo
         }
         let look = (win, see_through(s))
         if glassy != .Some(look) && r.is_open(win) {
-            let _ = r.with_window(win) { mut w => let _ = w.set_glass(theme.window_look(look.1, win == .Float)) }
+            let _ = r.with_window(win) { mut w => if !w.set_glass(theme.window_look(look.1, win == .Float)) && look.1 { s.no_glass = true } }
             glassy = .Some(look)
         }
         if s.poll_due {
             s.poll_due = false
             if follow(mut tail, mut s) { r.invalidate_all() }
+            if s.log_missing == s.log_found { s.log_missing = !s.log_found; r.invalidate_all() }
+            // The game may be installed, or first started, while Waystone is open.
+            looks += 1
+            if !s.log_found && s.log_at.is_empty() && trial is .None && looks % 25 == 0 { tail.path = waystone.places.find_log() }
             save_changed(s, dir, mut last)
         }
         if waystone.prices.pump(mut s.prices, net, wall_ms(), s.visible && s.screen == .Prices) { r.invalidate_all() }
@@ -467,6 +486,17 @@ fn live(net: waystone.ninja_fetch.Net, trial: Option<Trial>) needs { std.sys.Clo
             let to = url.clone()
             s.prices.open_url = .None
             ui.desktop.open_url(to) catch { _ => {} }
+        }
+        if s.choosing_log {
+            s.choosing_log = false
+            let ask = ui.desktop.OpenFileOptions { title: .Some("Choose Path of Exile 2's Client.txt"), allowed_extensions: ["txt"] }
+            let picked = (ui.desktop.open_files(ask) catch { _ => .None }) ?? []
+            if !picked.is_empty() {
+                s.log_at = picked[0].clone()
+                s.log_found = false
+                tail = waystone.log.Tail { path: s.log_at.clone() }
+                s.poll_due = true
+            }
         }
         if s.search.copied is .Some(text) {
             let out = text.clone()
@@ -488,6 +518,7 @@ fn live(net: waystone.ninja_fetch.Net, trial: Option<Trial>) needs { std.sys.Clo
 
 /// Whether a macOS Accessibility setting is on. Read once, when Waystone opens.
 fn wants(setting: str) -> bool needs { std.sys.Process } {
+    if waystone.places.on_windows() { return false }
     let out = std.sys.Process.run(std.sys.argv_command(["/usr/bin/defaults", "read", "com.apple.universalaccess", setting.clone()])) catch { _ => return false }
     out.stdout.starts_with("1")
 }
@@ -495,8 +526,12 @@ fn wants(setting: str) -> bool needs { std.sys.Process } {
 const HOTKEY_TOGGLE: u32 = 1
 
 fn hotkeys(mut w: ui.Window) needs { ui.WindowHost } {
-    let mods = ui.Mods { ctrl: true, shift: true }
-    let _ = w.register_hotkey(HOTKEY_TOGGLE, 49, mods)
+    // Ctrl+Shift+Space. Windows numbers keys its own way, and there Ctrl arrives as `cmd`.
+    if waystone.places.on_windows() {
+        let _ = w.register_hotkey(HOTKEY_TOGGLE, 32, ui.Mods { cmd: true, shift: true })
+    } else {
+        let _ = w.register_hotkey(HOTKEY_TOGGLE, 49, ui.Mods { ctrl: true, shift: true })
+    }
 }
 
 /// Reads new log lines into the screens. Returns whether anything changed.
@@ -523,7 +558,7 @@ fn follow(mut tail: waystone.log.Tail, mut s: State) -> bool needs { std.sys.Clo
 
 /// `--probe-log`: reads the real log once and prints totals, never names.
 fn probe() -> u8 needs { std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
-    let (_t, all) = waystone.log.open(log_path(), true) catch { _ => return 1 }
+    let (_t, all) = waystone.log.open(waystone.places.find_log(), true) catch { _ => return 1 }
     let areas: u64 = 0
     let zones: u64 = 0
     let levels: u64 = 0
@@ -537,7 +572,7 @@ fn probe() -> u8 needs { std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Process
         }
     }
     let s = State {}
-    let bad = load_data(mut s, data_dir())
+    let bad = load_data(mut s, waystone.places.data_dir())
     for e in all { deliver(mut s, e, true) }
     let stop = s.campaign.route.zone(s.campaign.progress.cur).name.clone()
     let j = waystone.journal.Journal {}
@@ -549,7 +584,7 @@ fn probe() -> u8 needs { std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Process
     std.sys.Stdio.write_out("journal: ${j.lives.len()} characters, ${j.friends.len()} others, $size bytes, sure ${j.sure}\n") catch { _ => return 1 }
     let mine = match s.who.current() { .Some(c) => "${c.class} ${c.level}", .None => "nobody" }
     std.sys.Stdio.write_out("replayed: at $stop, player $mine, area level ${s.experience.area_level}, in town ${s.experience.resting}, failed loads ${bad.len()}\n") catch { _ => return 1 }
-    std.sys.Stdio.write_out("data ${data_dir()}\nareas $areas, zones $zones, level-ups $levels, last level $last\n") catch { _ => return 1 }
+    std.sys.Stdio.write_out("data ${waystone.places.data_dir()}\nareas $areas, zones $zones, level-ups $levels, last level $last\n") catch { _ => return 1 }
     0
 }
 

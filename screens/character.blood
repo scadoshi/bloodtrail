@@ -218,63 +218,59 @@ priv fn passives(mut v: ui.View<waystone.Msg>, l: waystone.journal.Life) {
 }
 
 /// A button per character, the latest first.
-priv fn people(tint: waystone.theme.Accent, mut v: ui.View<waystone.Msg>, s: State, showing: str, body_w: f32) {
+priv fn people(mut v: ui.View<waystone.Msg>, s: State, showing: str, body_w: f32) {
     let shown: Vec<waystone.journal.Life> = []
     for l in s.journal.lives { if l.level >= KEPT_LEVEL || l.name == showing { shown.push(l.clone()) } }
     let n = shown.len()
     if n < 2 { return }
-    // Where each name goes, newest first, so the bubble knows where to flow.
-    let spots: Vec<Spot> = []
-    let x: f32 = 0.0
-    let y: f32 = 0.0
+    // One track with a sliding bubble, like the app's other pickers. Every choice is as wide as the
+    // widest needs, and a long list takes more rows of the same track.
+    let font = ui.Font.sized(12.0, ui.FACE_SEMIBOLD)
+    let widest: f32 = 0.0
     let at: u64 = 0
     for k in 0..n {
         let l = shown[n - 1 - k].clone()
-        let label = "${l.class} ${l.level}"
-        let w = v.measure_text(label, ui.Font.sized(13.0, ui.FACE_REGULAR)) + 22.0
-        if x > 0.0 && x + w > body_w { x = 0.0; y += CHIP_H + CHIP_GAP }
+        widest = std.num.max(widest, v.measure_text("${l.class} ${l.level}", font) + 28.0)
         if l.name == showing { at = k }
-        spots.push(Spot { name: l.name.clone(), label, x, y, w })
-        x += w + CHIP_GAP
     }
-    let on = spots[at].clone()
-    let (lo, hi) = waystone.theme.flow(mut v, "who", on.x, on.x + on.w)
-    let (top, bottom) = waystone.theme.flow(mut v, "who row", on.y, on.y + CHIP_H)
-    let inset = waystone.theme.squash((hi - lo) / on.w)
-    let mark = v.style(waystone.theme.bubble(waystone.theme.accent(tint), CHIP_H * 0.5 - inset))
-    let plain = v.style(ui.Style { bg: .Some(waystone.theme.lift(0.13)), radius: CHIP_H * 0.5, corners: .Capsule })
-    v.stack("people", ui.Box { h: .Fixed { pt: y + CHIP_H } }) { mut v =>
-        for p in spots { place(mut v, "under ${p.name}", p.x, p.y, p.w, CHIP_H, plain) }
-        place(mut v, "mark", std.num.max<f32>(lo, 0.0), top + inset, hi - std.num.max<f32>(lo, 0.0), bottom - top - inset * 2.0, mark)
-        for p in spots {
-            let chosen = p.name == showing
-            let st = v.style(ui.Style {
-                font: ui.Font.aligned(13.0, ui.FACE_REGULAR, .Center)
-                color: .Some(if chosen { ui.Color.srgb(255, 255, 255, 1.0) } else { waystone.theme.ink() })
-                bg: .Some(ui.Color.clear()), hover_bg: .Some(if chosen { ui.Color.clear() } else { waystone.theme.lift(0.06) })
-                radius: CHIP_H * 0.5, corners: .Capsule
-            })
-            v.col(p.name, ui.Box { w: .Hug, h: .Hug, pad: ui.Insets { left: p.x, top: p.y, right: 0.0, bottom: 0.0 } }) { mut v =>
-                v.button_box("pick", p.label, .Fixed { pt: p.w }, .Fixed { pt: CHIP_H }, st, .Character { msg: .Show { name: p.name.clone() } })
-                v.describe(if chosen { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")
-            }
+    let inner = body_w - 4.0
+    let per = std.num.clamp<u64>((inner / widest).to_u64(), 1, n)
+    let each = std.num.min(widest, inner / per.to_f32())
+    let rows = (n + per - 1) / per
+    let left = (at % per).to_f32() * each
+    let top = (at / per).to_f32() * CHOICE_H
+    let (a, b) = waystone.theme.flow(mut v, "who", left, left + each)
+    let (c, d) = waystone.theme.flow(mut v, "who row", top, top + CHOICE_H)
+    let lo = std.num.max<f32>(a, 0.0)
+    let hi = std.num.min<f32>(b, each * per.to_f32())
+    let up = std.num.max<f32>(c, 0.0)
+    let down = std.num.min<f32>(d, CHOICE_H * rows.to_f32())
+    let inset = waystone.theme.squash((hi - lo) / each)
+    let track = v.style(ui.Style { bg: .Some(ui.Color.srgb(255, 255, 255, 0.03)), radius: 14.0, corners: .Rounded, pad: ui.Insets.all(2.0) })
+    let mark = v.style(waystone.theme.bubble(ui.Color.srgb(255, 255, 255, 0.09), CHOICE_H * 0.5 - inset))
+    v.stack("people", ui.Box { w: .Fixed { pt: each * per.to_f32() + 4.0 }, h: .Fixed { pt: rows.to_f32() * CHOICE_H + 4.0 }, style: track }) { mut v =>
+        v.col("rail", ui.Box { h: .Fill, pad: ui.Insets { left: lo, top: up + inset, right: 0.0, bottom: 0.0 } }) { mut v =>
+            v.decorative()
+            v.rect("thumb", ui.Box { w: .Fixed { pt: hi - lo }, h: .Fixed { pt: down - up - inset * 2.0 }, style: mark })
         }
+        v.col("choices", ui.Box { h: .Fill }) { mut v => for r in 0..rows {
+            v.row_ix(r, ui.Box { h: .Fixed { pt: CHOICE_H } }) { mut v => for k in r * per..std.num.min((r + 1) * per, n) {
+                let l = shown[n - 1 - k].clone()
+                let on = k == at
+                let st = v.style(ui.Style {
+                    font: ui.Font.aligned(12.0, if on { ui.FACE_SEMIBOLD } else { ui.FACE_REGULAR }, .Center)
+                    color: .Some(waystone.theme.ink())
+                    bg: .Some(ui.Color.clear()), hover_bg: .Some(if on { ui.Color.clear() } else { ui.Color.srgb(255, 255, 255, 0.03) })
+                    radius: 14.0, corners: .Capsule, pad: ui.Insets.xy(2.0, 0.0)
+                })
+                v.button_box(l.name, "${l.class} ${l.level}", .Fixed { pt: each }, .Fill, st, .Character { msg: .Show { name: l.name.clone() } })
+                v.describe(if on { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")
+            } }
+        } }
     }
 }
 
-priv const CHIP_H: f32 = 26.0
-priv const CHIP_GAP: f32 = 6.0
-
-/// Where one character's name sits among the others.
-priv struct Spot { name: str, label: str, x: f32, y: f32, w: f32 }
-
-/// A plain shape at a set place in a stack.
-priv fn place(mut v: ui.View<waystone.Msg>, key: str, x: f32, y: f32, w: f32, h: f32, st: ui.StyleId) {
-    v.col(key, ui.Box { w: .Hug, h: .Hug, pad: ui.Insets { left: x, top: y, right: 0.0, bottom: 0.0 } }) { mut v =>
-        v.decorative()
-        v.rect("shape", ui.Box { w: .Fixed { pt: w }, h: .Fixed { pt: h }, style: st })
-    }
-}
+priv const CHOICE_H: f32 = 24.0
 
 pub fn draw(tint: waystone.theme.Accent, s: State, mut v: ui.View<waystone.Msg>) {
     let body_w = std.num.min<f32>(v.width() - CHROME_W, PAGE_MAX)
@@ -286,7 +282,7 @@ pub fn draw(tint: waystone.theme.Accent, s: State, mut v: ui.View<waystone.Msg>)
                 v.text("empty", "Nothing yet. This fills in from the game's log once your character gains a level.", dim)
                 return
             }
-            people(tint, mut v, s, l.name, body_w)
+            people(mut v, s, l.name, body_w)
             v.col("of ${l.name}", ui.Box { gap: 20.0, style: v.style(waystone.theme.fading(ui.Style {})) }) { mut v =>
                 hero(mut v, l)
                 pace(tint, mut v, l, body_w)

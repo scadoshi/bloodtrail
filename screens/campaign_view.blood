@@ -4,8 +4,8 @@ namespace waystone.campaign
 /// main.blood's sidebar and page padding; what's left is this screen's width.
 priv const CHROME_W: f32 = 184.0 + 48.0
 priv const PAD: f32 = 14.0
-/// Rows on show while the zone list is folded.
-priv const FOLDED: u64 = 3
+/// Zones on show while the route is folded.
+priv const FOLDED: u64 = 5
 
 priv fn send(move m: Msg) -> waystone.Msg { waystone.Msg.Campaign { msg: move m } }
 
@@ -19,7 +19,7 @@ priv fn styled(mut v: ui.View<waystone.Msg>, size: f32, face: u8, ink: ui.Color)
 }
 
 priv fn symbol(mut v: ui.View<waystone.Msg>, key: str, name: str, size: f32, ink: ui.Color) {
-    v.system_symbol(key, name, size + 5.0, size, ui.FACE_MEDIUM, .Color { color: ink })
+    v.system_symbol(key, waystone.theme.symbol(name), size + 5.0, size, ui.FACE_MEDIUM, .Color { color: ink })
 }
 
 pub fn draw(tint: waystone.theme.Accent, s: State, mut v: ui.View<waystone.Msg>) {
@@ -38,7 +38,7 @@ pub fn draw(tint: waystone.theme.Accent, s: State, mut v: ui.View<waystone.Msg>)
                 v.scroll("campaign", ui.Box { h: .Fill, gap: 20.0, style: body }) { mut v =>
                     if s.shown() is .Some(i) {
                         hero(tint, mut v, s, i, width)
-                        zone_list(tint, mut v, s, i, width)
+                        zone_route(tint, mut v, s, i, width)
                         power_ups(tint, mut v, s, i, width)
                         route_steps(tint, mut v, s, i, width)
                         tips(mut v, s, i, width)
@@ -230,55 +230,143 @@ priv fn hairline(mut v: ui.View<waystone.Msg>, key: str, inset: f32) {
     }
 }
 
-priv fn zone_list(tint: waystone.theme.Accent, mut v: ui.View<waystone.Msg>, s: State, shown: u64, width: f32) {
+/// The act as one line of zones, top to bottom, with what each one gives.
+priv fn zone_route(tint: waystone.theme.Accent, mut v: ui.View<waystone.Msg>, s: State, shown: u64, width: f32) {
     let act = s.route.acts[s.act].clone()
     let first = s.route.first_of(s.act) ?? 0
     let n = act.zones.len()
-    let cur = s.progress.cur
-    // Folded, the list sits around the current zone, or starts the act when the player is elsewhere.
+    let room = width - 2.0 - ROUTE_PAD * 2.0 - RAIL_W - 10.0
+    // Folded, the route starts one zone before the one on show.
     let from: u64 = 0
     let to = n
     if !s.zones_open && n > FOLDED {
-        if cur > first && cur < first + n { from = std.num.min(cur - first - 1, n - FOLDED) }
-        // A zone previewed from elsewhere, such as the Next row, comes into view.
-        if shown < first + from || shown >= first + from + FOLDED {
-            from = std.num.min(if shown > first { shown - first - 1 } else { 0 }, n - FOLDED)
-        }
+        if shown > first && shown < first + n { from = std.num.min(shown - first - 1, n - FOLDED) }
         to = from + FOLDED
     }
     let done: u64 = 0
-    for k in 0..n { if s.route.zone_done(s.progress, first + k) { done += 1 } }
+    let buffs: u64 = 0
+    let taken: u64 = 0
+    let full: f32 = 12.0
+    for k in 0..n {
+        if s.route.zone_done(s.progress, first + k) { done += 1 }
+        for p in s.route.zone(first + k).prizes(s.progress) { if p.buff { buffs += 1; if p.got { taken += 1 } } }
+        if k >= from && k < to { full += stop_height(prize_lines(mut v, s, first + k, room)) }
+    }
     v.col("zones${s.act}", ui.Box { gap: 8.0, style: v.style(waystone.theme.fading(ui.Style {})) }) { mut v =>
-        heading(mut v, "${act.label} zones", "$done of $n done")
-        let buffs = act.buffs()
-        if !buffs.is_empty() {
-            let list = std.text.join(buffs, ", ")
-            v.row("buffs", ui.Box { pad: ui.Insets.xy(2.0, 0.0) }) { mut v =>
-                rich(mut v, "t", "Permanent buffs: $list", width - 4.0, Rich { size: 12.0, ink: waystone.theme.muted(), strong: waystone.theme.ink(), line: 16.0 })
-            }
-        }
+        heading(mut v, "${act.label} route", if buffs == 0 { "$done of $n zones" } else { "$done of $n zones, $taken of $buffs permanent buffs" })
         v.col("card", ui.Box { style: v.style(waystone.theme.card()) }) { mut v =>
-            // Each row is 32 points and a line.
-            let full = (to - from).to_f32() * 33.0 - 1.0
             let h = v.spring("rows", full, motion.SNAP)
             waystone.theme.reveal(mut v, "rows", h, full) { mut v =>
-                for k in from..to {
-                    if k > from { hairline(mut v, "h$k", 42.0) }
-                    zone_row(tint, mut v, s, first + k, k, first + k == shown)
+                v.col("stops", ui.Box { pad: ui.Insets.xy(0.0, 6.0) }) { mut v =>
+                    for k in from..to { stop_row(tint, mut v, s, first + k, k, n, first + k == shown, room) }
                 }
             }
             if n > FOLDED {
                 hairline(mut v, "hall", 0.0)
-                let st = v.style(ui.Style { hover_bg: .Some(waystone.theme.hover_bg()), pad: ui.Insets.xy(PAD, 0.0) })
-                v.row("all", ui.Box { h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center, style: st }) { mut v =>
-                    slot(mut v, "i", 20.0, if s.zones_open { "chevron.up" } else { "chevron.down" }, 10.0, waystone.theme.muted())
+                let st = v.style(ui.Style { hover_bg: .Some(waystone.theme.hover_bg()), pad: ui.Insets.xy(ROUTE_PAD, 0.0) })
+                v.row("all", ui.Box { h: .Fixed { pt: 32.0 }, gap: 10.0, align: .Center, style: st }) { mut v =>
+                    slot(mut v, "i", RAIL_W, if s.zones_open { "chevron.up" } else { "chevron.down" }, 10.0, waystone.theme.muted())
                     v.text("t", if s.zones_open { "Show fewer" } else { "Show all $n zones" }, styled(mut v, 12.0, ui.FACE_REGULAR, waystone.theme.muted()))
                 }
                 v.on_click(send(.ToggleZones))
             }
         }
-        let key_h = v.spring("legend", if s.zones_open { LEGEND_H } else { 0.0 }, motion.SNAP)
-        waystone.theme.reveal(mut v, "key", key_h, LEGEND_H) { mut v => legend(mut v) }
+    }
+}
+
+priv const ROUTE_PAD: f32 = 12.0
+priv const RAIL_W: f32 = 20.0
+/// The zone's name line, and one line of rewards.
+priv const NAME_H: f32 = 28.0
+priv const PRIZE_H: f32 = 18.0
+
+/// A zone's rewards, broken into lines that fit `room`.
+priv fn prize_lines(mut v: ui.View<waystone.Msg>, s: State, i: u64, room: f32) -> Vec<Vec<waystone.route.Prize>> {
+    let out: Vec<Vec<waystone.route.Prize>> = []
+    let used: f32 = 0.0
+    for p in s.route.zone(i).prizes(s.progress) {
+        let w = v.measure_text(p.text, prize_font(p.buff)) + PRIZE_MARK + 12.0
+        if out.is_empty() || used + w > room { out.push([]); used = 0.0 }
+        used += w
+        let last = out.len() - 1
+        out[last].push(p.clone())
+    }
+    out
+}
+
+/// Zones with nothing to pick up take one short line.
+priv fn stop_height(lines: Vec<Vec<waystone.route.Prize>>) -> f32 {
+    if lines.is_empty() { NAME_H } else { NAME_H + lines.len().to_f32() * PRIZE_H + 5.0 }
+}
+
+/// One zone on the line: its dot, its name, and everything to get there.
+priv fn stop_row(tint: waystone.theme.Accent, mut v: ui.View<waystone.Msg>, s: State, i: u64, k: u64, n: u64, shown: bool, room: f32) {
+    let z = s.route.zone(i)
+    let here = i == s.progress.cur
+    let passed = i < s.progress.cur
+    let done = !here && s.route.zone_done(s.progress, i)
+    let lines = prize_lines(mut v, s, i, room)
+    let muted = waystone.theme.muted()
+    let small = styled(mut v, 11.0, ui.FACE_REGULAR, muted)
+    let great = if s.route.guide[i] is .Some(g) { g.great } else { false }
+    let st = v.style(ui.Style {
+        bg: .Some(if shown { fill() } else { ui.Color.clear() }), hover_bg: .Some(if shown { fill_strong() } else { waystone.theme.hover_bg() })
+        fade_enter: true, pad: ui.Insets.xy(ROUTE_PAD, 0.0)
+    })
+    v.row_ix(i, ui.Box { h: .Fixed { pt: stop_height(lines) }, gap: 10.0, style: st }) { mut v =>
+        rail(tint, mut v, here, passed, done, k > 0, k + 1 < n)
+        v.col("text", ui.Box {}) { mut v =>
+            v.row("name", ui.Box { h: .Fixed { pt: NAME_H }, gap: 8.0, align: .Center }) { mut v =>
+                let quiet = lines.is_empty() && !here && !shown
+                v.text("t", z.name, styled(mut v, 13.0, if here || shown { ui.FACE_SEMIBOLD } else { ui.FACE_REGULAR }, if quiet { muted } else { waystone.theme.ink() }))
+                if z.has_tag("town") { v.text("town", "Town", small) } else if z.has_tag("waypoint") { v.text("way", "Waypoint", small) }
+                if great { v.text("xp", "Great XP", styled(mut v, 11.0, ui.FACE_REGULAR, waystone.theme.orange())) }
+                v.space()
+                if !z.level.is_empty() { v.text("lvl", "Level ${z.level.replace("-", " to ")}", small) }
+            }
+            for r in 0..lines.len() {
+                v.row_ix(r, ui.Box { h: .Fixed { pt: PRIZE_H }, gap: 12.0, align: .Center }) { mut v =>
+                    for q in 0..lines[r].len() { prize(mut v, "p$q", lines[r][q]) }
+                }
+            }
+        }
+    }
+    v.on_click(send(.Preview { stop: i }))
+    v.describe_click_label(z.name)
+}
+
+/// The line beside a zone, colored as far as the player has come, with the zone's dot on it.
+priv fn rail(tint: waystone.theme.Accent, mut v: ui.View<waystone.Msg>, here: bool, passed: bool, done: bool, above: bool, below: bool) {
+    let blue = waystone.theme.accent_ink(tint)
+    let walked = v.style(ui.Style { bg: .Some(blue.with_alpha(0.55)) })
+    let ahead = v.style(ui.Style { bg: .Some(waystone.theme.lift(0.20)) })
+    let clear = v.style(ui.Style { bg: .Some(ui.Color.clear()) })
+    let size: f32 = if here { 20.0 } else if done { 16.0 } else { 10.0 }
+    let dot = v.style(ui.Style {
+        bg: .Some(if here { waystone.theme.accent(tint) } else if done { waystone.theme.lift(0.18) } else { ui.Color.clear() })
+        radius: size * 0.5, corners: .Capsule, border_w: if here || done { 0.0 } else { 1.5 }, border: .Some(waystone.theme.lift(0.36))
+    })
+    v.col("rail", ui.Box { w: .Fixed { pt: RAIL_W }, h: .Fill, gap: 2.0, align: .Center }) { mut v =>
+        v.decorative()
+        v.rect("up", ui.Box { w: .Fixed { pt: 2.0 }, h: .Fixed { pt: (NAME_H - size) * 0.5 - 2.0 }, style: if !above { clear } else if here || passed { walked } else { ahead } })
+        v.row("dot", ui.Box { w: .Fixed { pt: size }, h: .Fixed { pt: size }, align: .Center, justify: .Center, style: dot }) { mut v =>
+            if here { symbol(mut v, "i", "location.fill", 9.0, ui.Color.srgb(255, 255, 255, 1.0)) } else if done { symbol(mut v, "i", "checkmark", 8.0, waystone.theme.ink()) }
+        }
+        v.rect("down", ui.Box { w: .Fixed { pt: 2.0 }, h: .Fill, style: if !below { clear } else if passed { walked } else { ahead } })
+    }
+}
+
+/// Room for the mark before a reward.
+priv const PRIZE_MARK: f32 = 16.0
+priv fn prize_font(buff: bool) -> ui.Font { ui.Font.sized(12.0, if buff { ui.FACE_MEDIUM } else { ui.FACE_REGULAR }) }
+
+/// A reward: gold for a permanent buff, and a green tick once it's yours.
+priv fn prize(mut v: ui.View<waystone.Msg>, key: str, p: waystone.route.Prize) {
+    let muted = waystone.theme.muted()
+    let ink = if p.buff && !p.got { waystone.theme.gold() } else { muted }
+    v.row(key, ui.Box { w: .Hug, gap: 3.0, align: .Center }) { mut v =>
+        symbol(mut v, "i", if p.got { "checkmark" } else if p.buff { "star.fill" } else { "diamond.fill" }, 8.0, if p.got { waystone.theme.green() } else { ink })
+        v.text("t", p.text, v.style(ui.Style { font: prize_font(p.buff), color: .Some(ink) }))
     }
 }
 
@@ -286,56 +374,6 @@ priv fn zone_list(tint: waystone.theme.Accent, mut v: ui.View<waystone.Msg>, s: 
 priv fn slot(mut v: ui.View<waystone.Msg>, key: str, w: f32, name: str, size: f32, ink: ui.Color) {
     v.row(key, ui.Box { w: .Fixed { pt: w }, align: .Center, justify: .Center }) { mut v =>
         if !name.is_empty() { symbol(mut v, "i", name, size, ink) }
-    }
-}
-
-priv fn zone_row(tint: waystone.theme.Accent, mut v: ui.View<waystone.Msg>, s: State, i: u64, k: u64, shown: bool) {
-    let z = s.route.zone(i)
-    let here = i == s.progress.cur
-    let done = !here && s.route.zone_done(s.progress, i)
-    let muted = waystone.theme.muted()
-    let st = v.style(ui.Style {
-        bg: .Some(if shown { fill() } else { ui.Color.clear() })
-        hover_bg: .Some(if shown { fill_strong() } else { waystone.theme.hover_bg() }), fade_enter: true
-        pad: ui.Insets.xy(PAD, 0.0)
-    })
-    let great = if s.route.guide[i] is .Some(g) { g.great } else { false }
-    v.row_ix(i, ui.Box { h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center, style: st }) { mut v =>
-        v.row("n", ui.Box { w: .Fixed { pt: 20.0 }, align: .Center, justify: .Center }) { mut v =>
-            if here {
-                symbol(mut v, "i", "location.fill", 11.0, waystone.theme.accent_ink(tint))
-            } else if done {
-                symbol(mut v, "i", "checkmark", 11.0, muted)
-            } else {
-                v.text("i", "${k + 1}", styled(mut v, 11.0, ui.FACE_TABULAR_MONO, muted))
-            }
-        }
-        let name = styled(mut v, 13.0, if here { ui.FACE_SEMIBOLD } else { ui.FACE_REGULAR }, if done { muted } else { waystone.theme.ink() })
-        v.text_box("name", z.name, .Fill, .Fixed { pt: 18.0 }, name)
-        v.row("marks", ui.Box { w: .Hug, gap: 2.0, align: .Center }) { mut v =>
-            slot(mut v, "xp", 16.0, if great { "bolt.fill" } else { "" }, 10.0, muted)
-            slot(mut v, "p", 16.0, match z.power() { .Buff => "star.fill", .Loot => "diamond.fill", .None => "" }, 10.0, muted)
-            slot(mut v, "wp", 16.0, if z.has_tag("waypoint") { "mappin.and.ellipse" } else if z.has_tag("town") { "house.fill" } else { "" }, 10.0, muted)
-        }
-        v.text_box("lvl", z.level.replace("-", " to "), .Fixed { pt: 58.0 }, .Fixed { pt: 16.0 }, v.style(ui.Style {
-            font: ui.Font.aligned(12.0, ui.FACE_REGULAR, .Right), color: .Some(muted)
-        }))
-    }
-    v.on_click(send(.Preview { stop: i }))
-    v.describe_click_label(z.name)
-}
-
-priv const LEGEND_H: f32 = 14.0
-
-priv fn legend(mut v: ui.View<waystone.Msg>) {
-    let st = styled(mut v, 11.0, ui.FACE_REGULAR, waystone.theme.muted())
-    v.row("legend", ui.Box { h: .Fixed { pt: LEGEND_H }, gap: 12.0, align: .Center, pad: ui.Insets.xy(2.0, 0.0) }) { mut v =>
-        for (icon, label) in [("star.fill", "Buff"), ("diamond.fill", "Free loot"), ("bolt.fill", "Great XP"), ("mappin.and.ellipse", "Waypoint")] {
-            v.row(label, ui.Box { w: .Hug, gap: 3.0, align: .Center }) { mut v =>
-                symbol(mut v, "i", icon, 9.0, waystone.theme.muted())
-                v.text("t", label, st)
-            }
-        }
     }
 }
 
@@ -355,6 +393,9 @@ priv fn power_ups(tint: waystone.theme.Accent, mut v: ui.View<waystone.Msg>, s: 
                 if k > 0 { hairline(mut v, "h$k", 44.0) }
                 task_row(tint, mut v, s, z.tasks[power[k]], width)
             }
+        }
+        if !power.is_empty() {
+            v.text("how", "Skill points tick themselves off. Click anything else once you have it.", styled(mut v, 11.0, ui.FACE_REGULAR, waystone.theme.muted()))
         }
     }
 }
@@ -378,7 +419,7 @@ priv fn task_row(tint: waystone.theme.Accent, mut v: ui.View<waystone.Msg>, s: S
         v.col("text", ui.Box { gap: 3.0 }) { mut v =>
             for k in 0..t.rewards.len() {
                 v.row_ix(k, ui.Box { gap: 6.0, align: .Center }) { mut v =>
-                    symbol(mut v, "i", kind_symbol(t.rewards[k].kind), 12.0, ink)
+                    symbol(mut v, "i", kind_symbol(t.rewards[k].kind), 12.0, if t.rewards[k].kind == "perm" && !done { waystone.theme.gold() } else { ink })
                     v.text("t", t.rewards[k].text, styled(mut v, 15.0, ui.FACE_SEMIBOLD, ink))
                 }
             }
@@ -405,7 +446,7 @@ priv fn task_height(mut v: ui.View<waystone.Msg>, t: waystone.route.Task, width:
 
 /// The round checkbox Reminders uses.
 priv fn tick(tint: waystone.theme.Accent, mut v: ui.View<waystone.Msg>, done: bool) {
-    v.system_symbol("tick", if done { "checkmark.circle.fill" } else { "circle" }, 20.0, 16.0, ui.FACE_REGULAR, .Color {
+    v.system_symbol("tick", waystone.theme.symbol(if done { "checkmark.circle.fill" } else { "circle" }), 20.0, 16.0, ui.FACE_REGULAR, .Color {
         color: if done { waystone.theme.accent_ink(tint) } else { waystone.theme.muted() }
     })
 }

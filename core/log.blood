@@ -13,6 +13,9 @@ pub enum Event {
     /// A passive point was spent (`taken`) or refunded.
     Passive { id: str, name: str, taken: bool, time: str }
     Trade { time: str }
+    /// A quest gave passive points. The game writes two lines, one for ordinary points and one for
+    /// `weapon` set points.
+    Points { weapon: bool, time: str }
     Identified { count: u32, time: str }
     /// A rare monster died. The game writes this for only some of them.
     RareKill { time: str }
@@ -31,6 +34,7 @@ pub fn Event.time(e: Event) -> str {
         .Joined { time, .. } => time.clone()
         .Passive { time, .. } => time.clone()
         .Trade { time } => time.clone()
+        .Points { time, .. } => time.clone()
         .Identified { time, .. } => time.clone()
         .RareKill { time } => time.clone()
         .Login { time } => time.clone()
@@ -69,6 +73,9 @@ fn small(text: str) -> Option<u32> {
 /// Lines the game writes to the chat box itself, as "] : text". Player chat has a name there.
 fn notice(said: str, time: str) -> Option<Event> {
     if said == "Trade accepted." { return .Some(.Trade { time: time.clone() }) }
+    if said.starts_with("You have received ") && said.contains("Passive Skill Point") {
+        return .Some(.Points { weapon: said.contains("Weapon Set"), time: time.clone() })
+    }
     for end in [" has been slain.", " has joined the area.", " has left the area."] {
         if !said.ends_with(end) { continue }
         let name = said[0..said.len() - end.len()].clone()

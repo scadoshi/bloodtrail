@@ -201,6 +201,54 @@ pub fn Route.zone_done(r: Route, p: Progress, i: u64) -> bool {
     true
 }
 
+/// Ticks off the quest that just gave skill points. The log doesn't name it, so it's the one in the
+/// current zone, else the first in the act that isn't ticked yet: people often use the book in town.
+pub fn Route.note_points(r: Route, mut p: Progress, weapon: bool) {
+    if r.len() == 0 { return }
+    let gives = if weapon { "Weapon Set Passive Skill Points" } else { "+2 Skill Points" }
+    let act = r.stops[p.cur].act
+    let first = r.first_of(act) ?? 0
+    let stops: Vec<u64> = [p.cur]
+    for k in 0..r.acts[act].zones.len() { stops.push(first + k) }
+    for i in stops {
+        for t in r.zone(i).tasks {
+            if p.done.contains(t.id) { continue }
+            for x in t.rewards {
+                if x.text.contains(gives) { let _ = p.done.insert(t.id.clone()); return }
+            }
+        }
+    }
+}
+
+/// A reward as the route shows it: without its "(recommended)", and the longest ones shortened.
+pub fn brief(text: str) -> str {
+    let cut = text.find(" (") catch { NotFound => text.len() }
+    text[0..cut].clone()
+        .replace("5% increased maximum Life", "+5% Max Life")
+        .replace("Fire, Cold and Lightning Resistance", "All Resistances")
+        .replace("Strength, Dexterity and Intelligence", "All Attributes")
+        .replace("Weapon Set Passive Skill Points", "Weapon Set Skill Points")
+        .replace("Guaranteed ", "")
+}
+
+/// One thing to get in a zone.
+@derive(Eq, Show)
+pub struct Prize { pub text: str, pub buff: bool, pub got: bool }
+
+/// Everything to get in a zone, permanent buffs first. Where the game has you pick one, that's the
+/// recommended one.
+pub fn Zone.prizes(z: Zone, p: Progress) -> Vec<Prize> {
+    let out: Vec<Prize> = []
+    for i in z.power_tasks() {
+        let t = z.tasks[i].clone()
+        for r in t.rewards {
+            if r.text.contains("(alternative)") { continue }
+            out.push(Prize { text: brief(r.text), buff: r.kind == "perm", got: p.done.contains(t.id) })
+        }
+    }
+    out
+}
+
 pub fn Progress.toggle(mut p: Progress, id: str) {
     if !p.done.remove(id) { let _ = p.done.insert(id.clone()) }
 }

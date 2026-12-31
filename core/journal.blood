@@ -223,6 +223,7 @@ pub fn Journal.note(mut j: Journal, e: waystone.log.Event) {
             j.bank(time, LOST_SECS)
             j.leave()
         }
+        .Points { .. } => {}
         .Quit { time } => { j.bank(time, NO_LIMIT); j.here = .None }
     }
     j.settle()

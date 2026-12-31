@@ -1,0 +1,25 @@
+namespace waystone.places
+
+test "reads Steam's library folders" {
+    let vdf = "\"libraryfolders\"\n{\n\t\"0\"\n\t{\n\t\t\"path\"\t\t\"C:\\\\Program Files (x86)\\\\Steam\"\n\t\t\"label\"\t\t\"\"\n\t}\n\t\"1\"\n\t{\n\t\t\"path\"\t\t\"D:\\\\SteamLibrary\"\r\n\t}\n}\n"
+    assert libraries(vdf) == ["C:/Program Files (x86)/Steam", "D:/SteamLibrary"]
+    assert libraries("").is_empty()
+}
+
+test "reads a registry answer" {
+    let said = "\r\nHKEY_CURRENT_USER\\Software\\Valve\\Steam\r\n    SteamPath    REG_SZ    c:/program files (x86)/steam\r\n\r\n"
+    assert reg_value(said) == "c:/program files (x86)/steam"
+    assert reg_value("ERROR: The system was unable to find the specified registry key or value.") == ""
+}
+
+test "looks where the game was installed first, then in Steam" {
+    let all = candidates("D:/PoE2/", ["E:/Steam"])
+    assert all[0] == "D:/PoE2/logs/Client.txt"
+    assert all[1] == "E:/Steam/steamapps/common/Path of Exile 2/logs/Client.txt"
+    assert all.contains("C:/Program Files (x86)/Grinding Gear Games/Path of Exile 2/logs/Client.txt")
+}
+
+test "takes a path apart" {
+    assert folder("C:/Users/x/Waystone/waystone.exe") == "C:/Users/x/Waystone"
+    assert forward("C:\\a\\b") == "C:/a/b"
+}

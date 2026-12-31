@@ -36,6 +36,8 @@ pub struct State {
     pub asks: u64 = 0
     /// From the last level-up seen in the log.
     pub player_level: Option<u32> = .None
+    /// When a quest last gave ordinary skill points.
+    pub points_at: str = ""
 }
 
 /// Seconds between asking and being able to reset.
@@ -167,6 +169,13 @@ pub fn on_log(mut s: State, e: waystone.log.Event, catchup: bool) {
             if s.route.stop_for(s.progress.cur, name, catchup) is .Some(i) { s.go(i) }
         }
         .LevelUp { level, .. } => s.player_level = .Some(level)
+        .Points { weapon, time } => {
+            // Ordinary points bring weapon set points along, in the same second. Only a lone line
+            // about weapon set points is a quest of its own.
+            if weapon && time == s.points_at { return }
+            s.route.note_points(mut s.progress, weapon)
+            if !weapon { s.points_at = time.clone() }
+        }
         _ => {}
     }
 }

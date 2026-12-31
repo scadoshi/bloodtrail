@@ -1,0 +1,93 @@
+/// Where the game and Waystone keep their files on each system.
+namespace waystone.places
+
+pub fn on_windows() -> bool { std.os.target() is .Windows }
+
+/// Where Waystone keeps its own settings and progress.
+pub fn support_dir() -> str needs { std.sys.Env } {
+    if on_windows() { return "${forward(std.sys.Env.var("APPDATA") ?? "")}/Waystone" }
+    "${std.sys.Env.var("HOME") ?? ""}/Library/Application Support/Waystone"
+}
+
+/// The bundled JSON: beside the program on Windows, inside Waystone.app on a Mac, or `data/` when
+/// run from the project folder.
+pub fn data_dir() -> str needs { std.sys.Process } {
+    let exe = forward(std.sys.Process.self_path() catch { _ => return "data" })
+    if on_windows() { return "${folder(exe)}/data" }
+    let at = exe.find("/MacOS/") catch { NotFound => return "data" }
+    "${exe[0..at]}/Resources/data"
+}
+
+/// The game's log if it's there, else the first place it could be.
+pub fn find_log() -> str needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
+    if !on_windows() {
+        return "${std.sys.Env.var("HOME") ?? ""}/Library/Application Support/Path of Exile 2/Cache/Logs/Client.txt"
+    }
+    let steam: Vec<str> = []
+    let main = forward(registry("HKCU\\Software\\Valve\\Steam", "SteamPath"))
+    for root in [main.clone(), "C:/Program Files (x86)/Steam"] {
+        if root.is_empty() || steam.contains(root) { continue }
+        steam.push(root.clone())
+        let list = std.sys.Fs.read_text("$root/steamapps/libraryfolders.vdf") catch { _ => "" }
+        for l in libraries(list) { if !steam.contains(l) { steam.push(l.clone()) } }
+    }
+    let own = forward(registry("HKCU\\Software\\GrindingGearGames\\Path of Exile 2", "InstallLocation"))
+    let all = candidates(own, steam)
+    for p in all { if std.sys.Fs.exists(p) catch { _ => false } { return p.clone() } }
+    all[0].clone()
+}
+
+/// Every place the log could be, likeliest first: `own` is where the game's own installer put it.
+pub fn candidates(own: str, steam: Vec<str>) -> Vec<str> {
+    let games: Vec<str> = []
+    if !own.is_empty() { games.push(own.clone()) }
+    for s in steam { games.push("$s/steamapps/common/Path of Exile 2") }
+    for d in ["C", "D", "E", "F", "G"] {
+        for at in ["Program Files (x86)/Grinding Gear Games", "Program Files/Grinding Gear Games", "Grinding Gear Games", "Games", "SteamLibrary/steamapps/common", "Program Files (x86)/Steam/steamapps/common"] {
+            games.push("$d:/$at/Path of Exile 2")
+        }
+        for at in ["Program Files/Epic Games", "Epic Games"] { games.push("$d:/$at/PathOfExile2") }
+    }
+    let out: Vec<str> = []
+    for g in games {
+        let bare = if g.ends_with("/") { g[0..g.len() - 1].clone() } else { g.clone() }
+        out.push("$bare/logs/Client.txt")
+    }
+    out
+}
+
+/// The folders in Steam's libraryfolders.vdf, from lines like `"path"  "D:\\SteamLibrary"`.
+pub fn libraries(vdf: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for line in vdf.split("\n") {
+        let parts: Vec<str> = []
+        for p in line.split("\"") { parts.push(p.clone()) }
+        if parts.len() >= 4 && parts[1] == "path" { out.push(forward(parts[3].replace("\\\\", "\\"))) }
+    }
+    out
+}
+
+/// The value in what `reg query` prints, "    SteamPath    REG_SZ    c:/program files (x86)/steam".
+pub fn reg_value(said: str) -> str {
+    let at = said.find("REG_SZ") catch { NotFound => return "" }
+    let end = said.find_from("\n", at) catch { NotFound => said.len() }
+    said[at + 6..end].trim().clone()
+}
+
+fn registry(key: str, name: str) -> str needs { std.sys.Process } {
+    let out = std.sys.Process.run(std.sys.argv_command(["reg.exe", "query", key.clone(), "/v", name.clone()])) catch { _ => return "" }
+    reg_value(out.stdout)
+}
+
+fn forward(path: str) -> str { path.replace("\\", "/") }
+
+fn folder(path: str) -> str {
+    let end: u64 = 0
+    let from: u64 = 0
+    loop {
+        let at = path.find_from("/", from) catch { NotFound => break }
+        end = at
+        from = at + 1
+    }
+    path[0..end].clone()
+}

@@ -99,6 +99,8 @@ pub fn accent_ink(a: Accent) -> ui.Color {
 pub fn danger() -> ui.Color { ui.Color.srgb(196, 43, 36, 1.0) }
 pub fn green() -> ui.Color { ui.Color.srgb(48, 209, 88, 1.0) }
 pub fn orange() -> ui.Color { ui.Color.srgb(255, 159, 10, 1.0) }
+/// Permanent buffs.
+pub fn gold() -> ui.Color { ui.Color.srgb(255, 205, 84, 1.0) }
 pub fn red() -> ui.Color { ui.Color.srgb(255, 112, 104, 1.0) }
 
 pub fn text(size: f32, face: u8, color: ui.Color) -> ui.Style {
@@ -179,5 +181,32 @@ pub fn thumb<Msg>(mut v: ui.View<Msg>, i: u64, n: u64, each: f32, height: f32, c
         v.decorative()
         v.spacer("before", .Fixed { pt: lo * each }, .Fill)
         v.rect("thumb", ui.Box { w: .Fixed { pt: (hi - lo) * each }, h: .Fixed { pt: h }, style: st })
+    }
+}
+
+/// The icon to ask the system for. The names are Apple's; Windows knows many of them, and gets a
+/// close match for the rest.
+pub fn symbol(name: str) -> str {
+    if !waystone.places.on_windows() { return name.clone() }
+    match name {
+        "map.fill" => "globe"
+        "chart.bar.fill" => "chart.bar"
+        "stopwatch.fill" => "timer"
+        "magnifyingglass.circle.fill" => "magnifyingglass"
+        "tag.fill" => "waveform.path.ecg"
+        "paintpalette.fill" => "paintpalette"
+        "location.fill" => "paperplane.fill"
+        "eye.fill" => "eye"
+        "safari.fill" => "arrow.up.right.square"
+        "lightbulb.fill" => "info.circle"
+        "checkmark.seal.fill" => "checkmark.circle.fill"
+        "chevron.up.chevron.down" => "arrow.up.and.down"
+        "shippingbox.fill" => "tray"
+        "lock.open.fill" => "lock"
+        "circle" => "○"
+        "diamond.fill" => "◆"
+        "centsign.circle.fill" => "¢"
+        "mappin.and.ellipse" => "◎"
+        _ => name.clone()
     }
 }

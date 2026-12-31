@@ -55,6 +55,14 @@ test "reads deaths, joins, passives, trades and the game closing" {
     assert parse("${head}No NPC found for CharacterAudioEvents response: Squire_RareKillResponse_Random") is .Some(.RareKill { .. })
 }
 
+test "reads skill points from quests" {
+    let own = "2026/12/28 10:00:00 1 a [INFO Client 1] : You have received 2 Passive Skill Points."
+    assert parse(own) is .Some(.Points { weapon: false, .. })
+    let set = "2026/12/28 10:00:00 1 a [INFO Client 1] : You have received 2 Weapon Set Passive Skill Points."
+    assert parse(set) is .Some(.Points { weapon: true, .. })
+    assert parse("2026/12/28 10:00:00 1 a [INFO Client 1] #Bob: You have received 2 Passive Skill Points.") is .None
+}
+
 test "player chat can't fake a death" {
     let head = "2026/12/30 12:28:17 3366167938 fb80d93e [INFO Client 1674] "
     assert parse("$head#Someone: Mine has been slain.") is .None

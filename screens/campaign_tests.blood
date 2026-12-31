@@ -30,6 +30,38 @@ test "log events move the player and set the level" {
     }
 }
 
+test "skill points tick off their quest" {
+    provide { std.sys.Host } {
+        let s = loaded()?
+        // Used on the spot.
+        on_log(mut s, .Zone { name: "Keth", time: "" }, false)
+        on_log(mut s, .Points { weapon: false, time: "1" }, false)
+        on_log(mut s, .Points { weapon: true, time: "1" }, false)
+        assert s.progress.done.contains("act2-keth-kill-kabala")
+        assert s.progress.done.len() == 1
+        // Used back in town: the first one left in that act.
+        on_log(mut s, .Zone { name: "The Ardura Caravan", time: "" }, false)
+        on_log(mut s, .Points { weapon: false, time: "2" }, false)
+        assert s.progress.done.contains("act2-deshar-fallen-dekhara")
+        // Nothing left to tick is fine.
+        on_log(mut s, .Points { weapon: false, time: "3" }, false)
+        assert s.progress.done.len() == 2
+    }
+}
+
+test "a zone lists its rewards, buffs first, with what's been taken" {
+    provide { std.sys.Host } {
+        let s = loaded()?
+        let i = s.route.stop_for(0, "Hunting Grounds", true) ?? 0
+        let all = s.route.zone(i).prizes(s.progress)
+        assert all.len() == 3
+        assert all[0] == waystone.route.Prize { text: "+2 Skill Points", buff: true, got: false }
+        s.progress.toggle("act1-hunting-grounds-kill-crowbell")
+        assert s.route.zone(i).prizes(s.progress)[0].got
+        assert !s.route.zone(i).prizes(s.progress)[1].got
+    }
+}
+
 test "stepping stops at both ends" {
     provide { std.sys.Host } {
         let s = loaded()?

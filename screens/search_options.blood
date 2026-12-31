@@ -97,13 +97,13 @@ priv fn filter_field(s: State, mut v: ui.View<waystone.Msg>) {
     let room = v.width() - PAGE_CHROME_W - SEGMENTS_W - 24.0
     let w: ui.Sizing = .Fixed { pt: std.num.clamp(room, 100.0, 180.0) }
     v.row("filter", ui.Box { w, h: .Fixed { pt: 28.0 }, gap: 4.0, align: .Center, style: shell }) { mut v =>
-        v.system_symbol("glass", "magnifyingglass", 16.0, 12.0, ui.FACE_MEDIUM, .Color { color: waystone.theme.muted() })
+        v.system_symbol("glass", waystone.theme.symbol("magnifyingglass"), 16.0, 12.0, ui.FACE_MEDIUM, .Color { color: waystone.theme.muted() })
         v.text_field("field", "Filter options", s.filter, ui.FieldSpec { h: .Fixed { pt: 22.0 }, style: st }) { move c =>
             .Search { msg: .Filter { change: move c } }
         }
         if !s.filter.value.is_empty() {
             v.row("x", ui.Box { w: .Fixed { pt: 18.0 }, h: .Fixed { pt: 22.0 }, align: .Center }) { mut v =>
-                v.system_symbol("i", "xmark.circle.fill", 16.0, 12.0, ui.FACE_MEDIUM, .Color { color: waystone.theme.muted() })
+                v.system_symbol("i", waystone.theme.symbol("xmark.circle.fill"), 16.0, 12.0, ui.FACE_MEDIUM, .Color { color: waystone.theme.muted() })
             }
             v.on_click(.Search { msg: .ClearFilter })
             v.describe_click_label("Clear filter")
@@ -295,7 +295,7 @@ priv fn relic_row(tint: waystone.theme.Accent, s: State, mut v: ui.View<waystone
     v.row_ix(i, ui.Box { min_h: 32.0, gap: 8.0, align: .Center, style: row }) { mut v =>
         let symbol = if on { "checkmark.circle.fill" } else { "circle" }
         let tint = if on { waystone.theme.accent_ink(tint) } else { waystone.theme.muted() }
-        v.system_symbol("check", symbol, 18.0, 15.0, ui.FACE_REGULAR, .Color { color: tint })
+        v.system_symbol("check", waystone.theme.symbol(symbol), 18.0, 15.0, ui.FACE_REGULAR, .Color { color: tint })
         v.text_box("mod", label, .Fill, .Hug, name)
         v.text("size", std.text.join(s.relics[i].sizes, " or "), small)
     }

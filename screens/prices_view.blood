@@ -74,7 +74,7 @@ priv fn popup(mut v: ui.View<waystone.Msg>, key: str, label: str, width: f32, me
     v.row(key, ui.Box { align: .Center, gap: 6.0, style: st, ..fixed(width, 28.0) }) { mut v =>
         v.text("label", shown, ink)
         v.space()
-        v.system_symbol("chevron", "chevron.up.chevron.down", 12.0, 10.0, ui.FACE_SEMIBOLD, .Color { color: waystone.theme.muted() })
+        v.system_symbol("chevron", waystone.theme.symbol("chevron.up.chevron.down"), 12.0, 10.0, ui.FACE_SEMIBOLD, .Color { color: waystone.theme.muted() })
     }
     v.on_click(say(.Open { menu }))
     v.describe_click_label(label)
@@ -129,7 +129,7 @@ priv fn search(s: State, mut v: ui.View<waystone.Msg>) {
     v.stack("search", ui.Box { h: .Fixed { pt: 28.0 } }) { mut v =>
         v.field("field", "Search", s.query, ui.FieldSpec { h: .Fixed { pt: 28.0 }, style: st }) { move t => say(.Search { text: t }) }
         v.row("icons", ui.Box { h: .Fill, align: .Center, style: inset }) { mut v =>
-            v.system_symbol("glass", "magnifyingglass", 14.0, 12.0, ui.FACE_REGULAR, .Color { color: waystone.theme.muted() })
+            v.system_symbol("glass", waystone.theme.symbol("magnifyingglass"), 14.0, 12.0, ui.FACE_REGULAR, .Color { color: waystone.theme.muted() })
             v.space()
             if s.query.len() > 0 { icon_button(mut v, "clear", "xmark.circle.fill", "Clear search", 14.0, waystone.theme.muted(), .Search { text: "" }) }
         }
@@ -139,7 +139,7 @@ priv fn search(s: State, mut v: ui.View<waystone.Msg>) {
 priv fn icon_button(mut v: ui.View<waystone.Msg>, key: str, symbol: str, label: str, size: f32, color: ui.Color, move msg: Msg) {
     let st = v.style(ui.Style { radius: 14.0, corners: .Capsule, bg: .Some(ui.Color.clear()), hover_bg: .Some(fill_strong()) })
     v.row(key, ui.Box { align: .Center, justify: .Center, style: st, ..fixed(size + 8.0, size + 8.0) }) { mut v =>
-        v.system_symbol("i", symbol, size, size - 1.0, ui.FACE_REGULAR, .Color { color })
+        v.system_symbol("i", waystone.theme.symbol(symbol), size, size - 1.0, ui.FACE_REGULAR, .Color { color })
     }
     v.on_click(say(msg))
     v.describe_click_label(label)
@@ -204,7 +204,7 @@ priv fn column(s: State, label: str, by: waystone.ninja.Column, width: f32, mut 
     let box = ui.Box { h: .Fill, align: .Center, gap: 4.0, w: if left { .Fill } else { .Fixed { pt: width } } }
     v.row(label, box) { mut v =>
         if !left { v.space() }
-        if on { v.system_symbol("way", if s.up { "chevron.up" } else { "chevron.down" }, 9.0, 8.0, ui.FACE_SEMIBOLD, .Color { color: waystone.theme.muted() }) }
+        if on { v.system_symbol("way", waystone.theme.symbol(if s.up { "chevron.up" } else { "chevron.down" }), 9.0, 8.0, ui.FACE_SEMIBOLD, .Color { color: waystone.theme.muted() }) }
         v.text("t", label, ink)
     }
     v.on_click(say(.Sort { by }))
@@ -369,7 +369,7 @@ priv fn footer(s: State, mut v: ui.View<waystone.Msg>) {
         else { "${s.total} ${if s.total == 1 { "price" } else { "prices" }} from poe.ninja, updated ${waystone.ninja.age(s.oldest_ms, s.now_ms)}" }
     v.row("foot", ui.Box { h: .Fixed { pt: 20.0 }, align: .Center, gap: 6.0 }) { mut v =>
         if trouble.len() > 0 && s.loaded > 0 {
-            v.system_symbol("warn", "exclamationmark.triangle.fill", 12.0, 11.0, ui.FACE_REGULAR, .Color { color: waystone.theme.orange() })
+            v.system_symbol("warn", waystone.theme.symbol("exclamationmark.triangle.fill"), 12.0, 11.0, ui.FACE_REGULAR, .Color { color: waystone.theme.orange() })
         }
         v.text("t", text, st)
         v.space()
@@ -397,7 +397,7 @@ priv fn menu_item(tint: waystone.theme.Accent, mut v: ui.View<waystone.Msg>, key
     let ink = v.style(waystone.theme.text(13.0, ui.FACE_REGULAR, waystone.theme.ink()))
     let shown = fit(mut v, label, ui.Font.sized(13.0, ui.FACE_REGULAR), width - 32.0)
     v.row(key, ui.Box { align: .Center, gap: 5.0, style: st, ..fixed(width, 23.0) }) { mut v =>
-        if on { v.system_symbol("on", "checkmark", 12.0, 10.0, ui.FACE_SEMIBOLD, .Color { color: waystone.theme.ink() }) }
+        if on { v.system_symbol("on", waystone.theme.symbol("checkmark"), 12.0, 10.0, ui.FACE_SEMIBOLD, .Color { color: waystone.theme.ink() }) }
         else { v.spacer("off", .Fixed { pt: 12.0 }, .Fill) }
         v.text("t", shown, ink)
     }
