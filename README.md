@@ -20,7 +20,7 @@ This is a port of [P4wny PoE2 Companion](https://github.com/P4wnyhof/p4wny-poe2-
 
 Each act is laid out as a route with everything worth getting in each zone, permanent buffs in gold. Skill points tick themselves off when the game's log mentions them. It doesn't mention boss kills or items, so you click those yourself.
 
-Besides the campaign route there's a run timer with act splits, a chart of how much XP you're getting for your level, and a builder for the text you paste into vendor and stash search boxes. Prices come from poe.ninja.
+Besides the campaign route there's a run timer with act splits, which stays in reach at the bottom of the other screens while a run is going. There's also a chart of how much XP you're getting for your level, and a builder for the text you paste into vendor and stash search boxes. Prices come from poe.ninja.
 
 ![Prices screen](docs/prices.png)
 
