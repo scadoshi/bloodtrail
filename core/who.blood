@@ -1,5 +1,5 @@
 /// Works out which character is the player's. The game logs party members' level-ups too.
-namespace waystone.who
+namespace altar.who
 
 @derive(std.Json, Eq)
 pub struct Character { pub name: str, pub class: str, pub level: u32 }

@@ -1,5 +1,5 @@
 /// Character screen: what the game log says about how a character has been played.
-namespace waystone.character
+namespace altar.character
 
 pub enum Msg {
     /// Shows another character. The one being played is "".
@@ -7,7 +7,7 @@ pub enum Msg {
 }
 
 pub struct State {
-    pub journal: waystone.journal.Journal = waystone.journal.Journal {}
+    pub journal: altar.journal.Journal = altar.journal.Journal {}
     /// The character on show, or "" for the one being played.
     pub shown: str = ""
 }
@@ -20,7 +20,7 @@ pub fn update(mut s: State, move msg: Msg) {
 
 /// Sample state for offscreen screenshots.
 pub fn demo() -> State {
-    let l = waystone.journal.Life { name: "Kestrel", class: "Martial Artist", level: 34, refunds: 6, trades: 48, identified: 163, rares: 37 }
+    let l = altar.journal.Life { name: "Kestrel", class: "Martial Artist", level: 34, refunds: 6, trades: 48, identified: 163, rares: 37 }
     let zones: [(str, str, u32, u64, u64, u64); 13] = [
         ("G1_town", "Clearfell Encampment", 2, 4210, 61, 0), ("G1_4", "The Grelwood", 4, 2950, 9, 1), ("G1_7", "Cemetery of the Eternals", 7, 3480, 11, 3)
         ("G1_15", "Ogham Manor", 14, 3120, 7, 6), ("G1_11", "Hunting Grounds", 10, 1990, 5, 0), ("G1_12", "Freythorn", 11, 1440, 4, 2)
@@ -28,18 +28,18 @@ pub fn demo() -> State {
         ("G2_5_1", "Mastodon Badlands", 20, 1720, 4, 0), ("G3_town", "Ziggurat Encampment", 32, 1580, 17, 0), ("G3_3", "Jungle Ruins", 34, 2110, 6, 5), ("G3_2_1", "Infested Barrens", 35, 1320, 3, 1)
     ]
     for z in zones {
-        l.places.push(waystone.journal.Place { id: z.0.clone(), name: z.1.clone(), level: z.2, secs: z.3, visits: z.4, deaths: z.5 })
+        l.places.push(altar.journal.Place { id: z.0.clone(), name: z.1.clone(), level: z.2, secs: z.3, visits: z.4, deaths: z.5 })
     }
     let took: [u64; 20] = [900, 820, 1010, 960, 1240, 1100, 1390, 1280, 1500, 980, 1620, 1450, 2410, 1380, 1190, 1710, 1560, 1840, 2050, 1490]
     let at: u64 = 3000
-    for i in 0..took.len() { at += took[i]; l.marks.push(waystone.journal.Mark { level: 15 + i.to_u32(), secs: at }) }
+    for i in 0..took.len() { at += took[i]; l.marks.push(altar.journal.Mark { level: 15 + i.to_u32(), secs: at }) }
     let names: [(str, u64); 12] = [
         ("Attribute", 14), ("Elemental Damage", 7), ("Attack Speed", 5), ("Evasion and Energy Shield", 4), ("Quarterstaff Speed", 3), ("Life on Kill", 3)
         ("Shock Chance", 2), ("Step Like Mist", 1), ("Essence of the Storm", 1), ("Killer Instinct", 1), ("Echoing Thunder", 1), ("One with the Storm", 1)
     ]
-    for n in names { for i in 0..n.1 { l.picks.push(waystone.journal.Pick { id: "${n.0}$i", name: n.0.clone() }) } }
-    let other = waystone.journal.Life { name: "Wren", class: "Sorceress", level: 17 }
-    State { journal: waystone.journal.Journal { lives: [move other, move l], me: "Kestrel", sure: true } }
+    for n in names { for i in 0..n.1 { l.picks.push(altar.journal.Pick { id: "${n.0}$i", name: n.0.clone() }) } }
+    let other = altar.journal.Life { name: "Wren", class: "Sorceress", level: 17 }
+    State { journal: altar.journal.Journal { lives: [move other, move l], me: "Kestrel", sure: true } }
 }
 
 priv const PAGE_MAX: f32 = 760.0
@@ -53,9 +53,9 @@ priv const LEVELS: u64 = 24
 priv const ZONES: u64 = 6
 priv const PASSIVES: u64 = 16
 
-priv fn section(mut v: ui.View<waystone.Msg>, key: str, title: str, note: str, body: |mut ui.View<waystone.Msg>| -> ()) {
-    let head = v.style(waystone.theme.text(15.0, ui.FACE_SEMIBOLD, waystone.theme.ink()))
-    let sub = v.style(waystone.theme.text(12.0, ui.FACE_REGULAR, waystone.theme.muted()))
+priv fn section(mut v: ui.View<altar.Msg>, key: str, title: str, note: str, body: |mut ui.View<altar.Msg>| -> ()) {
+    let head = v.style(altar.theme.text(15.0, ui.FACE_SEMIBOLD, altar.theme.ink()))
+    let sub = v.style(altar.theme.text(12.0, ui.FACE_REGULAR, altar.theme.muted()))
     v.col(key, ui.Box { gap: 8.0 }) { mut v =>
         v.row("head", ui.Box { align: .Center, pad: ui.Insets.xy(2.0, 0.0) }) { mut v =>
             v.text("t", title, head)
@@ -67,18 +67,18 @@ priv fn section(mut v: ui.View<waystone.Msg>, key: str, title: str, note: str, b
     }
 }
 
-priv fn stat(mut v: ui.View<waystone.Msg>, key: str, label: str, value: str) {
-    let small = v.style(waystone.theme.text(11.0, ui.FACE_REGULAR, waystone.theme.muted()))
-    let big = v.style(waystone.theme.text(20.0, ui.FACE_SEMIBOLD, waystone.theme.ink()))
+priv fn stat(mut v: ui.View<altar.Msg>, key: str, label: str, value: str) {
+    let small = v.style(altar.theme.text(11.0, ui.FACE_REGULAR, altar.theme.muted()))
+    let big = v.style(altar.theme.text(20.0, ui.FACE_SEMIBOLD, altar.theme.ink()))
     v.col(key, ui.Box { gap: 1.0 }) { mut v => v.text("l", label, small); v.text("v", value, big) }
 }
 
 priv fn percent(part: u64, whole: u64) -> u64 { if whole == 0 { 0 } else { (part * 100 + whole / 2) / whole } }
 
-priv fn hero(mut v: ui.View<waystone.Msg>, l: waystone.journal.Life) {
-    let card = v.style(ui.Style { pad: ui.Insets.xy(16.0, 14.0), ..waystone.theme.card() })
-    let name = v.style(waystone.theme.text(26.0, ui.FACE_BOLD, waystone.theme.ink()))
-    let sub = v.style(waystone.theme.text(13.0, ui.FACE_REGULAR, waystone.theme.muted()))
+priv fn hero(mut v: ui.View<altar.Msg>, l: altar.journal.Life) {
+    let card = v.style(ui.Style { pad: ui.Insets.xy(16.0, 14.0), ..altar.theme.card() })
+    let name = v.style(altar.theme.text(26.0, ui.FACE_BOLD, altar.theme.ink()))
+    let sub = v.style(altar.theme.text(13.0, ui.FACE_REGULAR, altar.theme.muted()))
     let secs = l.secs()
     v.col("hero", ui.Box { gap: 14.0, style: card }) { mut v =>
         v.col("who", ui.Box { gap: 2.0 }) { mut v =>
@@ -86,7 +86,7 @@ priv fn hero(mut v: ui.View<waystone.Msg>, l: waystone.journal.Life) {
             v.text("class", if l.class.is_empty() { "" } else { "Level ${l.level} ${l.class}" }, sub)
         }
         v.row("a", ui.Box {}) { mut v =>
-            v.col("0", ui.Box { w: .Fill }) { mut v => stat(mut v, "s", "Played", waystone.journal.span(secs)) }
+            v.col("0", ui.Box { w: .Fill }) { mut v => stat(mut v, "s", "Played", altar.journal.span(secs)) }
             v.col("1", ui.Box { w: .Fill }) { mut v => stat(mut v, "s", "Deaths", "${l.deaths()}") }
             v.col("2", ui.Box { w: .Fill }) { mut v => stat(mut v, "s", "In town", "${percent(l.rest_secs(), secs)}%") }
         }
@@ -99,7 +99,7 @@ priv fn hero(mut v: ui.View<waystone.Msg>, l: waystone.journal.Life) {
 }
 
 /// A bar per level, as tall as the time it took.
-priv fn pace(tint: waystone.theme.Accent, mut v: ui.View<waystone.Msg>, l: waystone.journal.Life, body_w: f32) {
+priv fn pace(tint: altar.theme.Accent, mut v: ui.View<altar.Msg>, l: altar.journal.Life, body_w: f32) {
     let all = l.pace()
     let from = if all.len() > LEVELS { all.len() - LEVELS } else { 0 }
     let shown = all.slice(from, all.len())
@@ -108,8 +108,8 @@ priv fn pace(tint: waystone.theme.Accent, mut v: ui.View<waystone.Msg>, l: wayst
     let total: u64 = 0
     let slow: u64 = 0
     for i in 0..shown.len() { total += shown[i].1; if shown[i].1 > most { most = shown[i].1; slow = i } }
-    section(mut v, "pace", "Time per level", "Average ${waystone.journal.span(total / shown.len())}") { mut v =>
-        let card = v.style(ui.Style { pad: ui.Insets { left: 16.0, top: 12.0, right: 16.0, bottom: 12.0 }, ..waystone.theme.card() })
+    section(mut v, "pace", "Time per level", "Average ${altar.journal.span(total / shown.len())}") { mut v =>
+        let card = v.style(ui.Style { pad: ui.Insets { left: 16.0, top: 12.0, right: 16.0, bottom: 12.0 }, ..altar.theme.card() })
         v.col("card", ui.Box { gap: 8.0, style: card }) { mut v =>
             let gap: f32 = 3.0
             let n = shown.len()
@@ -117,13 +117,13 @@ priv fn pace(tint: waystone.theme.Accent, mut v: ui.View<waystone.Msg>, l: wayst
             let base = v.scope_id().child("bars")
             let looked = slow
             for i in 0..n { if v.is_hovered(base.child("l$i")) { looked = i } }
-            let info = v.style(waystone.theme.text(11.0, ui.FACE_REGULAR, waystone.theme.muted()))
+            let info = v.style(altar.theme.text(11.0, ui.FACE_REGULAR, altar.theme.muted()))
             let lead = if looked == slow { "Slowest: reaching level" } else { "Reaching level" }
-            v.text("note", "$lead ${shown[looked].0} took ${waystone.journal.span(shown[looked].1)}", info)
-            let c = waystone.theme.accent_ink(tint)
+            v.text("note", "$lead ${shown[looked].0} took ${altar.journal.span(shown[looked].1)}", info)
+            let c = altar.theme.accent_ink(tint)
             v.row("bars", ui.Box { h: .Fixed { pt: PLOT_H }, gap }) { mut v =>
                 for i in 0..n {
-                    let col = v.style(ui.Style { hover_bg: .Some(waystone.theme.hover_bg()), radius: 3.0 })
+                    let col = v.style(ui.Style { hover_bg: .Some(altar.theme.hover_bg()), radius: 3.0 })
                     let bar = v.style(ui.Style {
                         bg: .Some(if i == looked { c } else { c.with_alpha(0.24) })
                         radii: .Some(ui.CornerRadii { tl: 3.0, tr: 3.0, br: 0.0, bl: 0.0 })
@@ -132,10 +132,10 @@ priv fn pace(tint: waystone.theme.Accent, mut v: ui.View<waystone.Msg>, l: wayst
                         v.spacer("up", .Fill, .Fill)
                         v.rect("bar", ui.Box { h: .Fixed { pt: std.num.max<f32>(2.0, shown[i].1.to_f32() / most.to_f32() * PLOT_H) }, style: bar })
                     }
-                    v.describe(0, "Level ${shown[i].0}, ${waystone.journal.span(shown[i].1)}")
+                    v.describe(0, "Level ${shown[i].0}, ${altar.journal.span(shown[i].1)}")
                 }
             }
-            let dim = v.style(ui.Style { text_align: .Some(.Center), ..waystone.theme.text(11.0, ui.FACE_TABULAR_MONO, waystone.theme.muted()) })
+            let dim = v.style(ui.Style { text_align: .Some(.Center), ..altar.theme.text(11.0, ui.FACE_TABULAR_MONO, altar.theme.muted()) })
             v.row("axis", ui.Box { h: .Fixed { pt: 14.0 }, gap }) { mut v =>
                 let each: u64 = if bar_w >= 18.0 { 1 } else { 2 }
                 for i in 0..n { v.text_box("n$i", if (n - 1 - i) % each == 0 { "${shown[i].0}" } else { "" }, .Fixed { pt: bar_w }, .Hug, dim) }
@@ -144,18 +144,18 @@ priv fn pace(tint: waystone.theme.Accent, mut v: ui.View<waystone.Msg>, l: wayst
     }
 }
 
-priv fn cell(mut v: ui.View<waystone.Msg>, key: str, text: str, width: f32, ink: ui.Color) {
+priv fn cell(mut v: ui.View<altar.Msg>, key: str, text: str, width: f32, ink: ui.Color) {
     let st = v.style(ui.Style { font: ui.Font.aligned(13.0, ui.FACE_TABULAR_MONO, .Right), color: .Some(ink) })
     v.text_box(key, text, .Fixed { pt: width }, .Hug, st)
 }
 
 /// A card of rows with a name, a time and a number of deaths.
-priv fn times(mut v: ui.View<waystone.Msg>, rows: Vec<(str, u64, u64)>) {
-    let small = v.style(waystone.theme.text(11.0, ui.FACE_REGULAR, waystone.theme.muted()))
-    let body = v.style(waystone.theme.text(13.0, ui.FACE_REGULAR, waystone.theme.ink()))
-    let right = v.style(ui.Style { font: ui.Font.aligned(11.0, ui.FACE_REGULAR, .Right), color: .Some(waystone.theme.muted()) })
-    let line = v.style(ui.Style { bg: .Some(waystone.theme.hairline()) })
-    v.col("card", ui.Box { style: v.style(waystone.theme.card()) }) { mut v =>
+priv fn times(mut v: ui.View<altar.Msg>, rows: Vec<(str, u64, u64)>) {
+    let small = v.style(altar.theme.text(11.0, ui.FACE_REGULAR, altar.theme.muted()))
+    let body = v.style(altar.theme.text(13.0, ui.FACE_REGULAR, altar.theme.ink()))
+    let right = v.style(ui.Style { font: ui.Font.aligned(11.0, ui.FACE_REGULAR, .Right), color: .Some(altar.theme.muted()) })
+    let line = v.style(ui.Style { bg: .Some(altar.theme.hairline()) })
+    v.col("card", ui.Box { style: v.style(altar.theme.card()) }) { mut v =>
         v.row("head", ui.Box { h: .Fixed { pt: 28.0 }, align: .Center, gap: 8.0, pad: ui.Insets.xy(14.0, 0.0) }) { mut v =>
             v.text("n", "Name", small)
             v.space()
@@ -167,35 +167,35 @@ priv fn times(mut v: ui.View<waystone.Msg>, rows: Vec<(str, u64, u64)>) {
             v.row("r$i", ui.Box { h: .Fixed { pt: 32.0 }, align: .Center, gap: 8.0, pad: ui.Insets.xy(14.0, 0.0) }) { mut v =>
                 v.text("n", rows[i].0, body)
                 v.space()
-                cell(mut v, "t", waystone.journal.span(rows[i].1), 80.0, waystone.theme.ink())
-                cell(mut v, "d", "${rows[i].2}", 60.0, if rows[i].2 == 0 { waystone.theme.muted() } else { waystone.theme.ink() })
+                cell(mut v, "t", altar.journal.span(rows[i].1), 80.0, altar.theme.ink())
+                cell(mut v, "d", "${rows[i].2}", 60.0, if rows[i].2 == 0 { altar.theme.muted() } else { altar.theme.ink() })
             }
         }
     }
 }
 
-priv fn acts(mut v: ui.View<waystone.Msg>, l: waystone.journal.Life) {
+priv fn acts(mut v: ui.View<altar.Msg>, l: altar.journal.Life) {
     let rows: Vec<(str, u64, u64)> = []
     for a in l.acts() { rows.push((if a.0 == 0 { "Elsewhere" } else { "Act ${a.0}" }, a.1, a.2)) }
     if rows.is_empty() { return }
     section(mut v, "acts", "By act", "Towns included") { mut v => times(mut v, rows) }
 }
 
-priv fn zones(mut v: ui.View<waystone.Msg>, key: str, title: str, note: str, found: Vec<waystone.journal.Place>) {
+priv fn zones(mut v: ui.View<altar.Msg>, key: str, title: str, note: str, found: Vec<altar.journal.Place>) {
     let rows: Vec<(str, u64, u64)> = []
     for p in found { rows.push((if p.name.is_empty() { p.id.clone() } else { p.name.clone() }, p.secs, p.deaths)) }
     if rows.is_empty() { return }
     section(mut v, key, title, note) { mut v => times(mut v, rows) }
 }
 
-priv fn passives(mut v: ui.View<waystone.Msg>, l: waystone.journal.Life) {
+priv fn passives(mut v: ui.View<altar.Msg>, l: altar.journal.Life) {
     let all = l.passives()
     if all.is_empty() { return }
     let count = "${l.picks.len()} points, ${l.refunds} refunded"
     section(mut v, "passives", "Passives", count) { mut v =>
-        let card = v.style(ui.Style { pad: ui.Insets.xy(14.0, 12.0), ..waystone.theme.card() })
-        let body = v.style(waystone.theme.text(13.0, ui.FACE_REGULAR, waystone.theme.ink()))
-        let small = v.style(waystone.theme.text(11.0, ui.FACE_REGULAR, waystone.theme.muted()))
+        let card = v.style(ui.Style { pad: ui.Insets.xy(14.0, 12.0), ..altar.theme.card() })
+        let body = v.style(altar.theme.text(13.0, ui.FACE_REGULAR, altar.theme.ink()))
+        let small = v.style(altar.theme.text(11.0, ui.FACE_REGULAR, altar.theme.muted()))
         let n = std.num.min<u64>(all.len(), PASSIVES)
         let half = (n + 1) / 2
         v.col("card", ui.Box { gap: 10.0, style: card }) { mut v =>
@@ -206,7 +206,7 @@ priv fn passives(mut v: ui.View<waystone.Msg>, l: waystone.journal.Life) {
                             v.row("p$i", ui.Box { align: .Center }) { mut v =>
                                 v.text("n", all[i].0.replace("[", "").replace("]", ""), body)
                                 v.space()
-                                cell(mut v, "x", "${all[i].1}", 30.0, waystone.theme.muted())
+                                cell(mut v, "x", "${all[i].1}", 30.0, altar.theme.muted())
                             }
                         }
                     }
@@ -218,8 +218,8 @@ priv fn passives(mut v: ui.View<waystone.Msg>, l: waystone.journal.Life) {
 }
 
 /// A button per character, the latest first.
-priv fn people(mut v: ui.View<waystone.Msg>, s: State, showing: str, body_w: f32) {
-    let shown: Vec<waystone.journal.Life> = []
+priv fn people(mut v: ui.View<altar.Msg>, s: State, showing: str, body_w: f32) {
+    let shown: Vec<altar.journal.Life> = []
     for l in s.journal.lives { if l.level >= KEPT_LEVEL || l.name == showing { shown.push(l.clone()) } }
     let n = shown.len()
     if n < 2 { return }
@@ -239,15 +239,15 @@ priv fn people(mut v: ui.View<waystone.Msg>, s: State, showing: str, body_w: f32
     let rows = (n + per - 1) / per
     let left = (at % per).to_f32() * each
     let top = (at / per).to_f32() * CHOICE_H
-    let (a, b) = waystone.theme.flow(mut v, "who", left, left + each)
-    let (c, d) = waystone.theme.flow(mut v, "who row", top, top + CHOICE_H)
+    let (a, b) = altar.theme.flow(mut v, "who", left, left + each)
+    let (c, d) = altar.theme.flow(mut v, "who row", top, top + CHOICE_H)
     let lo = std.num.max<f32>(a, 0.0)
     let hi = std.num.min<f32>(b, each * per.to_f32())
     let up = std.num.max<f32>(c, 0.0)
     let down = std.num.min<f32>(d, CHOICE_H * rows.to_f32())
-    let inset = waystone.theme.squash((hi - lo) / each)
+    let inset = altar.theme.squash((hi - lo) / each)
     let track = v.style(ui.Style { bg: .Some(ui.Color.srgb(255, 255, 255, 0.03)), radius: 14.0, corners: .Rounded, pad: ui.Insets.all(2.0) })
-    let mark = v.style(waystone.theme.bubble(ui.Color.srgb(255, 255, 255, 0.09), CHOICE_H * 0.5 - inset))
+    let mark = v.style(altar.theme.bubble(ui.Color.srgb(255, 255, 255, 0.09), CHOICE_H * 0.5 - inset))
     v.stack("people", ui.Box { w: .Fixed { pt: each * per.to_f32() + 4.0 }, h: .Fixed { pt: rows.to_f32() * CHOICE_H + 4.0 }, style: track }) { mut v =>
         v.col("rail", ui.Box { h: .Fill, pad: ui.Insets { left: lo, top: up + inset, right: 0.0, bottom: 0.0 } }) { mut v =>
             v.decorative()
@@ -259,7 +259,7 @@ priv fn people(mut v: ui.View<waystone.Msg>, s: State, showing: str, body_w: f32
                 let on = k == at
                 let st = v.style(ui.Style {
                     font: ui.Font.aligned(12.0, if on { ui.FACE_SEMIBOLD } else { ui.FACE_REGULAR }, .Center)
-                    color: .Some(waystone.theme.ink())
+                    color: .Some(altar.theme.ink())
                     bg: .Some(ui.Color.clear()), hover_bg: .Some(if on { ui.Color.clear() } else { ui.Color.srgb(255, 255, 255, 0.03) })
                     radius: 14.0, corners: .Capsule, pad: ui.Insets.xy(2.0, 0.0)
                 })
@@ -272,22 +272,22 @@ priv fn people(mut v: ui.View<waystone.Msg>, s: State, showing: str, body_w: f32
 
 priv const CHOICE_H: f32 = 24.0
 
-pub fn draw(tint: waystone.theme.Accent, s: State, mut v: ui.View<waystone.Msg>) {
+pub fn draw(tint: altar.theme.Accent, s: State, mut v: ui.View<altar.Msg>) {
     let body_w = std.num.min<f32>(v.width() - CHROME_W, PAGE_MAX)
-    let dim = v.style(waystone.theme.text(13.0, ui.FACE_REGULAR, waystone.theme.muted()))
-    let foot = v.style(waystone.theme.text(11.0, ui.FACE_REGULAR, waystone.theme.muted()))
-    v.scroll("scroll", ui.Box { h: .Fill, style: v.style(waystone.theme.page_scroll()) }) { mut v =>
+    let dim = v.style(altar.theme.text(13.0, ui.FACE_REGULAR, altar.theme.muted()))
+    let foot = v.style(altar.theme.text(11.0, ui.FACE_REGULAR, altar.theme.muted()))
+    v.scroll("scroll", ui.Box { h: .Fill, style: v.style(altar.theme.page_scroll()) }) { mut v =>
         v.col("body", ui.Box { gap: 20.0, max_w: PAGE_MAX }) { mut v =>
             let .Some(l) = s.journal.show(s.shown) else {
                 v.text("empty", "Nothing yet. This fills in from the game's log once your character gains a level.", dim)
                 return
             }
             people(mut v, s, l.name, body_w)
-            v.col("of ${l.name}", ui.Box { gap: 20.0, style: v.style(waystone.theme.fading(ui.Style {})) }) { mut v =>
+            v.col("of ${l.name}", ui.Box { gap: 20.0, style: v.style(altar.theme.fading(ui.Style {})) }) { mut v =>
                 hero(mut v, l)
                 pace(tint, mut v, l, body_w)
                 zones(mut v, "deadly", "Deadliest zones", "", l.top(ZONES) { p => p.deaths })
-                zones(mut v, "long", "Longest stays", "Towns left out", l.top(ZONES) { p => if waystone.journal.is_rest(p.id) { 0 } else { p.secs } })
+                zones(mut v, "long", "Longest stays", "Towns left out", l.top(ZONES) { p => if altar.journal.is_rest(p.id) { 0 } else { p.secs } })
                 acts(mut v, l)
                 passives(mut v, l)
                 v.text("foot", "From the game's log, as far back as it goes. The log doesn't record damage, or which skill killed what, and mentions only some rare kills.", foot)

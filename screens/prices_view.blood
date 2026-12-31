@@ -1,5 +1,5 @@
 /// The Prices list: toolbar, table, menus and footer.
-namespace waystone.prices
+namespace altar.prices
 
 priv const PAGE_CHROME_W: f32 = 232.0
 priv const STAR_W: f32 = 22.0
@@ -8,10 +8,10 @@ priv const SPARK_H: f32 = 18.0
 /// Below this window height the detail card takes the list's place.
 priv const TALL: f32 = 720.0
 
-priv fn say(m: Msg) -> waystone.Msg { .Prices { msg: m.clone() } }
+priv fn say(m: Msg) -> altar.Msg { .Prices { msg: m.clone() } }
 
 /// `text` cut to `width` points with an ellipsis.
-priv fn fit(mut v: ui.View<waystone.Msg>, text: str, font: ui.Font, width: f32) -> str {
+priv fn fit(mut v: ui.View<altar.Msg>, text: str, font: ui.Font, width: f32) -> str {
     if v.measure_text(text, font) <= width { return text.clone() }
     let n = text.len()
     while n > 0 {
@@ -25,15 +25,15 @@ priv fn fit(mut v: ui.View<waystone.Msg>, text: str, font: ui.Font, width: f32) 
 priv fn fixed(w: f32, h: f32) -> ui.Box { ui.Box { w: .Fixed { pt: w }, h: .Fixed { pt: h } } }
 
 priv fn tone_color(tone: i8) -> ui.Color {
-    if tone > 0 { waystone.theme.green() } else if tone < 0 { waystone.theme.red() } else { waystone.theme.muted() }
+    if tone > 0 { altar.theme.green() } else if tone < 0 { altar.theme.red() } else { altar.theme.muted() }
 }
 
-pub fn draw(tint: waystone.theme.Accent, s: State, mut v: ui.View<waystone.Msg>) {
+pub fn draw(tint: altar.theme.Accent, s: State, mut v: ui.View<altar.Msg>) {
     let w = std.num.max(v.width() - PAGE_CHROME_W, 280.0)
     let tall = v.height() >= TALL
     v.key(.Escape, ui.Mods {}, say(.Close))
     v.stack("prices", ui.Box { h: .Fill }) { mut v =>
-        v.col("body", ui.Box { h: .Fill, gap: 12.0, style: v.style(waystone.theme.page_scroll()) }) { mut v =>
+        v.col("body", ui.Box { h: .Fill, gap: 12.0, style: v.style(altar.theme.page_scroll()) }) { mut v =>
             if s.detail is .Some(d) && !tall {
                 v.scroll("only", ui.Box { h: .Fill }) { mut v => detail_card(s, d, w, mut v) }
             } else {
@@ -66,25 +66,25 @@ priv fn control_style() -> ui.Style {
 }
 
 /// A Mac pop-up button.
-priv fn popup(mut v: ui.View<waystone.Msg>, key: str, label: str, width: f32, menu: Menu) {
+priv fn popup(mut v: ui.View<altar.Msg>, key: str, label: str, width: f32, menu: Menu) {
     let st = v.style(control_style())
     let font = ui.Font.sized(13.0, ui.FACE_REGULAR)
-    let ink = v.style(waystone.theme.text(13.0, ui.FACE_REGULAR, waystone.theme.ink()))
+    let ink = v.style(altar.theme.text(13.0, ui.FACE_REGULAR, altar.theme.ink()))
     let shown = fit(mut v, label, font, width - 40.0)
     v.row(key, ui.Box { align: .Center, gap: 6.0, style: st, ..fixed(width, 28.0) }) { mut v =>
         v.text("label", shown, ink)
         v.space()
-        v.system_symbol("chevron", waystone.theme.symbol("chevron.up.chevron.down"), 12.0, 10.0, ui.FACE_SEMIBOLD, .Color { color: waystone.theme.muted() })
+        v.system_symbol("chevron", altar.theme.symbol("chevron.up.chevron.down"), 12.0, 10.0, ui.FACE_SEMIBOLD, .Color { color: altar.theme.muted() })
     }
     v.on_click(say(.Open { menu }))
     v.describe_click_label(label)
 }
 
-priv fn toolbar(s: State, w: f32, mut v: ui.View<waystone.Msg>) {
+priv fn toolbar(s: State, w: f32, mut v: ui.View<altar.Msg>) {
     let units_w = 60.0 * s.units.len().to_f32()
     v.col("tools", ui.Box { gap: 12.0 }) { mut v =>
         v.row("top", ui.Box { align: .Center, gap: 8.0 }) { mut v =>
-            popup(mut v, "category", waystone.ninja.title_of(s.cat), std.num.min(w - units_w - 16.0, 200.0), .Category)
+            popup(mut v, "category", altar.ninja.title_of(s.cat), std.num.min(w - units_w - 16.0, 200.0), .Category)
             v.space()
             if s.units.len() > 1 { unit_switch(s, units_w, mut v) }
         }
@@ -96,18 +96,18 @@ priv fn toolbar(s: State, w: f32, mut v: ui.View<waystone.Msg>) {
     }
 }
 
-priv fn unit_switch(s: State, width: f32, mut v: ui.View<waystone.Msg>) {
+priv fn unit_switch(s: State, width: f32, mut v: ui.View<altar.Msg>) {
     let rail = v.style(ui.Style { bg: .Some(fill()), radius: 14.0, corners: .Capsule, pad: ui.Insets.all(2.0) })
     let each = (width - 4.0) / s.units.len().to_f32()
     let at: u64 = 0
     for i in 0..s.units.len() { if s.units[i].id == s.unit { at = i } }
     v.stack("units", ui.Box { style: rail, ..fixed(width, 28.0) }) { mut v =>
-        waystone.theme.thumb(mut v, at, s.units.len(), each, 24.0, fill_selected())
+        altar.theme.thumb(mut v, at, s.units.len(), each, 24.0, fill_selected())
         v.row("choices", ui.Box { h: .Fill }) { mut v => for u in s.units {
             let on = u.id == s.unit
             let st = v.style(ui.Style {
                 font: ui.Font.aligned(12.0, if on { ui.FACE_SEMIBOLD } else { ui.FACE_REGULAR }, .Center)
-                color: .Some(waystone.theme.ink())
+                color: .Some(altar.theme.ink())
                 bg: .Some(ui.Color.clear()), hover_bg: .Some(if on { ui.Color.clear() } else { fill() })
                 radius: 14.0, corners: .Capsule
             })
@@ -117,29 +117,29 @@ priv fn unit_switch(s: State, width: f32, mut v: ui.View<waystone.Msg>) {
     }
 }
 
-priv fn search(s: State, mut v: ui.View<waystone.Msg>) {
+priv fn search(s: State, mut v: ui.View<altar.Msg>) {
     let id = v.scope_id().child("search").child("field")
     let st = v.style(ui.Style {
         bg: .Some(fill()), radius: 14.0, corners: .Capsule, focus_for: id
-        border_w: 1.0, border: .Some(waystone.theme.field_edge())
+        border_w: 1.0, border: .Some(altar.theme.field_edge())
         pad: ui.Insets { left: 28.0, top: 5.0, right: 28.0, bottom: 5.0 }
-        font: ui.Font.sized(13.0, ui.FACE_REGULAR), color: .Some(waystone.theme.ink())
+        font: ui.Font.sized(13.0, ui.FACE_REGULAR), color: .Some(altar.theme.ink())
     })
     let inset = v.style(ui.Style { pad: ui.Insets.xy(8.0, 0.0) })
     v.stack("search", ui.Box { h: .Fixed { pt: 28.0 } }) { mut v =>
         v.field("field", "Search", s.query, ui.FieldSpec { h: .Fixed { pt: 28.0 }, style: st }) { move t => say(.Search { text: t }) }
         v.row("icons", ui.Box { h: .Fill, align: .Center, style: inset }) { mut v =>
-            v.system_symbol("glass", waystone.theme.symbol("magnifyingglass"), 14.0, 12.0, ui.FACE_REGULAR, .Color { color: waystone.theme.muted() })
+            v.system_symbol("glass", altar.theme.symbol("magnifyingglass"), 14.0, 12.0, ui.FACE_REGULAR, .Color { color: altar.theme.muted() })
             v.space()
-            if s.query.len() > 0 { icon_button(mut v, "clear", "xmark.circle.fill", "Clear search", 14.0, waystone.theme.muted(), .Search { text: "" }) }
+            if s.query.len() > 0 { icon_button(mut v, "clear", "xmark.circle.fill", "Clear search", 14.0, altar.theme.muted(), .Search { text: "" }) }
         }
     }
 }
 
-priv fn icon_button(mut v: ui.View<waystone.Msg>, key: str, symbol: str, label: str, size: f32, color: ui.Color, move msg: Msg) {
+priv fn icon_button(mut v: ui.View<altar.Msg>, key: str, symbol: str, label: str, size: f32, color: ui.Color, move msg: Msg) {
     let st = v.style(ui.Style { radius: 14.0, corners: .Capsule, bg: .Some(ui.Color.clear()), hover_bg: .Some(fill_strong()) })
     v.row(key, ui.Box { align: .Center, justify: .Center, style: st, ..fixed(size + 8.0, size + 8.0) }) { mut v =>
-        v.system_symbol("i", waystone.theme.symbol(symbol), size, size - 1.0, ui.FACE_REGULAR, .Color { color })
+        v.system_symbol("i", altar.theme.symbol(symbol), size, size - 1.0, ui.FACE_REGULAR, .Color { color })
     }
     v.on_click(say(msg))
     v.describe_click_label(label)
@@ -152,8 +152,8 @@ priv fn narrow(w: f32) -> bool { w < 440.0 }
 priv fn spark_w(w: f32) -> f32 { if narrow(w) { 44.0 } else { 72.0 } }
 priv fn value_w(w: f32) -> f32 { if narrow(w) { 64.0 } else { 76.0 } }
 
-priv fn table(tint: waystone.theme.Accent, s: State, w: f32, mut v: ui.View<waystone.Msg>) {
-    let card = v.style(waystone.theme.card())
+priv fn table(tint: altar.theme.Accent, s: State, w: f32, mut v: ui.View<altar.Msg>) {
+    let card = v.style(altar.theme.card())
     v.col("table", ui.Box { h: .Fill, style: card }) { mut v =>
         header(s, w, mut v)
         rule(mut v, "head-rule", 0.0)
@@ -163,7 +163,7 @@ priv fn table(tint: waystone.theme.Accent, s: State, w: f32, mut v: ui.View<ways
             empty(s, w, mut v)
         } else {
             // Keyed by category, so a new list fades in from its top.
-            v.scroll("rows ${s.cat}", ui.Box { h: .Fill, style: v.style(waystone.theme.fading(ui.Style {})) }) { mut v =>
+            v.scroll("rows ${s.cat}", ui.Box { h: .Fill, style: v.style(altar.theme.fading(ui.Style {})) }) { mut v =>
                 // Only a change to the data, the pick or the width builds the rows again.
                 let stamp = s.rev * 8192 + std.num.min(w, 8191.0).to_u64()
                 v.col_rev("list", stamp, ui.Box {}) { mut v =>
@@ -179,14 +179,14 @@ priv fn table(tint: waystone.theme.Accent, s: State, w: f32, mut v: ui.View<ways
     }
 }
 
-priv fn rule(mut v: ui.View<waystone.Msg>, key: str, inset: f32) {
-    let st = v.style(ui.Style { bg: .Some(waystone.theme.hairline()) })
+priv fn rule(mut v: ui.View<altar.Msg>, key: str, inset: f32) {
+    let st = v.style(ui.Style { bg: .Some(altar.theme.hairline()) })
     v.row(key, ui.Box { h: .Fixed { pt: 1.0 }, pad: ui.Insets { left: inset, top: 0.0, right: 0.0, bottom: 0.0 } }) { mut v =>
         v.rect("line", ui.Box { h: .Fill, style: st })
     }
 }
 
-priv fn header(s: State, w: f32, mut v: ui.View<waystone.Msg>) {
+priv fn header(s: State, w: f32, mut v: ui.View<altar.Msg>) {
     v.row("head", ui.Box { h: .Fixed { pt: 28.0 }, align: .Center, gap: 8.0, pad: ui.Insets.xy(12.0, 0.0) }) { mut v =>
         if !narrow(w) { v.spacer("star", .Fixed { pt: STAR_W }, .Fill) }
         column(s, "Name", .Name, 0.0, mut v)
@@ -196,42 +196,42 @@ priv fn header(s: State, w: f32, mut v: ui.View<waystone.Msg>) {
 }
 
 /// A heading that sorts. Zero width fills and aligns left; others align right.
-priv fn column(s: State, label: str, by: waystone.ninja.Column, width: f32, mut v: ui.View<waystone.Msg>) {
+priv fn column(s: State, label: str, by: altar.ninja.Column, width: f32, mut v: ui.View<altar.Msg>) {
     let on = s.by == by
-    let color = if on { waystone.theme.ink() } else { waystone.theme.muted() }
-    let ink = v.style(ui.Style { hover_color: .Some(waystone.theme.ink()), inherit_hover: true, ..waystone.theme.text(11.0, if on { ui.FACE_SEMIBOLD } else { ui.FACE_REGULAR }, color) })
+    let color = if on { altar.theme.ink() } else { altar.theme.muted() }
+    let ink = v.style(ui.Style { hover_color: .Some(altar.theme.ink()), inherit_hover: true, ..altar.theme.text(11.0, if on { ui.FACE_SEMIBOLD } else { ui.FACE_REGULAR }, color) })
     let left = width == 0.0
     let box = ui.Box { h: .Fill, align: .Center, gap: 4.0, w: if left { .Fill } else { .Fixed { pt: width } } }
     v.row(label, box) { mut v =>
         if !left { v.space() }
-        if on { v.system_symbol("way", waystone.theme.symbol(if s.up { "chevron.up" } else { "chevron.down" }), 9.0, 8.0, ui.FACE_SEMIBOLD, .Color { color: waystone.theme.muted() }) }
+        if on { v.system_symbol("way", altar.theme.symbol(if s.up { "chevron.up" } else { "chevron.down" }), 9.0, 8.0, ui.FACE_SEMIBOLD, .Color { color: altar.theme.muted() }) }
         v.text("t", label, ink)
     }
     v.on_click(say(.Sort { by }))
 }
 
 /// Right-aligned text of a fixed width.
-priv fn number(mut v: ui.View<waystone.Msg>, key: str, text: str, width: f32, size: f32, color: ui.Color) {
+priv fn number(mut v: ui.View<altar.Msg>, key: str, text: str, width: f32, size: f32, color: ui.Color) {
     let st = v.style(ui.Style { font: ui.Font.aligned(size, ui.FACE_TABULAR_MONO, .Right), color: .Some(color) })
     v.text_box(key, text, .Fixed { pt: width }, .Hug, st)
 }
 
-priv fn row(tint: waystone.theme.Accent, l: Line, on: bool, w: f32, mut v: ui.View<waystone.Msg>) {
+priv fn row(tint: altar.theme.Accent, l: Line, on: bool, w: f32, mut v: ui.View<altar.Msg>) {
     let two = l.sub.len() > 0
     let st = v.style(ui.Style {
-        bg: .Some(if on { waystone.theme.accent(tint) } else { ui.Color.clear() })
-        hover_bg: .Some(if on { waystone.theme.accent(tint) } else { waystone.theme.hover_bg() })
+        bg: .Some(if on { altar.theme.accent(tint) } else { ui.Color.clear() })
+        hover_bg: .Some(if on { altar.theme.accent(tint) } else { altar.theme.hover_bg() })
     })
     let white = ui.Color.srgb(255, 255, 255, 1.0)
-    let soft = waystone.theme.on_accent_soft(tint)
-    let name = v.style(waystone.theme.text(13.0, ui.FACE_REGULAR, if on { white } else { waystone.theme.ink() }))
-    let small = v.style(waystone.theme.text(11.0, ui.FACE_REGULAR, if on { soft } else { waystone.theme.muted() }))
+    let soft = altar.theme.on_accent_soft(tint)
+    let name = v.style(altar.theme.text(13.0, ui.FACE_REGULAR, if on { white } else { altar.theme.ink() }))
+    let small = v.style(altar.theme.text(11.0, ui.FACE_REGULAR, if on { soft } else { altar.theme.muted() }))
     let room = w - 26.0 - value_w(w) - spark_w(w) - CHANGE_W - 24.0 - (if narrow(w) { 0.0 } else { STAR_W + 8.0 })
     let shown = fit(mut v, l.name, ui.Font.sized(13.0, ui.FACE_REGULAR), room)
     let under = if two { fit(mut v, l.sub, ui.Font.sized(11.0, ui.FACE_REGULAR), room) } else { "" }
     v.row(l.key, ui.Box { h: .Fixed { pt: if two { 44.0 } else { 34.0 } }, align: .Center, gap: 8.0, pad: ui.Insets.xy(12.0, 0.0), style: st }) { mut v =>
         if !narrow(w) {
-            let star = if on { white } else if l.watched { waystone.theme.ink() } else { waystone.theme.muted() }
+            let star = if on { white } else if l.watched { altar.theme.ink() } else { altar.theme.muted() }
             let (mark, label) = if l.watched { ("star.fill", "Stop watching") } else { ("star", "Watch") }
             icon_button(mut v, "star", mark, label, STAR_W - 8.0, star, .Watch { key: l.key.clone() })
         }
@@ -239,7 +239,7 @@ priv fn row(tint: waystone.theme.Accent, l: Line, on: bool, w: f32, mut v: ui.Vi
             v.text("name", shown, name)
             if two { v.text("sub", under, small) }
         }
-        number(mut v, "value", l.value, value_w(w), 13.0, if on { white } else { waystone.theme.ink() })
+        number(mut v, "value", l.value, value_w(w), 13.0, if on { white } else { altar.theme.ink() })
         spark(l.spark, spark_w(w), if on { white } else { tone_color(l.tone) }, mut v)
         number(mut v, "change", l.change, CHANGE_W, 13.0, if on { white } else { tone_color(l.tone) })
     }
@@ -255,7 +255,7 @@ priv fn range_of(xs: [f64]) -> (f64, f64) {
     (lo, hi)
 }
 
-priv fn spark(data: [f64], w: f32, color: ui.Color, mut v: ui.View<waystone.Msg>) {
+priv fn spark(data: [f64], w: f32, color: ui.Color, mut v: ui.View<altar.Msg>) {
     v.canvas_static("spark", ui.Size.new(w, SPARK_H)) { mut c =>
         if data.len() >= 2 {
             let (lo, hi) = range_of(data)
@@ -271,8 +271,8 @@ priv fn spark(data: [f64], w: f32, color: ui.Color, mut v: ui.View<waystone.Msg>
     }
 }
 
-priv fn more(s: State, mut v: ui.View<waystone.Msg>) {
-    let st = v.style(waystone.theme.text(11.0, ui.FACE_REGULAR, waystone.theme.muted()))
+priv fn more(s: State, mut v: ui.View<altar.Msg>) {
+    let st = v.style(altar.theme.text(11.0, ui.FACE_REGULAR, altar.theme.muted()))
     rule(mut v, "more-rule", 12.0)
     v.row("more", ui.Box { pad: ui.Insets.xy(12.0, 10.0) }) { mut v =>
         v.text("t", "Showing the first ${s.lines.len()} of ${s.total}. Search to find the rest.", st)
@@ -280,11 +280,11 @@ priv fn more(s: State, mut v: ui.View<waystone.Msg>) {
 }
 
 /// Busy items whose main trading pair disagrees with the average.
-priv fn gap_section(s: State, w: f32, mut v: ui.View<waystone.Msg>) {
-    let head = v.style(waystone.theme.text(15.0, ui.FACE_SEMIBOLD, waystone.theme.ink()))
-    let small = v.style(waystone.theme.text(11.0, ui.FACE_REGULAR, waystone.theme.muted()))
-    let name = v.style(waystone.theme.text(13.0, ui.FACE_REGULAR, waystone.theme.ink()))
-    let st = v.style(ui.Style { bg: .Some(ui.Color.clear()), hover_bg: .Some(waystone.theme.hover_bg()) })
+priv fn gap_section(s: State, w: f32, mut v: ui.View<altar.Msg>) {
+    let head = v.style(altar.theme.text(15.0, ui.FACE_SEMIBOLD, altar.theme.ink()))
+    let small = v.style(altar.theme.text(11.0, ui.FACE_REGULAR, altar.theme.muted()))
+    let name = v.style(altar.theme.text(13.0, ui.FACE_REGULAR, altar.theme.ink()))
+    let st = v.style(ui.Style { bg: .Some(ui.Color.clear()), hover_bg: .Some(altar.theme.hover_bg()) })
     rule(mut v, "gap-rule", 0.0)
     v.col("gaps", ui.Box {}) { mut v =>
         v.col("gap-head", ui.Box { gap: 2.0, pad: ui.Insets { left: 12.0, top: 16.0, right: 12.0, bottom: 8.0 } }) { mut v =>
@@ -298,7 +298,7 @@ priv fn gap_section(s: State, w: f32, mut v: ui.View<waystone.Msg>) {
                     v.text("name", g.name, name)
                     v.text("note", under, small)
                 }
-                number(mut v, "gap", g.gap, CHANGE_W, 13.0, waystone.theme.ink())
+                number(mut v, "gap", g.gap, CHANGE_W, 13.0, altar.theme.ink())
             }
             v.on_click(say(.Pick { key: g.key.clone() }))
         }
@@ -307,12 +307,12 @@ priv fn gap_section(s: State, w: f32, mut v: ui.View<waystone.Msg>) {
 
 /// Nothing to show yet, and nothing has gone wrong.
 priv fn waiting(s: State) -> bool {
-    s.lines.is_empty() && s.loaded < wanted(s).len() && trouble_of(s).len() == 0 && !(s.cat == waystone.ninja.WATCH && s.watch.is_empty())
+    s.lines.is_empty() && s.loaded < wanted(s).len() && trouble_of(s).len() == 0 && !(s.cat == altar.ninja.WATCH && s.watch.is_empty())
 }
 
 /// Gray bars where the rows will be, sized like them so nothing moves when prices arrive.
-priv fn skeleton(w: f32, mut v: ui.View<waystone.Msg>) {
-    let bar = v.style(ui.Style { bg: .Some(waystone.theme.hover_bg()), radius: 4.0, corners: .Squircle })
+priv fn skeleton(w: f32, mut v: ui.View<altar.Msg>) {
+    let bar = v.style(ui.Style { bg: .Some(altar.theme.hover_bg()), radius: 4.0, corners: .Squircle })
     v.col("skeleton", ui.Box { h: .Fill, style: v.style(ui.Style { clip_children: true, fade_enter: true, fade_exit: true }) }) { mut v =>
         for i in 0..SKELETON_ROWS {
             if i > 0 { rule(mut v, "r${i}", 12.0) }
@@ -332,11 +332,11 @@ priv fn skeleton(w: f32, mut v: ui.View<waystone.Msg>) {
 priv const SKELETON_ROWS: u64 = 24
 
 /// What an empty list is waiting for.
-priv fn empty(s: State, w: f32, mut v: ui.View<waystone.Msg>) {
-    let ink = v.style(ui.Style { font: ui.Font.aligned(13.0, ui.FACE_REGULAR, .Center), color: .Some(waystone.theme.muted()) })
+priv fn empty(s: State, w: f32, mut v: ui.View<altar.Msg>) {
+    let ink = v.style(ui.Style { font: ui.Font.aligned(13.0, ui.FACE_REGULAR, .Center), color: .Some(altar.theme.muted()) })
     let trouble = trouble_of(s)
     let text = if s.query.trim().len() > 0 && s.loaded > 0 { "No matches for “${s.query.trim()}”" }
-        else if s.cat == waystone.ninja.WATCH && s.watch.is_empty() { "Star an item to follow its price here" }
+        else if s.cat == altar.ninja.WATCH && s.watch.is_empty() { "Star an item to follow its price here" }
         else if trouble.len() > 0 { "${trouble}. Trying again soon." }
         else { "poe.ninja has no prices here yet" }
     v.col("empty", ui.Box { h: .Fill, align: .Center, justify: .Center, gap: 12.0 }) { mut v =>
@@ -345,8 +345,8 @@ priv fn empty(s: State, w: f32, mut v: ui.View<waystone.Msg>) {
     }
 }
 
-priv fn text_button(mut v: ui.View<waystone.Msg>, key: str, label: str, move msg: Msg) {
-    let st = v.style(ui.Style { font: ui.Font.aligned(12.0, ui.FACE_MEDIUM, .Center), color: .Some(waystone.theme.ink()), ..control_style() })
+priv fn text_button(mut v: ui.View<altar.Msg>, key: str, label: str, move msg: Msg) {
+    let st = v.style(ui.Style { font: ui.Font.aligned(12.0, ui.FACE_MEDIUM, .Center), color: .Some(altar.theme.ink()), ..control_style() })
     v.button_box(key, label, .Fixed { pt: 80.0 }, .Fixed { pt: 24.0 }, st, say(msg))
 }
 
@@ -359,31 +359,31 @@ priv fn trouble_of(s: State) -> str {
 
 // Footer
 
-priv fn footer(s: State, mut v: ui.View<waystone.Msg>) {
-    let st = v.style(waystone.theme.text(11.0, ui.FACE_REGULAR, waystone.theme.muted()))
+priv fn footer(s: State, mut v: ui.View<altar.Msg>) {
+    let st = v.style(altar.theme.text(11.0, ui.FACE_REGULAR, altar.theme.muted()))
     let trouble = trouble_of(s)
     let need = wanted(s).len()
     let text = if s.loaded == 0 { "Prices from poe.ninja" }
-        else if trouble.len() > 0 { "${trouble}. Prices are from ${waystone.ninja.age(s.oldest_ms, s.now_ms)}." }
+        else if trouble.len() > 0 { "${trouble}. Prices are from ${altar.ninja.age(s.oldest_ms, s.now_ms)}." }
         else if s.loaded < need { "Loading ${s.loaded} of ${need} lists from poe.ninja" }
-        else { "${s.total} ${if s.total == 1 { "price" } else { "prices" }} from poe.ninja, updated ${waystone.ninja.age(s.oldest_ms, s.now_ms)}" }
+        else { "${s.total} ${if s.total == 1 { "price" } else { "prices" }} from poe.ninja, updated ${altar.ninja.age(s.oldest_ms, s.now_ms)}" }
     v.row("foot", ui.Box { h: .Fixed { pt: 20.0 }, align: .Center, gap: 6.0 }) { mut v =>
         if trouble.len() > 0 && s.loaded > 0 {
-            v.system_symbol("warn", waystone.theme.symbol("exclamationmark.triangle.fill"), 12.0, 11.0, ui.FACE_REGULAR, .Color { color: waystone.theme.orange() })
+            v.system_symbol("warn", altar.theme.symbol("exclamationmark.triangle.fill"), 12.0, 11.0, ui.FACE_REGULAR, .Color { color: altar.theme.orange() })
         }
         v.text("t", text, st)
         v.space()
-        icon_button(mut v, "refresh", "arrow.clockwise", "Refresh prices", 12.0, waystone.theme.muted(), .Refresh)
+        icon_button(mut v, "refresh", "arrow.clockwise", "Refresh prices", 12.0, altar.theme.muted(), .Refresh)
     }
 }
 
 // Menus
 
 /// A floating panel at (`x`, `y`) of the page. A click anywhere else closes it.
-priv fn menu(mut v: ui.View<waystone.Msg>, x: f32, y: f32, body: |mut ui.View<waystone.Msg>| -> ()) {
+priv fn menu(mut v: ui.View<altar.Msg>, x: f32, y: f32, body: |mut ui.View<altar.Msg>| -> ()) {
     let layer = v.style(ui.Style { overlay: true })
     let clear = v.style(ui.Style { bg: .Some(ui.Color.clear()), hover_bg: .Some(ui.Color.clear()), pressed_bg: .Some(ui.Color.clear()) })
-    let panel = v.style(waystone.theme.menu_panel())
+    let panel = v.style(altar.theme.menu_panel())
     v.stack("menu", ui.Box { h: .Fill, style: layer }) { mut v =>
         v.button_box("away", "", .Fill, .Fill, clear, say(.Close))
         v.col("place", ui.Box { h: .Fill, w: .Hug, pad: ui.Insets { left: x, top: y, right: 0.0, bottom: 0.0 } }) { mut v =>
@@ -392,12 +392,12 @@ priv fn menu(mut v: ui.View<waystone.Msg>, x: f32, y: f32, body: |mut ui.View<wa
     }
 }
 
-priv fn menu_item(tint: waystone.theme.Accent, mut v: ui.View<waystone.Msg>, key: str, label: str, width: f32, on: bool, move msg: Msg) {
-    let st = v.style(ui.Style { bg: .Some(ui.Color.clear()), hover_bg: .Some(waystone.theme.accent(tint)), radius: 7.0, corners: .Squircle, pad: ui.Insets.xy(6.0, 0.0) })
-    let ink = v.style(waystone.theme.text(13.0, ui.FACE_REGULAR, waystone.theme.ink()))
+priv fn menu_item(tint: altar.theme.Accent, mut v: ui.View<altar.Msg>, key: str, label: str, width: f32, on: bool, move msg: Msg) {
+    let st = v.style(ui.Style { bg: .Some(ui.Color.clear()), hover_bg: .Some(altar.theme.accent(tint)), radius: 7.0, corners: .Squircle, pad: ui.Insets.xy(6.0, 0.0) })
+    let ink = v.style(altar.theme.text(13.0, ui.FACE_REGULAR, altar.theme.ink()))
     let shown = fit(mut v, label, ui.Font.sized(13.0, ui.FACE_REGULAR), width - 32.0)
     v.row(key, ui.Box { align: .Center, gap: 5.0, style: st, ..fixed(width, 23.0) }) { mut v =>
-        if on { v.system_symbol("on", waystone.theme.symbol("checkmark"), 12.0, 10.0, ui.FACE_SEMIBOLD, .Color { color: waystone.theme.ink() }) }
+        if on { v.system_symbol("on", altar.theme.symbol("checkmark"), 12.0, 10.0, ui.FACE_SEMIBOLD, .Color { color: altar.theme.ink() }) }
         else { v.spacer("off", .Fixed { pt: 12.0 }, .Fill) }
         v.text("t", shown, ink)
     }
@@ -405,35 +405,35 @@ priv fn menu_item(tint: waystone.theme.Accent, mut v: ui.View<waystone.Msg>, key
     v.describe(if on { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")
 }
 
-priv fn menu_head(mut v: ui.View<waystone.Msg>, key: str, label: str) {
-    let st = v.style(waystone.theme.text(11.0, ui.FACE_SEMIBOLD, waystone.theme.muted()))
+priv fn menu_head(mut v: ui.View<altar.Msg>, key: str, label: str) {
+    let st = v.style(altar.theme.text(11.0, ui.FACE_SEMIBOLD, altar.theme.muted()))
     v.row(key, ui.Box { h: .Fixed { pt: 22.0 }, align: .Center, pad: ui.Insets.xy(6.0, 0.0) }) { mut v => v.text("t", label, st) }
 }
 
-priv fn category_menu(tint: waystone.theme.Accent, s: State, mut v: ui.View<waystone.Msg>) {
+priv fn category_menu(tint: altar.theme.Accent, s: State, mut v: ui.View<altar.Msg>) {
     let each: f32 = 154.0
     v.row("columns", ui.Box { w: .Hug, gap: 6.0 }) { mut v =>
         v.col("exchange", ui.Box { w: .Fixed { pt: each } }) { mut v =>
             menu_head(mut v, "h", "Currency exchange")
-            for t in waystone.ninja.EXCHANGE {
+            for t in altar.ninja.EXCHANGE {
                 let cat = "ex:${t}"
-                menu_item(tint, mut v, t, waystone.ninja.pretty(t), each, cat == s.cat, .Show { cat: cat.clone() })
+                menu_item(tint, mut v, t, altar.ninja.pretty(t), each, cat == s.cat, .Show { cat: cat.clone() })
             }
         }
         v.col("items", ui.Box { w: .Fixed { pt: each } }) { mut v =>
             menu_head(mut v, "h", "Items")
-            for t in waystone.ninja.ITEMS {
+            for t in altar.ninja.ITEMS {
                 let cat = "st:${t}"
-                menu_item(tint, mut v, t, waystone.ninja.pretty(t), each, cat == s.cat, .Show { cat: cat.clone() })
+                menu_item(tint, mut v, t, altar.ninja.pretty(t), each, cat == s.cat, .Show { cat: cat.clone() })
             }
             menu_head(mut v, "h2", "Lists")
-            menu_item(tint, mut v, "watch", "Watchlist", each, s.cat == waystone.ninja.WATCH, .Show { cat: waystone.ninja.WATCH.clone() })
-            menu_item(tint, mut v, "all", "All exchange", each, s.cat == waystone.ninja.ALL, .Show { cat: waystone.ninja.ALL.clone() })
+            menu_item(tint, mut v, "watch", "Watchlist", each, s.cat == altar.ninja.WATCH, .Show { cat: altar.ninja.WATCH.clone() })
+            menu_item(tint, mut v, "all", "All exchange", each, s.cat == altar.ninja.ALL, .Show { cat: altar.ninja.ALL.clone() })
         }
     }
 }
 
-priv fn league_menu(tint: waystone.theme.Accent, s: State, mut v: ui.View<waystone.Msg>) {
+priv fn league_menu(tint: altar.theme.Accent, s: State, mut v: ui.View<altar.Msg>) {
     let each: f32 = 256.0
     v.col("leagues", ui.Box { w: .Fixed { pt: each } }) { mut v =>
         menu_item(tint, mut v, "follow", "Follow the current league", each, s.pinned is .None, .FollowLeague)

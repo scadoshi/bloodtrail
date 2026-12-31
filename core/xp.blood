@@ -1,5 +1,5 @@
 /// Path of Exile 2's experience penalty: how much XP a character gets in an area.
-namespace waystone.xp
+namespace altar.xp
 
 pub const MAX_LEVEL: u32 = 100
 /// Levels the bar chart shows past each end of the full-XP range.

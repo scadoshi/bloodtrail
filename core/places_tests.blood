@@ -1,4 +1,4 @@
-namespace waystone.places
+namespace altar.places
 
 test "reads Steam's library folders" {
     let vdf = "\"libraryfolders\"\n{\n\t\"0\"\n\t{\n\t\t\"path\"\t\t\"C:\\\\Program Files (x86)\\\\Steam\"\n\t\t\"label\"\t\t\"\"\n\t}\n\t\"1\"\n\t{\n\t\t\"path\"\t\t\"D:\\\\SteamLibrary\"\r\n\t}\n}\n"
@@ -20,6 +20,23 @@ test "looks where the game was installed first, then in Steam" {
 }
 
 test "takes a path apart" {
-    assert folder("C:/Users/x/Waystone/waystone.exe") == "C:/Users/x/Waystone"
+    assert folder("C:/Users/x/Altar/altar.exe") == "C:/Users/x/Altar"
     assert forward("C:\\a\\b") == "C:/a/b"
+}
+
+test "old saves come along once, and stay where they were" {
+    provide { std.sys.Host } {
+        let base = "out/places-test-${std.sys.Clock.wall().ns}"
+        defer { std.sys.Fs.remove_tree(base) catch { _ => {} } }
+        std.sys.Fs.make_dir_all("$base/old")?
+        std.sys.write_text("$base/old/timer.json", "one")?
+        bring_saves("$base/old", "$base/new")
+        assert std.sys.Fs.read_text("$base/new/timer.json")? == "one"
+        assert std.sys.Fs.read_text("$base/old/timer.json")? == "one"
+        std.sys.write_text("$base/old/timer.json", "two")?
+        bring_saves("$base/old", "$base/new")
+        assert std.sys.Fs.read_text("$base/new/timer.json")? == "one"
+        bring_saves("$base/none", "$base/other")
+        assert !std.sys.Fs.exists("$base/other")?
+    }
 }

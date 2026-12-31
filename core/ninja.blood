@@ -1,6 +1,6 @@
 /// poe.ninja's public economy data: categories, parsing, number formats, sorting and the request book.
-/// Nothing here does IO; `waystone.ninja_fetch` runs the requests this file asks for.
-namespace waystone.ninja
+/// Nothing here does IO; `altar.ninja_fetch` runs the requests this file asks for.
+namespace altar.ninja
 
 /// Exchange categories, in poe.ninja's order.
 pub const EXCHANGE: [str; 14] = [

@@ -1,5 +1,5 @@
 /// Events read from the game's Client.txt, and a reader that follows the file as it grows.
-namespace waystone.log
+namespace altar.log
 
 /// `time` is the log's own stamp, "YYYY/MM/DD HH:MM:SS".
 pub enum Event {

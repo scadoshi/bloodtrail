@@ -1,5 +1,5 @@
 /// Item Search: the filter, chips, relic rows and small controls under the result.
-namespace waystone.search
+namespace altar.search
 
 /// Width the sidebar and page padding take from the window; keep in step with main.blood.
 priv const PAGE_CHROME_W: f32 = 184.0 + 48.0
@@ -46,14 +46,14 @@ priv fn matches(filter: str, text: str) -> bool {
     std.text.lower(text).contains(std.text.lower(filter))
 }
 
-priv fn push_button(tint: waystone.theme.Accent, mut v: ui.View<waystone.Msg>, key: str, label: str, primary: bool, enabled: bool, move msg: waystone.Msg) {
-    let ink = if enabled { if primary { white() } else { waystone.theme.ink() } } else { waystone.theme.faint() }
-    let blue = waystone.theme.accent(tint)
+priv fn push_button(tint: altar.theme.Accent, mut v: ui.View<altar.Msg>, key: str, label: str, primary: bool, enabled: bool, move msg: altar.Msg) {
+    let ink = if enabled { if primary { white() } else { altar.theme.ink() } } else { altar.theme.faint() }
+    let blue = altar.theme.accent(tint)
     let st = v.style(ui.Style {
         font: ui.Font.aligned(13.0, if primary { ui.FACE_MEDIUM } else { ui.FACE_REGULAR }, .Center)
         color: .Some(ink)
-        bg: .Some(if primary && enabled { blue } else { waystone.theme.lift(0.15) })
-        hover_bg: .Some(if !enabled { waystone.theme.lift(0.15) } else if primary { waystone.theme.accent_hover(tint) } else { waystone.theme.lift(0.21) })
+        bg: .Some(if primary && enabled { blue } else { altar.theme.lift(0.15) })
+        hover_bg: .Some(if !enabled { altar.theme.lift(0.15) } else if primary { altar.theme.accent_hover(tint) } else { altar.theme.lift(0.21) })
         radius: 14.0, corners: .Capsule, pad: ui.Insets.xy(12.0, 5.0)
     })
     let w: ui.Sizing = .Fixed { pt: 72.0 }
@@ -69,16 +69,16 @@ priv fn push_button(tint: waystone.theme.Accent, mut v: ui.View<waystone.Msg>, k
     }
 }
 
-priv fn segments(mut v: ui.View<waystone.Msg>, key: str, labels: [str], on: u64, width: f32, pick: |u64| -> waystone.Msg) {
-    let track = v.style(ui.Style { bg: .Some(waystone.theme.lift(0.08)), radius: 14.0, corners: .Capsule, pad: ui.Insets.all(2.0) })
+priv fn segments(mut v: ui.View<altar.Msg>, key: str, labels: [str], on: u64, width: f32, pick: |u64| -> altar.Msg) {
+    let track = v.style(ui.Style { bg: .Some(altar.theme.lift(0.08)), radius: 14.0, corners: .Capsule, pad: ui.Insets.all(2.0) })
     let each = (width - 4.0) / labels.len().to_f32()
     v.stack(key, ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: 28.0 }, style: track }) { mut v =>
-        waystone.theme.thumb(mut v, on, labels.len(), each, 24.0, waystone.theme.lift(0.27))
+        altar.theme.thumb(mut v, on, labels.len(), each, 24.0, altar.theme.lift(0.27))
         v.row("choices", ui.Box { h: .Fill }) { mut v => for i in 0..labels.len() {
             let st = v.style(ui.Style {
                 font: ui.Font.aligned(13.0, if i == on { ui.FACE_MEDIUM } else { ui.FACE_REGULAR }, .Center)
-                color: .Some(waystone.theme.ink())
-                bg: .Some(ui.Color.clear()), hover_bg: .Some(if i == on { ui.Color.clear() } else { waystone.theme.lift(0.12) })
+                color: .Some(altar.theme.ink())
+                bg: .Some(ui.Color.clear()), hover_bg: .Some(if i == on { ui.Color.clear() } else { altar.theme.lift(0.12) })
                 radius: 14.0, corners: .Capsule, pad: ui.Insets.xy(4.0, 3.0)
             })
             v.button_box(labels[i], labels[i], .Fixed { pt: each }, .Fill, st, pick(i))
@@ -87,23 +87,23 @@ priv fn segments(mut v: ui.View<waystone.Msg>, key: str, labels: [str], on: u64,
     }
 }
 
-priv fn filter_field(s: State, mut v: ui.View<waystone.Msg>) {
+priv fn filter_field(s: State, mut v: ui.View<altar.Msg>) {
     let shell = v.style(ui.Style {
-        bg: .Some(waystone.theme.lift(0.08)), radius: 14.0, corners: .Capsule
-        border_w: 1.0, border: .Some(waystone.theme.field_edge())
+        bg: .Some(altar.theme.lift(0.08)), radius: 14.0, corners: .Capsule
+        border_w: 1.0, border: .Some(altar.theme.field_edge())
         pad: ui.Insets { left: 8.0, top: 0.0, right: 6.0, bottom: 0.0 }
     })
     let st = v.style(ui.Style { font: ui.Font.sized(13.0, ui.FACE_REGULAR), bg: .Some(ui.Color.clear()), pad: ui.Insets.xy(2.0, 2.0) })
     let room = v.width() - PAGE_CHROME_W - SEGMENTS_W - 24.0
     let w: ui.Sizing = .Fixed { pt: std.num.clamp(room, 100.0, 180.0) }
     v.row("filter", ui.Box { w, h: .Fixed { pt: 28.0 }, gap: 4.0, align: .Center, style: shell }) { mut v =>
-        v.system_symbol("glass", waystone.theme.symbol("magnifyingglass"), 16.0, 12.0, ui.FACE_MEDIUM, .Color { color: waystone.theme.muted() })
+        v.system_symbol("glass", altar.theme.symbol("magnifyingglass"), 16.0, 12.0, ui.FACE_MEDIUM, .Color { color: altar.theme.muted() })
         v.text_field("field", "Filter options", s.filter, ui.FieldSpec { h: .Fixed { pt: 22.0 }, style: st }) { move c =>
             .Search { msg: .Filter { change: move c } }
         }
         if !s.filter.value.is_empty() {
             v.row("x", ui.Box { w: .Fixed { pt: 18.0 }, h: .Fixed { pt: 22.0 }, align: .Center }) { mut v =>
-                v.system_symbol("i", waystone.theme.symbol("xmark.circle.fill"), 16.0, 12.0, ui.FACE_MEDIUM, .Color { color: waystone.theme.muted() })
+                v.system_symbol("i", altar.theme.symbol("xmark.circle.fill"), 16.0, 12.0, ui.FACE_MEDIUM, .Color { color: altar.theme.muted() })
             }
             v.on_click(.Search { msg: .ClearFilter })
             v.describe_click_label("Clear filter")
@@ -111,23 +111,23 @@ priv fn filter_field(s: State, mut v: ui.View<waystone.Msg>) {
     }
 }
 
-priv fn chip(tint: waystone.theme.Accent, mut v: ui.View<waystone.Msg>, key: str, label: str, on: bool, move msg: waystone.Msg) {
-    let blue = waystone.theme.accent(tint)
+priv fn chip(tint: altar.theme.Accent, mut v: ui.View<altar.Msg>, key: str, label: str, on: bool, move msg: altar.Msg) {
+    let blue = altar.theme.accent(tint)
     let st = v.style(ui.Style {
         font: ui.Font.aligned(13.0, ui.FACE_REGULAR, .Center)
-        color: .Some(if on { white() } else { waystone.theme.ink() })
-        bg: .Some(if on { blue } else { waystone.theme.lift(0.13) })
-        hover_bg: .Some(if on { waystone.theme.accent_hover(tint) } else { waystone.theme.lift(0.19) })
+        color: .Some(if on { white() } else { altar.theme.ink() })
+        bg: .Some(if on { blue } else { altar.theme.lift(0.13) })
+        hover_bg: .Some(if on { altar.theme.accent_hover(tint) } else { altar.theme.lift(0.19) })
         radius: 14.0, corners: .Capsule, pad: ui.Insets.xy(CHIP_PAD, 4.0), animate: true
     })
     v.button_box(key, label, .Hug, .Fixed { pt: 26.0 }, st, move msg)
     v.describe(if on { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")
 }
 
-priv struct Chip { label: str, on: bool, pick: waystone.search_text.Pick }
+priv struct Chip { label: str, on: bool, pick: altar.search_text.Pick }
 
 /// Lays chips out left to right, starting a new line when the next one won't fit.
-priv fn chip_lines(tint: waystone.theme.Accent, mut v: ui.View<waystone.Msg>, chips: [Chip]) {
+priv fn chip_lines(tint: altar.theme.Accent, mut v: ui.View<altar.Msg>, chips: [Chip]) {
     let room = v.width() - CHIP_CHROME_W
     let font = ui.Font.sized(13.0, ui.FACE_REGULAR)
     let from: u64 = 0
@@ -151,9 +151,9 @@ priv fn chip_lines(tint: waystone.theme.Accent, mut v: ui.View<waystone.Msg>, ch
     }
 }
 
-priv fn section(mut v: ui.View<waystone.Msg>, key: str, title: str, note: str) {
-    let head = v.style(waystone.theme.text(15.0, ui.FACE_SEMIBOLD, waystone.theme.ink()))
-    let small = v.style(waystone.theme.text(11.0, ui.FACE_REGULAR, waystone.theme.muted()))
+priv fn section(mut v: ui.View<altar.Msg>, key: str, title: str, note: str) {
+    let head = v.style(altar.theme.text(15.0, ui.FACE_SEMIBOLD, altar.theme.ink()))
+    let small = v.style(altar.theme.text(11.0, ui.FACE_REGULAR, altar.theme.muted()))
     v.row(key, ui.Box { gap: 8.0, align: .Center }) { mut v =>
         v.text("t", title, head)
         if !note.is_empty() { v.text("n", note, small) }
@@ -161,23 +161,23 @@ priv fn section(mut v: ui.View<waystone.Msg>, key: str, title: str, note: str) {
     v.describe_heading()
 }
 
-priv fn nothing_found(mut v: ui.View<waystone.Msg>, filter: str) {
-    let st = v.style(waystone.theme.text(13.0, ui.FACE_REGULAR, waystone.theme.muted()))
+priv fn nothing_found(mut v: ui.View<altar.Msg>, filter: str) {
+    let st = v.style(altar.theme.text(13.0, ui.FACE_REGULAR, altar.theme.muted()))
     v.text_box("none", "No options match \u{201c}$filter\u{201d}.", .Fill, .Hug, st)
 }
 
-priv fn not_loaded(mut v: ui.View<waystone.Msg>) {
-    let st = v.style(waystone.theme.text(13.0, ui.FACE_REGULAR, waystone.theme.muted()))
-    v.text_box("missing", "The option list didn't load. Reinstall Waystone to restore its data files.", .Fill, .Hug, st)
+priv fn not_loaded(mut v: ui.View<altar.Msg>) {
+    let st = v.style(altar.theme.text(13.0, ui.FACE_REGULAR, altar.theme.muted()))
+    v.text_box("missing", "The option list didn't load. Reinstall Altar to restore its data files.", .Fill, .Hug, st)
 }
 
-priv fn vendor_options(tint: waystone.theme.Accent, s: State, mut v: ui.View<waystone.Msg>) {
+priv fn vendor_options(tint: altar.theme.Accent, s: State, mut v: ui.View<altar.Msg>) {
     let filter = std.text.trim(s.filter.value)
-    v.scroll("vendor", ui.Box { h: .Fill, gap: 10.0, style: v.style(waystone.theme.page_scroll()) }) { mut v =>
+    v.scroll("vendor", ui.Box { h: .Fill, gap: 10.0, style: v.style(altar.theme.page_scroll()) }) { mut v =>
         if s.vendor.groups.len() == 0 { not_loaded(mut v) }
         if filter.is_empty() && s.vendor.groups.len() > 0 {
             section(mut v, "presets_head", "Presets", "Replaces your picks. Click again to clear.")
-            let active = waystone.search_text.active_preset(s.vendor, s.picks) ?? ""
+            let active = altar.search_text.active_preset(s.vendor, s.picks) ?? ""
             v.row("presets", ui.Box { gap: CHIP_GAP }) { mut v =>
                 for name in s.vendor.presets.keys_view() {
                     chip(tint, mut v, name, name, name == active, .Search { msg: .Preset { name: name.clone() } })
@@ -193,8 +193,8 @@ priv fn vendor_options(tint: waystone.theme.Accent, s: State, mut v: ui.View<way
             for o in 0..s.vendor.groups[g].options.len() {
                 let label = american(s.vendor.groups[g].options[o].label)
                 if !whole && !matches(filter, label) { continue }
-                let pick = waystone.search_text.Pick { group: g.to_u32(), option: o.to_u32() }
-                chips.push(Chip { label: move label, on: waystone.search_text.has(s.picks, pick), pick })
+                let pick = altar.search_text.Pick { group: g.to_u32(), option: o.to_u32() }
+                chips.push(Chip { label: move label, on: altar.search_text.has(s.picks, pick), pick })
             }
             if chips.len() == 0 { continue }
             shown += 1
@@ -208,10 +208,10 @@ priv fn vendor_options(tint: waystone.theme.Accent, s: State, mut v: ui.View<way
     }
 }
 
-priv fn group_card(tint: waystone.theme.Accent, mut v: ui.View<waystone.Msg>, ix: u64, name: str, single: bool, chips: [Chip]) {
-    let card = v.style(ui.Style { pad: ui.Insets { left: 12.0, top: 9.0, right: 12.0, bottom: 12.0 }, ..waystone.theme.card() })
-    let head = v.style(waystone.theme.text(13.0, ui.FACE_MEDIUM, waystone.theme.ink()))
-    let small = v.style(waystone.theme.text(11.0, ui.FACE_REGULAR, waystone.theme.muted()))
+priv fn group_card(tint: altar.theme.Accent, mut v: ui.View<altar.Msg>, ix: u64, name: str, single: bool, chips: [Chip]) {
+    let card = v.style(ui.Style { pad: ui.Insets { left: 12.0, top: 9.0, right: 12.0, bottom: 12.0 }, ..altar.theme.card() })
+    let head = v.style(altar.theme.text(13.0, ui.FACE_MEDIUM, altar.theme.ink()))
+    let small = v.style(altar.theme.text(11.0, ui.FACE_REGULAR, altar.theme.muted()))
     let (title, note) = title_and_note(name)
     if single { note = if note.is_empty() { "Pick one" } else { "$note, pick one" } }
     v.col_at("group", ix, ui.Box { gap: 8.0, style: card }) { mut v =>
@@ -223,14 +223,14 @@ priv fn group_card(tint: waystone.theme.Accent, mut v: ui.View<waystone.Msg>, ix
     }
 }
 
-priv fn word_fields(s: State, mut v: ui.View<waystone.Msg>) {
-    let card = v.style(waystone.theme.card())
-    let line = v.style(ui.Style { bg: .Some(waystone.theme.hairline()) })
+priv fn word_fields(s: State, mut v: ui.View<altar.Msg>) {
+    let card = v.style(altar.theme.card())
+    let line = v.style(ui.Style { bg: .Some(altar.theme.hairline()) })
     let row = v.style(ui.Style { pad: ui.Insets.xy(12.0, 5.0) })
-    let name = v.style(waystone.theme.text(13.0, ui.FACE_REGULAR, waystone.theme.ink()))
+    let name = v.style(altar.theme.text(13.0, ui.FACE_REGULAR, altar.theme.ink()))
     let field = v.style(ui.Style {
-        font: ui.Font.sized(13.0, ui.FACE_REGULAR), bg: .Some(waystone.theme.lift(0.08)), radius: 14.0, corners: .Capsule
-        border_w: 1.0, border: .Some(waystone.theme.field_edge())
+        font: ui.Font.sized(13.0, ui.FACE_REGULAR), bg: .Some(altar.theme.lift(0.08)), radius: 14.0, corners: .Capsule
+        border_w: 1.0, border: .Some(altar.theme.field_edge())
         pad: ui.Insets.xy(8.0, 4.0)
     })
     let spec = ui.FieldSpec { h: .Fixed { pt: 26.0 }, style: field }
@@ -249,10 +249,10 @@ priv fn word_fields(s: State, mut v: ui.View<waystone.Msg>) {
     }
 }
 
-priv fn relic_options(tint: waystone.theme.Accent, s: State, mut v: ui.View<waystone.Msg>) {
+priv fn relic_options(tint: altar.theme.Accent, s: State, mut v: ui.View<altar.Msg>) {
     let filter = std.text.trim(s.filter.value)
-    let small = v.style(waystone.theme.text(11.0, ui.FACE_REGULAR, waystone.theme.muted()))
-    v.scroll("relics", ui.Box { h: .Fill, gap: 10.0, style: v.style(waystone.theme.page_scroll()) }) { mut v =>
+    let small = v.style(altar.theme.text(11.0, ui.FACE_REGULAR, altar.theme.muted()))
+    v.scroll("relics", ui.Box { h: .Fill, gap: 10.0, style: v.style(altar.theme.page_scroll()) }) { mut v =>
         if s.relics.len() == 0 { not_loaded(mut v); return }
         v.row("join", ui.Box { gap: 10.0, align: .Center }) { mut v =>
             segments(mut v, "seg", ["Any of", "All of"], if s.match_all { 1 } else { 0 }, 160.0) { i =>
@@ -268,15 +268,15 @@ priv fn relic_options(tint: waystone.theme.Accent, s: State, mut v: ui.View<ways
 }
 
 /// Returns whether any relic of this kind passed the filter.
-priv fn relic_card(tint: waystone.theme.Accent, s: State, mut v: ui.View<waystone.Msg>, kind: str, title: str, filter: str) -> bool {
+priv fn relic_card(tint: altar.theme.Accent, s: State, mut v: ui.View<altar.Msg>, kind: str, title: str, filter: str) -> bool {
     let show: Vec<u64> = []
     for i in 0..s.relics.len() {
         if s.relics[i].kind == kind && matches(filter, s.relics[i].mod) { show.push(i) }
     }
     if show.len() == 0 { return false }
     section(mut v, "${kind}_head", title, "")
-    let card = v.style(waystone.theme.card())
-    let line = v.style(ui.Style { bg: .Some(waystone.theme.hairline()) })
+    let card = v.style(altar.theme.card())
+    let line = v.style(ui.Style { bg: .Some(altar.theme.hairline()) })
     v.col(kind, ui.Box { style: card }) { mut v =>
         for n in 0..show.len() {
             if n > 0 { v.rect("line$n", ui.Box { h: .Fixed { pt: 1.0 }, style: line }) }
@@ -286,16 +286,16 @@ priv fn relic_card(tint: waystone.theme.Accent, s: State, mut v: ui.View<wayston
     true
 }
 
-priv fn relic_row(tint: waystone.theme.Accent, s: State, mut v: ui.View<waystone.Msg>, i: u64) {
+priv fn relic_row(tint: altar.theme.Accent, s: State, mut v: ui.View<altar.Msg>, i: u64) {
     let on = s.relic_picks.contains(i.to_u32())
-    let row = v.style(ui.Style { bg: .Some(ui.Color.clear()), hover_bg: .Some(waystone.theme.hover_bg()), pad: ui.Insets.xy(12.0, 7.0) })
-    let name = v.style(waystone.theme.text(13.0, ui.FACE_REGULAR, waystone.theme.ink()))
-    let small = v.style(waystone.theme.text(11.0, ui.FACE_REGULAR, waystone.theme.muted()))
+    let row = v.style(ui.Style { bg: .Some(ui.Color.clear()), hover_bg: .Some(altar.theme.hover_bg()), pad: ui.Insets.xy(12.0, 7.0) })
+    let name = v.style(altar.theme.text(13.0, ui.FACE_REGULAR, altar.theme.ink()))
+    let small = v.style(altar.theme.text(11.0, ui.FACE_REGULAR, altar.theme.muted()))
     let label = s.relics[i].mod.replace("#", "x")
     v.row_ix(i, ui.Box { min_h: 32.0, gap: 8.0, align: .Center, style: row }) { mut v =>
         let symbol = if on { "checkmark.circle.fill" } else { "circle" }
-        let tint = if on { waystone.theme.accent_ink(tint) } else { waystone.theme.muted() }
-        v.system_symbol("check", waystone.theme.symbol(symbol), 18.0, 15.0, ui.FACE_REGULAR, .Color { color: tint })
+        let tint = if on { altar.theme.accent_ink(tint) } else { altar.theme.muted() }
+        v.system_symbol("check", altar.theme.symbol(symbol), 18.0, 15.0, ui.FACE_REGULAR, .Color { color: tint })
         v.text_box("mod", label, .Fill, .Hug, name)
         v.text("size", std.text.join(s.relics[i].sizes, " or "), small)
     }

@@ -1,15 +1,32 @@
-/// Where the game and Waystone keep their files on each system.
-namespace waystone.places
+/// Where the game and Altar keep their files on each system.
+namespace altar.places
 
 pub fn on_windows() -> bool { std.os.target() is .Windows }
 
-/// Where Waystone keeps its own settings and progress.
+/// Where Altar keeps its own settings and progress.
 pub fn support_dir() -> str needs { std.sys.Env } {
-    if on_windows() { return "${forward(std.sys.Env.var("APPDATA") ?? "")}/Waystone" }
+    if on_windows() { return "${forward(std.sys.Env.var("APPDATA") ?? "")}/Altar" }
+    "${std.sys.Env.var("HOME") ?? ""}/Library/Application Support/Altar"
+}
+
+/// Until 0.1 the app was called Waystone and kept its saves under that name.
+pub fn old_support_dir() -> str needs { std.sys.Env } {
     "${std.sys.Env.var("HOME") ?? ""}/Library/Application Support/Waystone"
 }
 
-/// The bundled JSON: beside the program on Windows, inside Waystone.app on a Mac, or `data/` when
+priv const SAVES: [str; 7] = ["app.json", "campaign.json", "experience.json", "journal.json", "prices.json", "search.json", "timer.json"]
+
+/// Copies the saves in `old` to `dir`, unless `dir` has some already. `old` stays as it was.
+pub fn bring_saves(old: str, dir: str) needs { std.sys.Fs } {
+    for f in SAVES { if std.sys.Fs.exists("$dir/$f") catch { _ => true } { return } }
+    for f in SAVES {
+        let text = std.sys.Fs.read_text("$old/$f") catch { _ => continue }
+        std.sys.Fs.make_dir_all(dir) catch { _ => return }
+        std.sys.write_text("$dir/$f", text) catch { _ => {} }
+    }
+}
+
+/// The bundled JSON: beside the program on Windows, inside Altar.app on a Mac, or `data/` when
 /// run from the project folder.
 pub fn data_dir() -> str needs { std.sys.Process } {
     let exe = forward(std.sys.Process.self_path() catch { _ => return "data" })

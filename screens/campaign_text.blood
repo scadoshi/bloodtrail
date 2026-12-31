@@ -1,7 +1,7 @@
 /// Wrapped text whose named people, places and things read a little stronger than the rest.
-namespace waystone.campaign
+namespace altar.campaign
 
-struct Line { runs: Vec<waystone.route.Span> }
+struct Line { runs: Vec<altar.route.Span> }
 
 /// Adds a piece to a line, joining it to the last run when the weight matches.
 fn Line.add(mut l: Line, text: str, strong: bool) {
@@ -9,7 +9,7 @@ fn Line.add(mut l: Line, text: str, strong: bool) {
     if n > 0 && (l.runs[n - 1].strong == strong || text == " ") {
         l.runs[n - 1].text.push(text)
     } else {
-        l.runs.push(waystone.route.Span { text: text.clone(), strong })
+        l.runs.push(altar.route.Span { text: text.clone(), strong })
     }
 }
 
@@ -18,7 +18,7 @@ fn Line.add(mut l: Line, text: str, strong: bool) {
 fn words(text: str) -> Vec<Line> {
     let out: Vec<Line> = []
     let word = Line { runs: [] }
-    for s in waystone.route.spans(text) {
+    for s in altar.route.spans(text) {
         let from: u64 = 0
         for i in 0..s.text.len() {
             let b = s.text.byte(i)
@@ -39,7 +39,7 @@ fn words(text: str) -> Vec<Line> {
 @derive(Copy)
 struct Rich { size: f32 = 13.0, ink: ui.Color, strong: ui.Color, line: f32 = 18.0 }
 
-fn rich(mut v: ui.View<waystone.Msg>, key: str, text: str, width: f32, look: Rich) {
+fn rich(mut v: ui.View<altar.Msg>, key: str, text: str, width: f32, look: Rich) {
     let lines = wrap(mut v, text, width, look)
     let plain_font = ui.Font.sized(look.size, ui.FACE_REGULAR)
     let strong_font = ui.Font.sized(look.size, ui.FACE_MEDIUM)
@@ -58,12 +58,12 @@ fn rich(mut v: ui.View<waystone.Msg>, key: str, text: str, width: f32, look: Ric
 }
 
 /// How tall `rich` draws `text`.
-fn rich_height(mut v: ui.View<waystone.Msg>, text: str, width: f32, look: Rich) -> f32 {
+fn rich_height(mut v: ui.View<altar.Msg>, text: str, width: f32, look: Rich) -> f32 {
     wrap(mut v, text, width, look).len().to_f32() * look.line
 }
 
 /// Breaks `text` into lines no wider than `width`.
-priv fn wrap(mut v: ui.View<waystone.Msg>, text: str, width: f32, look: Rich) -> Vec<Line> {
+priv fn wrap(mut v: ui.View<altar.Msg>, text: str, width: f32, look: Rich) -> Vec<Line> {
     let plain_font = ui.Font.sized(look.size, ui.FACE_REGULAR)
     let strong_font = ui.Font.sized(look.size, ui.FACE_MEDIUM)
     let space = v.measure_text(" ", plain_font)

@@ -1,5 +1,5 @@
 /// Builds the text the player pastes into the game's item search box.
-namespace waystone.search_text
+namespace altar.search_text
 
 /// The longest search the game accepts.
 pub const LIMIT: u64 = 250

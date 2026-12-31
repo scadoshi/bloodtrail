@@ -1,4 +1,4 @@
-# Tests Waystone on Windows and builds its installer.
+# Tests Altar on Windows and builds its installer.
 name: Windows
 
 on:
@@ -42,7 +42,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force out\pictures | Out-Null
           foreach ($x in 'Campaign', 'Character', 'Experience', 'Timer', 'Item Search', 'Prices') {
-            $p = Start-Process out\Waystone\waystone.exe -ArgumentList '--shot', "out\pictures\$($x -replace ' ', '').png", "`"$x`"" -PassThru -Wait
+            $p = Start-Process out\Altar\altar.exe -ArgumentList '--shot', "out\pictures\$($x -replace ' ', '').png", "`"$x`"" -PassThru -Wait
             "$x $($p.ExitCode)"
           }
       - name: Open the real app and photograph the desktop
@@ -58,9 +58,9 @@ jobs:
             $bmp.Save("$PWD\out\pictures\$name.png")
           }
           # Install it the way a player would, then open what got installed.
-          Start-Process out\Waystone-Setup.exe -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait
-          if (-not (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Waystone.lnk")) { throw 'No Start menu entry' }
-          $p = Start-Process "$env:LOCALAPPDATA\Programs\Waystone\waystone.exe" -PassThru
+          Start-Process out\Altar-Setup.exe -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait
+          if (-not (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Altar.lnk")) { throw 'No Start menu entry' }
+          $p = Start-Process "$env:LOCALAPPDATA\Programs\Altar\altar.exe" -PassThru
           Start-Sleep 8
           Photo 'desktop-no-log'
           New-Item -ItemType Directory -Force $logs | Out-Null
@@ -80,7 +80,7 @@ jobs:
           foreach ($k in 0x20, 0x10, 0x11) { [Win.Keys]::keybd_event($k, 0, 2, [UIntPtr]::Zero) }
           Start-Sleep 2
           Photo 'desktop-shortcut'
-          if ($p.HasExited) { throw "Waystone quit with $($p.ExitCode)" }
+          if ($p.HasExited) { throw "Altar quit with $($p.ExitCode)" }
           Stop-Process -Id $p.Id
       - name: Test
         if: always()
@@ -94,5 +94,5 @@ jobs:
         with:
           name: windows
           path: |
-            out/Waystone-Setup.exe
+            out/Altar-Setup.exe
             out/pictures

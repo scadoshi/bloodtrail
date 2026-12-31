@@ -1,5 +1,5 @@
 /// Expected values come from running the original app's Campaign and Guide code in node.
-namespace waystone.route
+namespace altar.route
 
 fn load_route() -> Route needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
     let r = Route.parse(std.sys.Fs.read_text("data/route.json")?)?

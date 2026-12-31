@@ -1,5 +1,5 @@
 /// Campaign screen: its state, messages and how they change it. The view is in campaign_view.blood.
-namespace waystone.campaign
+namespace altar.campaign
 
 pub enum Msg {
     ShowAct { act: u64 }
@@ -19,8 +19,8 @@ pub enum Msg {
 }
 
 pub struct State {
-    pub route: waystone.route.Route = waystone.route.Route {}
-    pub progress: waystone.route.Progress = waystone.route.Progress {}
+    pub route: altar.route.Route = altar.route.Route {}
+    pub progress: altar.route.Progress = altar.route.Progress {}
     /// The act on show.
     pub act: u64 = 0
     /// The stop being previewed; `.None` shows the current zone.
@@ -62,7 +62,7 @@ struct Saved {
 pub fn load(mut s: State, dir: str) needs { std.sys.Fs } fails { LoadError } {
     let path = std.path.join(dir, "route.json")
     let text = read(path)?
-    s.route = waystone.route.Route.parse(text) catch { b => fail LoadError.BadData { path, why: b.format() } }
+    s.route = altar.route.Route.parse(text) catch { b => fail LoadError.BadData { path, why: b.format() } }
     s.settle()
     let levels = std.path.join(dir, "levels.json")
     let guide = read(levels)?
@@ -115,7 +115,7 @@ pub fn State.shown(s: State) -> Option<u64> {
     s.route.first_of(s.act)
 }
 
-pub fn update(mut s: State, move msg: Msg, mut cmds: ui.Cmds<waystone.Msg>) {
+pub fn update(mut s: State, move msg: Msg, mut cmds: ui.Cmds<altar.Msg>) {
     match move msg {
         .ShowAct { act } => { s.act = act; s.preview = .None }
         .Preview { stop } => s.show(stop)
@@ -142,7 +142,7 @@ pub fn update(mut s: State, move msg: Msg, mut cmds: ui.Cmds<waystone.Msg>) {
         }
         .Reset => {
             if !s.asking_reset || s.reset_wait > 0 { return }
-            s.progress = waystone.route.Progress {}
+            s.progress = altar.route.Progress {}
             s.close_menu()
             s.act = 0
             s.preview = .None
@@ -163,7 +163,7 @@ fn State.show(mut s: State, stop: u64) {
 }
 
 /// `catchup` is true while replaying lines written before the app opened.
-pub fn on_log(mut s: State, e: waystone.log.Event, catchup: bool) {
+pub fn on_log(mut s: State, e: altar.log.Event, catchup: bool) {
     match e {
         .Zone { name, .. } => {
             if s.route.stop_for(s.progress.cur, name, catchup) is .Some(i) { s.go(i) }

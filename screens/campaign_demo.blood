@@ -1,5 +1,5 @@
 /// Act III of data/route.json and its guide levels, for offscreen screenshots.
-namespace waystone.campaign
+namespace altar.campaign
 
 priv const DEMO_ROUTE: str = r#"[{"id":"act1","label":"Act I","title":"The Bloated Land","zones":[]},
 {"id":"act2","label":"Act II","title":"The Vastiri Desert","zones":[]},
@@ -33,7 +33,7 @@ priv const DEMO_GUIDE: str = r#"{"zones":{"Sandswept Marsh":{"lvl":28.5,"note":"
 /// Sample state for offscreen screenshots.
 pub fn demo() -> State {
     let s = State { player_level: .Some(34u32) }
-    s.route = waystone.route.Route.parse(DEMO_ROUTE) ?? waystone.route.Route {}
+    s.route = altar.route.Route.parse(DEMO_ROUTE) ?? altar.route.Route {}
     let _ = try s.route.set_guide(DEMO_GUIDE)
     // Jiquani's Machinarium, with its first two steps ticked.
     s.go(8)

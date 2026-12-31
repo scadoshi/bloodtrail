@@ -1,5 +1,5 @@
 /// The campaign route: its data, zone matching against the game log, and progress.
-namespace waystone.route
+namespace altar.route
 
 @derive(std.Json)
 pub struct Reward {
