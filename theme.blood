@@ -381,6 +381,7 @@ pub fn symbol(name: str) -> str {
         "paintpalette.fill" => "paintpalette"
         "location.fill" => "paperplane.fill"
         "eye.fill" => "eye"
+        "arrow.down.circle.fill" => "arrow.down.circle"
         "safari.fill" => "arrow.up.right.square"
         "lightbulb.fill" => "info.circle"
         "checkmark.seal.fill" => "checkmark.circle.fill"
