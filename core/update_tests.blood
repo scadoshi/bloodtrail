@@ -48,6 +48,25 @@ test "every place that names the version agrees" {
     }
 }
 
+test "checking by hand says how it went" {
+    let s = bloodtrail.update.State { version: "0.2.0" }
+    let r = bloodtrail.update.Release { version: "0.2.0", url: "", sha256: "" }
+    bloodtrail.update.update(mut s, .Check)
+    assert bloodtrail.update.check_text(s) == "Checking…"
+    s.check = .Looking
+    bloodtrail.update.heard(mut s, .Some(r.clone()))
+    assert bloodtrail.update.check_text(s) == "Up to date" && bloodtrail.update.note(s) == ""
+    bloodtrail.update.settle(mut s)
+    assert bloodtrail.update.check_text(s) == "Check for updates"
+    s.check = .Looking
+    bloodtrail.update.heard(mut s, .None)
+    assert bloodtrail.update.check_text(s) == "Couldn't check"
+    s.check = .Looking
+    r.version = "0.2.1"
+    bloodtrail.update.heard(mut s, .Some(r))
+    assert bloodtrail.update.note(s) == "Update to 0.2.1"
+}
+
 test "a failed update offers the download page" {
     let r = bloodtrail.update.Release { version: "0.2.0", url: "", sha256: "" }
     let s = bloodtrail.update.State { phase: .Ready, found: .Some(r) }

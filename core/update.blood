@@ -22,9 +22,12 @@ pub enum Ask { Look, Fetch { r: Release } }
 pub enum Reply { Newest { r: Option<Release> }, File { r: Release, bytes: Vec<u8> }, Failed }
 
 pub enum Phase { Idle, Ready, Busy, Failed }
+/// How the last check the player asked for went.
+pub enum Check { None, Asked, Looking, Current, Failed }
 
 pub struct State {
     pub phase: Phase = .Idle
+    pub check: Check = .None
     pub found: Option<Release> = .None
     /// The version this copy counts as; tests pretend it's older.
     pub version: str = VERSION
@@ -34,9 +37,27 @@ pub struct State {
     pub next_ms: u64 = 0
 }
 
-pub enum Msg { Click }
+pub enum Msg { Click, Check }
 
-pub fn update(mut s: State, move msg: Msg) { match move msg { .Click => if s.found.is_some() { s.wanted = true } } }
+pub fn update(mut s: State, move msg: Msg) { 
+    match move msg {
+        .Click => if s.found.is_some() { s.wanted = true }
+        .Check => if !(s.check is .Looking) { s.check = .Asked }
+    }
+}
+
+/// What the button in Appearance says.
+pub fn check_text(s: State) -> str {
+    match s.check {
+        .None => "Check for updates"
+        .Asked | .Looking => "Checking…"
+        .Current => "Up to date"
+        .Failed => "Couldn't check"
+    }
+}
+
+/// Forgets how the last check went, so the button offers another.
+pub fn settle(mut s: State) { if s.check is .Current | .Failed { s.check = .None } }
 
 /// What the sidebar says, or "" while there's nothing to say.
 pub fn note(s: State) -> str {
@@ -142,12 +163,25 @@ priv fn get(url: str, most: u64) -> Vec<u8> needs { http.Client } fails { http.C
 /// What the main loop should do next.
 pub enum Next { Wait, Page, Install { r: Release, bytes: Vec<u8> } }
 
+/// Takes in GitHub's newest release.
+pub fn heard(mut s: State, r: Option<Release>) {
+    let looking = s.check is .Looking
+    let .Some(x) = r else { if looking { s.check = .Failed }; return }
+    if newer(x.version, s.version) {
+        s.found = .Some(x.clone())
+        s.phase = .Ready
+        if looking { s.check = .None }
+    } else if looking { s.check = .Current }
+}
+
 /// Asks when it's time, and takes in answers.
 pub fn pump(mut s: State, net: Net, now: u64) -> (bool, Next) {
     let changed = false
-    if now >= s.next_ms && !(s.phase is .Busy) {
+    let asked = s.check is .Asked
+    if (now >= s.next_ms || asked) && !(s.phase is .Busy) {
         s.next_ms = now + EVERY_MS
-        let _ = net.asks.try_send(.Look)
+        let sent = net.asks.try_send(.Look).is_ok()
+        if asked { s.check = if sent { .Looking } else { .Failed }; changed = true }
     }
     if s.wanted {
         s.wanted = false
@@ -159,8 +193,14 @@ pub fn pump(mut s: State, net: Net, now: u64) -> (bool, Next) {
     }
     if net.replies.try_recv().ok() is .Some(reply) {
         match move reply {
-            .Newest { r } => if r is .Some(x) && newer(x.version, s.version) { s.found = .Some(x.clone()); s.phase = .Ready; changed = true }
-            .Failed => if s.phase is .Busy { s.phase = .Failed; changed = true }
+            .Newest { r } => {
+                heard(mut s, r)
+                changed = true
+            }
+            .Failed => {
+                if s.phase is .Busy { s.phase = .Failed } else if s.check is .Looking { s.check = .Failed }
+                changed = true
+            }
             .File { r, bytes } => { return (true, .Install { r, bytes }) }
         }
     }

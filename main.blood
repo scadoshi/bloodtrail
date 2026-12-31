@@ -254,6 +254,18 @@ priv fn styling(mut v: ui.View<Msg>, s: State) {
                     }
                     if s.less_glass { v.text("why", "Off because Reduce transparency is on in macOS.", small) }
                 }
+                v.row("version", ui.Box { gap: 12.0, align: .Center }) { mut v =>
+                    v.text("t", "Version ${bloodtrail.update.VERSION}", small)
+                    v.space()
+                    // A version that's waiting is offered here too.
+                    let news = bloodtrail.update.note(s.update)
+                    let ready = !news.is_empty()
+                    let button = v.style(ui.Style {
+                        font: ui.Font.aligned(12.0, ui.FACE_REGULAR, .Center), color: .Some(theme.ink(t)), radius: 12.0, corners: .Capsule, pad: ui.Insets.xy(10.0, 0.0)
+                        bg: .Some(theme.fill_strong(t)), hover_bg: .Some(theme.hover_bg(t))
+                    })
+                    v.button_box("check", if ready { news } else { bloodtrail.update.check_text(s.update) }, .Hug, .Fixed { pt: 24.0 }, button, .Update { msg: if ready { .Click } else { .Check } })
+                }
             }
         }
     }
@@ -436,7 +448,7 @@ pub fn update(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
         .Quit => cmds.quit()
         .Campaign { msg } => bloodtrail.campaign.update(mut s.campaign, move msg, mut cmds)
         .ChooseLog => s.choosing_log = true
-        .ToggleStyling => s.styling = !s.styling
+        .ToggleStyling => { s.styling = !s.styling; bloodtrail.update.settle(mut s.update) }
         .PickAccent { accent } => match s.look { .Dark => s.accent = accent, .Light => s.light_accent = accent, .Blood => s.blood_accent = accent }
         .PickLook { look } => s.look = look
         .ToggleGlass => s.glass = !s.glass
