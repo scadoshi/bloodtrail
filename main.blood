@@ -223,7 +223,6 @@ priv fn styling(mut v: ui.View<Msg>, s: State) {
                         v.describe_click_label(a.title())
                     } }
                 }
-                v.rect("line", ui.Box { h: .Fixed { pt: 1.0 }, style: v.style(ui.Style { bg: .Some(theme.lift(t, 0.24)) }) })
                 v.row("opacity head", ui.Box { gap: 12.0, align: .Center }) { mut v =>
                     v.text("t", "Opacity", head)
                     v.space()
