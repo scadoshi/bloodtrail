@@ -12,7 +12,9 @@ A Path of Exile 2 companion for Mac and Windows. It reads the game's log to work
 
 You get those because the downloads aren't signed with a developer certificate yet.
 
-The Windows version is new. It passes its tests on GitHub's Windows machines with a made-up game log, but nobody has tried it on a real PC or with a real log yet. The Mac download is built for Apple silicon and Intel, but nobody has tried it on an Intel Mac.
+From 0.1.3 on, Bloodtrail tells you in the sidebar when there's a new version. Click it and it downloads, installs and opens again. Older versions need the new one installed over them once.
+
+The Windows version is new. It passes its tests on GitHub's Windows machines with a made-up game log, and it has been installed on one real PC so far. The Mac download is built for Apple silicon and Intel, but nobody has tried it on an Intel Mac.
 
 ## About it
 
@@ -28,7 +30,7 @@ The Character screen shows how a character has been played: hours, deaths, the z
 
 ![Character screen](docs/character.png)
 
-Appearance, at the bottom of the sidebar, has three themes (dark, light and blood), eight accent colors and a switch for the glass window.
+Appearance, at the bottom of the sidebar, has three themes (dark, light and blood), eight accent colors and an opacity slider, so you can see the game through the window. On a Mac what's behind it is blurred like glass. On Windows it isn't.
 
 ![Light and blood themes](docs/themes.png)
 
@@ -53,7 +55,7 @@ I left out the original's price check, compact overlay and wiki pictures.
 
 Bloodtrail looks for the log where the game normally puts it, including other Steam libraries on Windows. If it can't find it, it asks you to choose `Client.txt` yourself.
 
-Your progress stays on your computer. The app only goes online to get prices, and only while that screen is open.
+Your progress stays on your computer. The app goes online for two things: prices, while that screen is open, and asking GitHub whether there's a new version, when it opens and every six hours after.
 
 ## License
 

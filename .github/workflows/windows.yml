@@ -88,25 +88,19 @@ jobs:
           Stop-Process -Id $p.Id
           # See-through, as a normal window and on top, with and without the keyboard.
           $save = "$env:APPDATA\Bloodtrail\app.json"
-          $look = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
-          "Transparency effects were $((Get-ItemProperty $look).EnableTransparency)"
-          Set-ItemProperty $look EnableTransparency 1 -Type DWord
-          Stop-Process -Name explorer -Force
-          Start-Sleep 4
-          foreach ($c in @(0.6, $false, 3), @(0.6, $false, 4), @(0.4, $true, 3), @(0.4, $true, 4), @(0.6, $true, 0), @(0.4, $true, 0)) {
+          foreach ($c in @(0.7, $false), @(0.7, $true), @(0.4, $true)) {
             Start-Sleep 1
             $j = Get-Content $save -Raw | ConvertFrom-Json
             $j | Add-Member opacity $c[0] -Force
             $j.on_top = $c[1]
             [IO.File]::WriteAllText($save, ($j | ConvertTo-Json -Depth 20 -Compress))
-            $env:BLOODTRAIL_BLUR = $c[2]
             $kind = if ($c[1]) { 'top' } else { 'normal' }
             $p = Start-Process "$env:LOCALAPPDATA\Programs\Bloodtrail\bloodtrail.exe" -PassThru
             Start-Sleep 4
-            Photo "blur$($c[2])-$kind-$($c[0])"
+            Photo "opacity-$kind-$($c[0])"
             $n = Start-Process notepad -PassThru
             Start-Sleep 2
-            Photo "blur$($c[2])-$kind-$($c[0])-behind"
+            Photo "opacity-$kind-$($c[0])-behind"
             Stop-Process -Id $n.Id -ErrorAction SilentlyContinue
             if ($p.HasExited) { throw "Bloodtrail quit with $($p.ExitCode)" }
             Stop-Process -Id $p.Id
