@@ -1,0 +1,60 @@
+# Tests Waystone on Windows and builds its installer.
+name: Windows
+
+on:
+  push:
+    branches: [windows]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  BLOOD_VERSION: 0.0.28
+  BLOOD_SHA256: 096ab95093b94792736121437f43f5eed7a240d14030196c126db79dd1f6aa0b
+  # Any 64-bit PC, not only ones like the build machine.
+  BLOOD_CPU: x86-64
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - name: Keep line endings as they are
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - name: Install Blood
+        shell: pwsh
+        run: |
+          $zip = "$env:RUNNER_TEMP\blood.zip"
+          Invoke-WebRequest "https://github.com/anomalyco/blood/releases/download/v$env:BLOOD_VERSION/blood-$env:BLOOD_VERSION-windows-x86_64.zip" -OutFile $zip
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $env:BLOOD_SHA256) { throw 'Checksum mismatch' }
+          Expand-Archive $zip "$env:RUNNER_TEMP\blood"
+          $bin = Split-Path (Get-ChildItem "$env:RUNNER_TEMP\blood" -Recurse -Filter blood.exe | Select-Object -First 1).FullName
+          $bin >> $env:GITHUB_PATH
+          & "$bin\blood.exe" --version
+          clang --version
+      - name: Test
+        shell: pwsh
+        run: |
+          blood check
+          if ($LASTEXITCODE) { exit 1 }
+          blood test (Get-ChildItem -Recurse -Filter *_tests.blood | Resolve-Path -Relative | ForEach-Object { $_.TrimStart('.', '\') -replace '\\', '/' })
+      - name: Build
+        shell: pwsh
+        run: ./packaging/windows.ps1
+      - name: Take pictures
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force out\pictures | Out-Null
+          foreach ($x in 'Campaign', 'Character', 'Experience', 'Timer', 'Item Search', 'Prices') {
+            $p = Start-Process out\Waystone\waystone.exe -ArgumentList '--shot', "out\pictures\$($x -replace ' ', '').png", "`"$x`"" -PassThru -Wait
+            "$x $($p.ExitCode)"
+          }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows
+          path: |
+            out/Waystone-Setup.exe
+            out/pictures
