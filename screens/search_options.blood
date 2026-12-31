@@ -47,13 +47,13 @@ priv fn matches(filter: str, text: str) -> bool {
 }
 
 priv fn push_button(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, key: str, label: str, primary: bool, enabled: bool, move msg: bloodtrail.Msg) {
-    let ink = if enabled { if primary { white() } else { bloodtrail.theme.ink() } } else { bloodtrail.theme.faint() }
+    let ink = if enabled { if primary { white() } else { bloodtrail.theme.ink(tint) } } else { bloodtrail.theme.faint(tint) }
     let blue = bloodtrail.theme.accent(tint)
     let st = v.style(ui.Style {
         font: ui.Font.aligned(13.0, if primary { ui.FACE_MEDIUM } else { ui.FACE_REGULAR }, .Center)
         color: .Some(ink)
-        bg: .Some(if primary && enabled { blue } else { bloodtrail.theme.lift(0.15) })
-        hover_bg: .Some(if !enabled { bloodtrail.theme.lift(0.15) } else if primary { bloodtrail.theme.accent_hover(tint) } else { bloodtrail.theme.lift(0.21) })
+        bg: .Some(if primary && enabled { blue } else { bloodtrail.theme.lift(tint, 0.15) })
+        hover_bg: .Some(if !enabled { bloodtrail.theme.lift(tint, 0.15) } else if primary { bloodtrail.theme.accent_hover(tint) } else { bloodtrail.theme.lift(tint, 0.21) })
         radius: 14.0, corners: .Capsule, pad: ui.Insets.xy(12.0, 5.0)
     })
     let w: ui.Sizing = .Fixed { pt: 72.0 }
@@ -69,16 +69,16 @@ priv fn push_button(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>,
     }
 }
 
-priv fn segments(mut v: ui.View<bloodtrail.Msg>, key: str, labels: [str], on: u64, width: f32, pick: |u64| -> bloodtrail.Msg) {
-    let track = v.style(ui.Style { bg: .Some(bloodtrail.theme.lift(0.08)), radius: 14.0, corners: .Capsule, pad: ui.Insets.all(2.0) })
+priv fn segments(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, key: str, labels: [str], on: u64, width: f32, pick: |u64| -> bloodtrail.Msg) {
+    let track = v.style(ui.Style { bg: .Some(bloodtrail.theme.lift(tint, 0.08)), radius: 14.0, corners: .Capsule, pad: ui.Insets.all(2.0) })
     let each = (width - 4.0) / labels.len().to_f32()
     v.stack(key, ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: 28.0 }, style: track }) { mut v =>
-        bloodtrail.theme.thumb(mut v, on, labels.len(), each, 24.0, bloodtrail.theme.lift(0.27))
+        bloodtrail.theme.thumb(tint, mut v, on, labels.len(), each, 24.0, bloodtrail.theme.lift(tint, 0.27))
         v.row("choices", ui.Box { h: .Fill }) { mut v => for i in 0..labels.len() {
             let st = v.style(ui.Style {
                 font: ui.Font.aligned(13.0, if i == on { ui.FACE_MEDIUM } else { ui.FACE_REGULAR }, .Center)
-                color: .Some(bloodtrail.theme.ink())
-                bg: .Some(ui.Color.clear()), hover_bg: .Some(if i == on { ui.Color.clear() } else { bloodtrail.theme.lift(0.12) })
+                color: .Some(bloodtrail.theme.ink(tint))
+                bg: .Some(ui.Color.clear()), hover_bg: .Some(if i == on { ui.Color.clear() } else { bloodtrail.theme.lift(tint, 0.12) })
                 radius: 14.0, corners: .Capsule, pad: ui.Insets.xy(4.0, 3.0)
             })
             v.button_box(labels[i], labels[i], .Fixed { pt: each }, .Fill, st, pick(i))
@@ -87,23 +87,23 @@ priv fn segments(mut v: ui.View<bloodtrail.Msg>, key: str, labels: [str], on: u6
     }
 }
 
-priv fn filter_field(s: State, mut v: ui.View<bloodtrail.Msg>) {
+priv fn filter_field(tint: bloodtrail.theme.Tint, s: State, mut v: ui.View<bloodtrail.Msg>) {
     let shell = v.style(ui.Style {
-        bg: .Some(bloodtrail.theme.lift(0.08)), radius: 14.0, corners: .Capsule
-        border_w: 1.0, border: .Some(bloodtrail.theme.field_edge())
+        bg: .Some(bloodtrail.theme.lift(tint, 0.08)), radius: 14.0, corners: .Capsule
+        border_w: 1.0, border: .Some(bloodtrail.theme.field_edge(tint))
         pad: ui.Insets { left: 8.0, top: 0.0, right: 6.0, bottom: 0.0 }
     })
     let st = v.style(ui.Style { font: ui.Font.sized(13.0, ui.FACE_REGULAR), bg: .Some(ui.Color.clear()), pad: ui.Insets.xy(2.0, 2.0) })
     let room = v.width() - PAGE_CHROME_W - SEGMENTS_W - 24.0
     let w: ui.Sizing = .Fixed { pt: std.num.clamp(room, 100.0, 180.0) }
     v.row("filter", ui.Box { w, h: .Fixed { pt: 28.0 }, gap: 4.0, align: .Center, style: shell }) { mut v =>
-        v.system_symbol("glass", bloodtrail.theme.symbol("magnifyingglass"), 16.0, 12.0, ui.FACE_MEDIUM, .Color { color: bloodtrail.theme.muted() })
+        v.system_symbol("glass", bloodtrail.theme.symbol("magnifyingglass"), 16.0, 12.0, ui.FACE_MEDIUM, .Color { color: bloodtrail.theme.muted(tint) })
         v.text_field("field", "Filter options", s.filter, ui.FieldSpec { h: .Fixed { pt: 22.0 }, style: st }) { move c =>
             .Search { msg: .Filter { change: move c } }
         }
         if !s.filter.value.is_empty() {
             v.row("x", ui.Box { w: .Fixed { pt: 18.0 }, h: .Fixed { pt: 22.0 }, align: .Center }) { mut v =>
-                v.system_symbol("i", bloodtrail.theme.symbol("xmark.circle.fill"), 16.0, 12.0, ui.FACE_MEDIUM, .Color { color: bloodtrail.theme.muted() })
+                v.system_symbol("i", bloodtrail.theme.symbol("xmark.circle.fill"), 16.0, 12.0, ui.FACE_MEDIUM, .Color { color: bloodtrail.theme.muted(tint) })
             }
             v.on_click(.Search { msg: .ClearFilter })
             v.describe_click_label("Clear filter")
@@ -115,10 +115,11 @@ priv fn chip(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, key: s
     let blue = bloodtrail.theme.accent(tint)
     let st = v.style(ui.Style {
         font: ui.Font.aligned(13.0, ui.FACE_REGULAR, .Center)
-        color: .Some(if on { white() } else { bloodtrail.theme.ink() })
-        bg: .Some(if on { blue } else { bloodtrail.theme.lift(0.13) })
-        hover_bg: .Some(if on { bloodtrail.theme.accent_hover(tint) } else { bloodtrail.theme.lift(0.19) })
+        color: .Some(if on { white() } else { bloodtrail.theme.ink(tint) })
+        bg: .Some(if on { blue } else { bloodtrail.theme.lift(tint, 0.13) })
+        hover_bg: .Some(if on { bloodtrail.theme.accent_hover(tint) } else { bloodtrail.theme.lift(tint, 0.19) })
         radius: 14.0, corners: .Capsule, pad: ui.Insets.xy(CHIP_PAD, 4.0), animate: true
+        border_w: 1.0, border: .Some(if on { bloodtrail.theme.neon(tint) } else { ui.Color.clear() })
     })
     v.button_box(key, label, .Hug, .Fixed { pt: 26.0 }, st, move msg)
     v.describe(if on { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")
@@ -151,9 +152,9 @@ priv fn chip_lines(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, 
     }
 }
 
-priv fn section(mut v: ui.View<bloodtrail.Msg>, key: str, title: str, note: str) {
-    let head = v.style(bloodtrail.theme.text(15.0, ui.FACE_SEMIBOLD, bloodtrail.theme.ink()))
-    let small = v.style(bloodtrail.theme.text(11.0, ui.FACE_REGULAR, bloodtrail.theme.muted()))
+priv fn section(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, key: str, title: str, note: str) {
+    let head = v.style(bloodtrail.theme.text(15.0, ui.FACE_SEMIBOLD, bloodtrail.theme.ink(tint)))
+    let small = v.style(bloodtrail.theme.text(11.0, ui.FACE_REGULAR, bloodtrail.theme.muted(tint)))
     v.row(key, ui.Box { gap: 8.0, align: .Center }) { mut v =>
         v.text("t", title, head)
         if !note.is_empty() { v.text("n", note, small) }
@@ -161,29 +162,29 @@ priv fn section(mut v: ui.View<bloodtrail.Msg>, key: str, title: str, note: str)
     v.describe_heading()
 }
 
-priv fn nothing_found(mut v: ui.View<bloodtrail.Msg>, filter: str) {
-    let st = v.style(bloodtrail.theme.text(13.0, ui.FACE_REGULAR, bloodtrail.theme.muted()))
+priv fn nothing_found(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, filter: str) {
+    let st = v.style(bloodtrail.theme.text(13.0, ui.FACE_REGULAR, bloodtrail.theme.muted(tint)))
     v.text_box("none", "No options match \u{201c}$filter\u{201d}.", .Fill, .Hug, st)
 }
 
-priv fn not_loaded(mut v: ui.View<bloodtrail.Msg>) {
-    let st = v.style(bloodtrail.theme.text(13.0, ui.FACE_REGULAR, bloodtrail.theme.muted()))
+priv fn not_loaded(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>) {
+    let st = v.style(bloodtrail.theme.text(13.0, ui.FACE_REGULAR, bloodtrail.theme.muted(tint)))
     v.text_box("missing", "The option list didn't load. Reinstall Bloodtrail to restore its data files.", .Fill, .Hug, st)
 }
 
 priv fn vendor_options(tint: bloodtrail.theme.Tint, s: State, mut v: ui.View<bloodtrail.Msg>) {
     let filter = std.text.trim(s.filter.value)
     v.scroll("vendor", ui.Box { h: .Fill, gap: 10.0, style: v.style(bloodtrail.theme.page_scroll()) }) { mut v =>
-        if s.vendor.groups.len() == 0 { not_loaded(mut v) }
+        if s.vendor.groups.len() == 0 { not_loaded(tint, mut v) }
         if filter.is_empty() && s.vendor.groups.len() > 0 {
-            section(mut v, "presets_head", "Presets", "Replaces your picks. Click again to clear.")
+            section(tint, mut v, "presets_head", "Presets", "Replaces your picks. Click again to clear.")
             let active = bloodtrail.search_text.active_preset(s.vendor, s.picks) ?? ""
             v.row("presets", ui.Box { gap: CHIP_GAP }) { mut v =>
                 for name in s.vendor.presets.keys_view() {
                     chip(tint, mut v, name, name, name == active, .Search { msg: .Preset { name: name.clone() } })
                 }
             }
-            section(mut v, "options_head", "Options", "Finds items with at least one of these.")
+            section(tint, mut v, "options_head", "Options", "Finds items with at least one of these.")
         }
         let shown: u64 = 0
         for g in 0..s.vendor.groups.len() {
@@ -200,18 +201,18 @@ priv fn vendor_options(tint: bloodtrail.theme.Tint, s: State, mut v: ui.View<blo
             shown += 1
             group_card(tint, mut v, g, name, s.vendor.groups[g].is_single(), chips)
         }
-        if shown == 0 && !filter.is_empty() { nothing_found(mut v, filter) }
+        if shown == 0 && !filter.is_empty() { nothing_found(tint, mut v, filter) }
         if filter.is_empty() && s.vendor.groups.len() > 0 {
-            section(mut v, "words_head", "Your own words", "Separate words with |")
-            word_fields(s, mut v)
+            section(tint, mut v, "words_head", "Your own words", "Separate words with |")
+            word_fields(tint, s, mut v)
         }
     }
 }
 
 priv fn group_card(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, ix: u64, name: str, single: bool, chips: [Chip]) {
-    let card = v.style(ui.Style { pad: ui.Insets { left: 12.0, top: 9.0, right: 12.0, bottom: 12.0 }, ..bloodtrail.theme.card() })
-    let head = v.style(bloodtrail.theme.text(13.0, ui.FACE_MEDIUM, bloodtrail.theme.ink()))
-    let small = v.style(bloodtrail.theme.text(11.0, ui.FACE_REGULAR, bloodtrail.theme.muted()))
+    let card = v.style(ui.Style { pad: ui.Insets { left: 12.0, top: 9.0, right: 12.0, bottom: 12.0 }, ..bloodtrail.theme.card(tint) })
+    let head = v.style(bloodtrail.theme.text(13.0, ui.FACE_MEDIUM, bloodtrail.theme.ink(tint)))
+    let small = v.style(bloodtrail.theme.text(11.0, ui.FACE_REGULAR, bloodtrail.theme.muted(tint)))
     let (title, note) = title_and_note(name)
     if single { note = if note.is_empty() { "Pick one" } else { "$note, pick one" } }
     v.col_at("group", ix, ui.Box { gap: 8.0, style: card }) { mut v =>
@@ -223,14 +224,14 @@ priv fn group_card(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, 
     }
 }
 
-priv fn word_fields(s: State, mut v: ui.View<bloodtrail.Msg>) {
-    let card = v.style(bloodtrail.theme.card())
-    let line = v.style(ui.Style { bg: .Some(bloodtrail.theme.hairline()) })
+priv fn word_fields(tint: bloodtrail.theme.Tint, s: State, mut v: ui.View<bloodtrail.Msg>) {
+    let card = v.style(bloodtrail.theme.card(tint))
+    let line = v.style(ui.Style { bg: .Some(bloodtrail.theme.hairline(tint)) })
     let row = v.style(ui.Style { pad: ui.Insets.xy(12.0, 5.0) })
-    let name = v.style(bloodtrail.theme.text(13.0, ui.FACE_REGULAR, bloodtrail.theme.ink()))
+    let name = v.style(bloodtrail.theme.text(13.0, ui.FACE_REGULAR, bloodtrail.theme.ink(tint)))
     let field = v.style(ui.Style {
-        font: ui.Font.sized(13.0, ui.FACE_REGULAR), bg: .Some(bloodtrail.theme.lift(0.08)), radius: 14.0, corners: .Capsule
-        border_w: 1.0, border: .Some(bloodtrail.theme.field_edge())
+        font: ui.Font.sized(13.0, ui.FACE_REGULAR), bg: .Some(bloodtrail.theme.lift(tint, 0.08)), radius: 14.0, corners: .Capsule
+        border_w: 1.0, border: .Some(bloodtrail.theme.field_edge(tint))
         pad: ui.Insets.xy(8.0, 4.0)
     })
     let spec = ui.FieldSpec { h: .Fixed { pt: 26.0 }, style: field }
@@ -251,11 +252,11 @@ priv fn word_fields(s: State, mut v: ui.View<bloodtrail.Msg>) {
 
 priv fn relic_options(tint: bloodtrail.theme.Tint, s: State, mut v: ui.View<bloodtrail.Msg>) {
     let filter = std.text.trim(s.filter.value)
-    let small = v.style(bloodtrail.theme.text(11.0, ui.FACE_REGULAR, bloodtrail.theme.muted()))
+    let small = v.style(bloodtrail.theme.text(11.0, ui.FACE_REGULAR, bloodtrail.theme.muted(tint)))
     v.scroll("relics", ui.Box { h: .Fill, gap: 10.0, style: v.style(bloodtrail.theme.page_scroll()) }) { mut v =>
-        if s.relics.len() == 0 { not_loaded(mut v); return }
+        if s.relics.len() == 0 { not_loaded(tint, mut v); return }
         v.row("join", ui.Box { gap: 10.0, align: .Center }) { mut v =>
-            segments(mut v, "seg", ["Any of", "All of"], if s.match_all { 1 } else { 0 }, 160.0) { i =>
+            segments(tint, mut v, "seg", ["Any of", "All of"], if s.match_all { 1 } else { 0 }, 160.0) { i =>
                 .Search { msg: .MatchAll { on: i == 1 } }
             }
             let note = if s.match_all { "Relics with every pick." } else { "Relics with at least one pick." }
@@ -263,7 +264,7 @@ priv fn relic_options(tint: bloodtrail.theme.Tint, s: State, mut v: ui.View<bloo
         }
         let before = relic_card(tint, s, mut v, "prefix", "Prefixes", filter)
         let after = relic_card(tint, s, mut v, "suffix", "Suffixes", filter)
-        if !before && !after { nothing_found(mut v, filter) }
+        if !before && !after { nothing_found(tint, mut v, filter) }
     }
 }
 
@@ -274,9 +275,9 @@ priv fn relic_card(tint: bloodtrail.theme.Tint, s: State, mut v: ui.View<bloodtr
         if s.relics[i].kind == kind && matches(filter, s.relics[i].mod) { show.push(i) }
     }
     if show.len() == 0 { return false }
-    section(mut v, "${kind}_head", title, "")
-    let card = v.style(bloodtrail.theme.card())
-    let line = v.style(ui.Style { bg: .Some(bloodtrail.theme.hairline()) })
+    section(tint, mut v, "${kind}_head", title, "")
+    let card = v.style(bloodtrail.theme.card(tint))
+    let line = v.style(ui.Style { bg: .Some(bloodtrail.theme.hairline(tint)) })
     v.col(kind, ui.Box { style: card }) { mut v =>
         for n in 0..show.len() {
             if n > 0 { v.rect("line$n", ui.Box { h: .Fixed { pt: 1.0 }, style: line }) }
@@ -288,14 +289,14 @@ priv fn relic_card(tint: bloodtrail.theme.Tint, s: State, mut v: ui.View<bloodtr
 
 priv fn relic_row(tint: bloodtrail.theme.Tint, s: State, mut v: ui.View<bloodtrail.Msg>, i: u64) {
     let on = s.relic_picks.contains(i.to_u32())
-    let row = v.style(ui.Style { bg: .Some(ui.Color.clear()), hover_bg: .Some(bloodtrail.theme.hover_bg()), pad: ui.Insets.xy(12.0, 7.0) })
-    let name = v.style(bloodtrail.theme.text(13.0, ui.FACE_REGULAR, bloodtrail.theme.ink()))
-    let small = v.style(bloodtrail.theme.text(11.0, ui.FACE_REGULAR, bloodtrail.theme.muted()))
+    let row = v.style(ui.Style { bg: .Some(ui.Color.clear()), hover_bg: .Some(bloodtrail.theme.hover_bg(tint)), pad: ui.Insets.xy(12.0, 7.0) })
+    let name = v.style(bloodtrail.theme.text(13.0, ui.FACE_REGULAR, bloodtrail.theme.ink(tint)))
+    let small = v.style(bloodtrail.theme.text(11.0, ui.FACE_REGULAR, bloodtrail.theme.muted(tint)))
     let label = s.relics[i].mod.replace("#", "x")
     v.row_ix(i, ui.Box { min_h: 32.0, gap: 8.0, align: .Center, style: row }) { mut v =>
         let symbol = if on { "checkmark.circle.fill" } else { "circle" }
-        let tint = if on { bloodtrail.theme.accent_ink(tint) } else { bloodtrail.theme.muted() }
-        v.system_symbol("check", bloodtrail.theme.symbol(symbol), 18.0, 15.0, ui.FACE_REGULAR, .Color { color: tint })
+        let mark = if on { bloodtrail.theme.accent_ink(tint) } else { bloodtrail.theme.muted(tint) }
+        v.system_symbol("check", bloodtrail.theme.symbol(symbol), 18.0, 15.0, ui.FACE_REGULAR, .Color { color: mark })
         v.text_box("mod", label, .Fill, .Hug, name)
         v.text("size", std.text.join(s.relics[i].sizes, " or "), small)
     }

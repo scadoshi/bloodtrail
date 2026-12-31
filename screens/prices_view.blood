@@ -24,8 +24,8 @@ priv fn fit(mut v: ui.View<bloodtrail.Msg>, text: str, font: ui.Font, width: f32
 
 priv fn fixed(w: f32, h: f32) -> ui.Box { ui.Box { w: .Fixed { pt: w }, h: .Fixed { pt: h } } }
 
-priv fn tone_color(tone: i8) -> ui.Color {
-    if tone > 0 { bloodtrail.theme.green() } else if tone < 0 { bloodtrail.theme.red() } else { bloodtrail.theme.muted() }
+priv fn tone_color(tint: bloodtrail.theme.Tint, tone: i8) -> ui.Color {
+    if tone > 0 { bloodtrail.theme.green(tint) } else if tone < 0 { bloodtrail.theme.red(tint) } else { bloodtrail.theme.muted(tint) }
 }
 
 pub fn draw(tint: bloodtrail.theme.Tint, s: State, mut v: ui.View<bloodtrail.Msg>) {
@@ -35,13 +35,13 @@ pub fn draw(tint: bloodtrail.theme.Tint, s: State, mut v: ui.View<bloodtrail.Msg
     v.stack("prices", ui.Box { h: .Fill }) { mut v =>
         v.col("body", ui.Box { h: .Fill, gap: 12.0, style: v.style(bloodtrail.theme.page_scroll()) }) { mut v =>
             if s.detail is .Some(d) && !tall {
-                v.scroll("only", ui.Box { h: .Fill }) { mut v => detail_card(s, d, w, mut v) }
+                v.scroll("only", ui.Box { h: .Fill }) { mut v => detail_card(tint, s, d, w, mut v) }
             } else {
-                toolbar(s, w, mut v)
+                toolbar(tint, s, w, mut v)
                 table(tint, s, w, mut v)
-                if s.detail is .Some(d) { detail_card(s, d, w, mut v) }
+                if s.detail is .Some(d) { detail_card(tint, s, d, w, mut v) }
             }
-            footer(s, mut v)
+            footer(tint, s, mut v)
         }
         match s.menu {
             .None => {}
@@ -53,62 +53,57 @@ pub fn draw(tint: bloodtrail.theme.Tint, s: State, mut v: ui.View<bloodtrail.Msg
 
 // Toolbar
 
-/// Neutral fills, as on the Campaign screen. The renderer blends in linear light, so small alphas go far.
-priv fn fill() -> ui.Color { ui.Color.srgb(255, 255, 255, 0.03) }
-priv fn fill_strong() -> ui.Color { ui.Color.srgb(255, 255, 255, 0.07) }
-priv fn fill_selected() -> ui.Color { ui.Color.srgb(255, 255, 255, 0.09) }
-
-priv fn control_style() -> ui.Style {
+priv fn control_style(tint: bloodtrail.theme.Tint) -> ui.Style {
     ui.Style {
-        bg: .Some(fill()), hover_bg: .Some(fill_strong())
+        bg: .Some(bloodtrail.theme.fill(tint)), hover_bg: .Some(bloodtrail.theme.fill_strong(tint))
         radius: 14.0, corners: .Capsule, pad: ui.Insets.xy(10.0, 0.0)
     }
 }
 
 /// A Mac pop-up button.
-priv fn popup(mut v: ui.View<bloodtrail.Msg>, key: str, label: str, width: f32, menu: Menu) {
-    let st = v.style(control_style())
+priv fn popup(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, key: str, label: str, width: f32, menu: Menu) {
+    let st = v.style(control_style(tint))
     let font = ui.Font.sized(13.0, ui.FACE_REGULAR)
-    let ink = v.style(bloodtrail.theme.text(13.0, ui.FACE_REGULAR, bloodtrail.theme.ink()))
+    let ink = v.style(bloodtrail.theme.text(13.0, ui.FACE_REGULAR, bloodtrail.theme.ink(tint)))
     let shown = fit(mut v, label, font, width - 40.0)
     v.row(key, ui.Box { align: .Center, gap: 6.0, style: st, ..fixed(width, 28.0) }) { mut v =>
         v.text("label", shown, ink)
         v.space()
-        v.system_symbol("chevron", bloodtrail.theme.symbol("chevron.up.chevron.down"), 12.0, 10.0, ui.FACE_SEMIBOLD, .Color { color: bloodtrail.theme.muted() })
+        v.system_symbol("chevron", bloodtrail.theme.symbol("chevron.up.chevron.down"), 12.0, 10.0, ui.FACE_SEMIBOLD, .Color { color: bloodtrail.theme.muted(tint) })
     }
     v.on_click(say(.Open { menu }))
     v.describe_click_label(label)
 }
 
-priv fn toolbar(s: State, w: f32, mut v: ui.View<bloodtrail.Msg>) {
+priv fn toolbar(tint: bloodtrail.theme.Tint, s: State, w: f32, mut v: ui.View<bloodtrail.Msg>) {
     let units_w = 60.0 * s.units.len().to_f32()
     v.col("tools", ui.Box { gap: 12.0 }) { mut v =>
         v.row("top", ui.Box { align: .Center, gap: 8.0 }) { mut v =>
-            popup(mut v, "category", bloodtrail.ninja.title_of(s.cat), std.num.min(w - units_w - 16.0, 200.0), .Category)
+            popup(tint, mut v, "category", bloodtrail.ninja.title_of(s.cat), std.num.min(w - units_w - 16.0, 200.0), .Category)
             v.space()
-            if s.units.len() > 1 { unit_switch(s, units_w, mut v) }
+            if s.units.len() > 1 { unit_switch(tint, s, units_w, mut v) }
         }
         v.row("find", ui.Box { align: .Center, gap: 8.0 }) { mut v =>
             let league_w = if narrow(w) { 132.0 } else { 220.0 }
-            search(s, mut v)
-            popup(mut v, "league", if s.league.len() > 0 { s.league.clone() } else { "League" }, league_w, .League)
+            search(tint, s, mut v)
+            popup(tint, mut v, "league", if s.league.len() > 0 { s.league.clone() } else { "League" }, league_w, .League)
         }
     }
 }
 
-priv fn unit_switch(s: State, width: f32, mut v: ui.View<bloodtrail.Msg>) {
-    let rail = v.style(ui.Style { bg: .Some(fill()), radius: 14.0, corners: .Capsule, pad: ui.Insets.all(2.0) })
+priv fn unit_switch(tint: bloodtrail.theme.Tint, s: State, width: f32, mut v: ui.View<bloodtrail.Msg>) {
+    let rail = v.style(ui.Style { bg: .Some(bloodtrail.theme.fill(tint)), radius: 14.0, corners: .Capsule, pad: ui.Insets.all(2.0) })
     let each = (width - 4.0) / s.units.len().to_f32()
     let at: u64 = 0
     for i in 0..s.units.len() { if s.units[i].id == s.unit { at = i } }
     v.stack("units", ui.Box { style: rail, ..fixed(width, 28.0) }) { mut v =>
-        bloodtrail.theme.thumb(mut v, at, s.units.len(), each, 24.0, fill_selected())
+        bloodtrail.theme.thumb(tint, mut v, at, s.units.len(), each, 24.0, bloodtrail.theme.fill_selected(tint))
         v.row("choices", ui.Box { h: .Fill }) { mut v => for u in s.units {
             let on = u.id == s.unit
             let st = v.style(ui.Style {
                 font: ui.Font.aligned(12.0, if on { ui.FACE_SEMIBOLD } else { ui.FACE_REGULAR }, .Center)
-                color: .Some(bloodtrail.theme.ink())
-                bg: .Some(ui.Color.clear()), hover_bg: .Some(if on { ui.Color.clear() } else { fill() })
+                color: .Some(bloodtrail.theme.ink(tint))
+                bg: .Some(ui.Color.clear()), hover_bg: .Some(if on { ui.Color.clear() } else { bloodtrail.theme.fill(tint) })
                 radius: 14.0, corners: .Capsule
             })
             v.button_box(u.id, u.name, .Fixed { pt: each }, .Fill, st, say(.Unit { id: u.id.clone() }))
@@ -117,27 +112,27 @@ priv fn unit_switch(s: State, width: f32, mut v: ui.View<bloodtrail.Msg>) {
     }
 }
 
-priv fn search(s: State, mut v: ui.View<bloodtrail.Msg>) {
+priv fn search(tint: bloodtrail.theme.Tint, s: State, mut v: ui.View<bloodtrail.Msg>) {
     let id = v.scope_id().child("search").child("field")
     let st = v.style(ui.Style {
-        bg: .Some(fill()), radius: 14.0, corners: .Capsule, focus_for: id
-        border_w: 1.0, border: .Some(bloodtrail.theme.field_edge())
+        bg: .Some(bloodtrail.theme.fill(tint)), radius: 14.0, corners: .Capsule, focus_for: id
+        border_w: 1.0, border: .Some(bloodtrail.theme.field_edge(tint))
         pad: ui.Insets { left: 28.0, top: 5.0, right: 28.0, bottom: 5.0 }
-        font: ui.Font.sized(13.0, ui.FACE_REGULAR), color: .Some(bloodtrail.theme.ink())
+        font: ui.Font.sized(13.0, ui.FACE_REGULAR), color: .Some(bloodtrail.theme.ink(tint))
     })
     let inset = v.style(ui.Style { pad: ui.Insets.xy(8.0, 0.0) })
     v.stack("search", ui.Box { h: .Fixed { pt: 28.0 } }) { mut v =>
         v.field("field", "Search", s.query, ui.FieldSpec { h: .Fixed { pt: 28.0 }, style: st }) { move t => say(.Search { text: t }) }
         v.row("icons", ui.Box { h: .Fill, align: .Center, style: inset }) { mut v =>
-            v.system_symbol("glass", bloodtrail.theme.symbol("magnifyingglass"), 14.0, 12.0, ui.FACE_REGULAR, .Color { color: bloodtrail.theme.muted() })
+            v.system_symbol("glass", bloodtrail.theme.symbol("magnifyingglass"), 14.0, 12.0, ui.FACE_REGULAR, .Color { color: bloodtrail.theme.muted(tint) })
             v.space()
-            if s.query.len() > 0 { icon_button(mut v, "clear", "xmark.circle.fill", "Clear search", 14.0, bloodtrail.theme.muted(), .Search { text: "" }) }
+            if s.query.len() > 0 { icon_button(tint, mut v, "clear", "xmark.circle.fill", "Clear search", 14.0, bloodtrail.theme.muted(tint), .Search { text: "" }) }
         }
     }
 }
 
-priv fn icon_button(mut v: ui.View<bloodtrail.Msg>, key: str, symbol: str, label: str, size: f32, color: ui.Color, move msg: Msg) {
-    let st = v.style(ui.Style { radius: 14.0, corners: .Capsule, bg: .Some(ui.Color.clear()), hover_bg: .Some(fill_strong()) })
+priv fn icon_button(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, key: str, symbol: str, label: str, size: f32, color: ui.Color, move msg: Msg) {
+    let st = v.style(ui.Style { radius: 14.0, corners: .Capsule, bg: .Some(ui.Color.clear()), hover_bg: .Some(bloodtrail.theme.fill_strong(tint)) })
     v.row(key, ui.Box { align: .Center, justify: .Center, style: st, ..fixed(size + 8.0, size + 8.0) }) { mut v =>
         v.system_symbol("i", bloodtrail.theme.symbol(symbol), size, size - 1.0, ui.FACE_REGULAR, .Color { color })
     }
@@ -153,14 +148,14 @@ priv fn spark_w(w: f32) -> f32 { if narrow(w) { 44.0 } else { 72.0 } }
 priv fn value_w(w: f32) -> f32 { if narrow(w) { 64.0 } else { 76.0 } }
 
 priv fn table(tint: bloodtrail.theme.Tint, s: State, w: f32, mut v: ui.View<bloodtrail.Msg>) {
-    let card = v.style(bloodtrail.theme.card())
+    let card = v.style(bloodtrail.theme.card(tint))
     v.col("table", ui.Box { h: .Fill, style: card }) { mut v =>
-        header(s, w, mut v)
-        rule(mut v, "head-rule", 0.0)
+        header(tint, s, w, mut v)
+        rule(tint, mut v, "head-rule", 0.0)
         if waiting(s) {
-            skeleton(w, mut v)
+            skeleton(tint, w, mut v)
         } else if s.lines.is_empty() {
-            empty(s, w, mut v)
+            empty(tint, s, w, mut v)
         } else {
             // Keyed by category, so a new list fades in from its top.
             v.scroll("rows ${s.cat}", ui.Box { h: .Fill, style: v.style(bloodtrail.theme.fading(ui.Style {})) }) { mut v =>
@@ -168,43 +163,43 @@ priv fn table(tint: bloodtrail.theme.Tint, s: State, w: f32, mut v: ui.View<bloo
                 let stamp = s.rev * 8192 + std.num.min(w, 8191.0).to_u64()
                 v.col_rev("list", stamp, ui.Box {}) { mut v =>
                     for i in 0..s.lines.len() {
-                        if i > 0 { rule(mut v, "r${i}", 12.0) }
+                        if i > 0 { rule(tint, mut v, "r${i}", 12.0) }
                         row(tint, s.lines[i], s.lines[i].key == s.picked, w, mut v)
                     }
-                    if s.total > s.lines.len() { more(s, mut v) }
-                    if s.gaps.len() > 0 { gap_section(s, w, mut v) }
+                    if s.total > s.lines.len() { more(tint, s, mut v) }
+                    if s.gaps.len() > 0 { gap_section(tint, s, w, mut v) }
                 }
             }
         }
     }
 }
 
-priv fn rule(mut v: ui.View<bloodtrail.Msg>, key: str, inset: f32) {
-    let st = v.style(ui.Style { bg: .Some(bloodtrail.theme.hairline()) })
+priv fn rule(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, key: str, inset: f32) {
+    let st = v.style(ui.Style { bg: .Some(bloodtrail.theme.hairline(tint)) })
     v.row(key, ui.Box { h: .Fixed { pt: 1.0 }, pad: ui.Insets { left: inset, top: 0.0, right: 0.0, bottom: 0.0 } }) { mut v =>
         v.rect("line", ui.Box { h: .Fill, style: st })
     }
 }
 
-priv fn header(s: State, w: f32, mut v: ui.View<bloodtrail.Msg>) {
+priv fn header(tint: bloodtrail.theme.Tint, s: State, w: f32, mut v: ui.View<bloodtrail.Msg>) {
     v.row("head", ui.Box { h: .Fixed { pt: 28.0 }, align: .Center, gap: 8.0, pad: ui.Insets.xy(12.0, 0.0) }) { mut v =>
         if !narrow(w) { v.spacer("star", .Fixed { pt: STAR_W }, .Fill) }
-        column(s, "Name", .Name, 0.0, mut v)
-        column(s, "Value", .Value, value_w(w), mut v)
-        column(s, "7 days", .Change, spark_w(w) + 8.0 + CHANGE_W, mut v)
+        column(tint, s, "Name", .Name, 0.0, mut v)
+        column(tint, s, "Value", .Value, value_w(w), mut v)
+        column(tint, s, "7 days", .Change, spark_w(w) + 8.0 + CHANGE_W, mut v)
     }
 }
 
 /// A heading that sorts. Zero width fills and aligns left; others align right.
-priv fn column(s: State, label: str, by: bloodtrail.ninja.Column, width: f32, mut v: ui.View<bloodtrail.Msg>) {
+priv fn column(tint: bloodtrail.theme.Tint, s: State, label: str, by: bloodtrail.ninja.Column, width: f32, mut v: ui.View<bloodtrail.Msg>) {
     let on = s.by == by
-    let color = if on { bloodtrail.theme.ink() } else { bloodtrail.theme.muted() }
-    let ink = v.style(ui.Style { hover_color: .Some(bloodtrail.theme.ink()), inherit_hover: true, ..bloodtrail.theme.text(11.0, if on { ui.FACE_SEMIBOLD } else { ui.FACE_REGULAR }, color) })
+    let color = if on { bloodtrail.theme.ink(tint) } else { bloodtrail.theme.muted(tint) }
+    let ink = v.style(ui.Style { hover_color: .Some(bloodtrail.theme.ink(tint)), inherit_hover: true, ..bloodtrail.theme.text(11.0, if on { ui.FACE_SEMIBOLD } else { ui.FACE_REGULAR }, color) })
     let left = width == 0.0
     let box = ui.Box { h: .Fill, align: .Center, gap: 4.0, w: if left { .Fill } else { .Fixed { pt: width } } }
     v.row(label, box) { mut v =>
         if !left { v.space() }
-        if on { v.system_symbol("way", bloodtrail.theme.symbol(if s.up { "chevron.up" } else { "chevron.down" }), 9.0, 8.0, ui.FACE_SEMIBOLD, .Color { color: bloodtrail.theme.muted() }) }
+        if on { v.system_symbol("way", bloodtrail.theme.symbol(if s.up { "chevron.up" } else { "chevron.down" }), 9.0, 8.0, ui.FACE_SEMIBOLD, .Color { color: bloodtrail.theme.muted(tint) }) }
         v.text("t", label, ink)
     }
     v.on_click(say(.Sort { by }))
@@ -220,28 +215,29 @@ priv fn row(tint: bloodtrail.theme.Tint, l: Line, on: bool, w: f32, mut v: ui.Vi
     let two = l.sub.len() > 0
     let st = v.style(ui.Style {
         bg: .Some(if on { bloodtrail.theme.accent(tint) } else { ui.Color.clear() })
-        hover_bg: .Some(if on { bloodtrail.theme.accent(tint) } else { bloodtrail.theme.hover_bg() })
+        hover_bg: .Some(if on { bloodtrail.theme.accent(tint) } else { bloodtrail.theme.hover_bg(tint) })
+        border_w: 1.0, border: .Some(if on { bloodtrail.theme.neon(tint) } else { ui.Color.clear() })
     })
     let white = ui.Color.srgb(255, 255, 255, 1.0)
     let soft = bloodtrail.theme.on_accent_soft(tint)
-    let name = v.style(bloodtrail.theme.text(13.0, ui.FACE_REGULAR, if on { white } else { bloodtrail.theme.ink() }))
-    let small = v.style(bloodtrail.theme.text(11.0, ui.FACE_REGULAR, if on { soft } else { bloodtrail.theme.muted() }))
+    let name = v.style(bloodtrail.theme.text(13.0, ui.FACE_REGULAR, if on { white } else { bloodtrail.theme.ink(tint) }))
+    let small = v.style(bloodtrail.theme.text(11.0, ui.FACE_REGULAR, if on { soft } else { bloodtrail.theme.muted(tint) }))
     let room = w - 26.0 - value_w(w) - spark_w(w) - CHANGE_W - 24.0 - (if narrow(w) { 0.0 } else { STAR_W + 8.0 })
     let shown = fit(mut v, l.name, ui.Font.sized(13.0, ui.FACE_REGULAR), room)
     let under = if two { fit(mut v, l.sub, ui.Font.sized(11.0, ui.FACE_REGULAR), room) } else { "" }
     v.row(l.key, ui.Box { h: .Fixed { pt: if two { 44.0 } else { 34.0 } }, align: .Center, gap: 8.0, pad: ui.Insets.xy(12.0, 0.0), style: st }) { mut v =>
         if !narrow(w) {
-            let star = if on { white } else if l.watched { bloodtrail.theme.ink() } else { bloodtrail.theme.muted() }
+            let star = if on { white } else if l.watched { bloodtrail.theme.ink(tint) } else { bloodtrail.theme.muted(tint) }
             let (mark, label) = if l.watched { ("star.fill", "Stop watching") } else { ("star", "Watch") }
-            icon_button(mut v, "star", mark, label, STAR_W - 8.0, star, .Watch { key: l.key.clone() })
+            icon_button(tint, mut v, "star", mark, label, STAR_W - 8.0, star, .Watch { key: l.key.clone() })
         }
         v.col("who", ui.Box { gap: 1.0 }) { mut v =>
             v.text("name", shown, name)
             if two { v.text("sub", under, small) }
         }
-        number(mut v, "value", l.value, value_w(w), 13.0, if on { white } else { bloodtrail.theme.ink() })
-        spark(l.spark, spark_w(w), if on { white } else { tone_color(l.tone) }, mut v)
-        number(mut v, "change", l.change, CHANGE_W, 13.0, if on { white } else { tone_color(l.tone) })
+        number(mut v, "value", l.value, value_w(w), 13.0, if on { white } else { bloodtrail.theme.ink(tint) })
+        spark(l.spark, spark_w(w), if on { white } else { tone_color(tint, l.tone) }, mut v)
+        number(mut v, "change", l.change, CHANGE_W, 13.0, if on { white } else { tone_color(tint, l.tone) })
     }
     v.on_click(say(.Pick { key: l.key.clone() }))
     v.describe(if on { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")
@@ -271,21 +267,21 @@ priv fn spark(data: [f64], w: f32, color: ui.Color, mut v: ui.View<bloodtrail.Ms
     }
 }
 
-priv fn more(s: State, mut v: ui.View<bloodtrail.Msg>) {
-    let st = v.style(bloodtrail.theme.text(11.0, ui.FACE_REGULAR, bloodtrail.theme.muted()))
-    rule(mut v, "more-rule", 12.0)
+priv fn more(tint: bloodtrail.theme.Tint, s: State, mut v: ui.View<bloodtrail.Msg>) {
+    let st = v.style(bloodtrail.theme.text(11.0, ui.FACE_REGULAR, bloodtrail.theme.muted(tint)))
+    rule(tint, mut v, "more-rule", 12.0)
     v.row("more", ui.Box { pad: ui.Insets.xy(12.0, 10.0) }) { mut v =>
         v.text("t", "Showing the first ${s.lines.len()} of ${s.total}. Search to find the rest.", st)
     }
 }
 
 /// Busy items whose main trading pair disagrees with the average.
-priv fn gap_section(s: State, w: f32, mut v: ui.View<bloodtrail.Msg>) {
-    let head = v.style(bloodtrail.theme.text(15.0, ui.FACE_SEMIBOLD, bloodtrail.theme.ink()))
-    let small = v.style(bloodtrail.theme.text(11.0, ui.FACE_REGULAR, bloodtrail.theme.muted()))
-    let name = v.style(bloodtrail.theme.text(13.0, ui.FACE_REGULAR, bloodtrail.theme.ink()))
-    let st = v.style(ui.Style { bg: .Some(ui.Color.clear()), hover_bg: .Some(bloodtrail.theme.hover_bg()) })
-    rule(mut v, "gap-rule", 0.0)
+priv fn gap_section(tint: bloodtrail.theme.Tint, s: State, w: f32, mut v: ui.View<bloodtrail.Msg>) {
+    let head = v.style(bloodtrail.theme.text(15.0, ui.FACE_SEMIBOLD, bloodtrail.theme.ink(tint)))
+    let small = v.style(bloodtrail.theme.text(11.0, ui.FACE_REGULAR, bloodtrail.theme.muted(tint)))
+    let name = v.style(bloodtrail.theme.text(13.0, ui.FACE_REGULAR, bloodtrail.theme.ink(tint)))
+    let st = v.style(ui.Style { bg: .Some(ui.Color.clear()), hover_bg: .Some(bloodtrail.theme.hover_bg(tint)) })
+    rule(tint, mut v, "gap-rule", 0.0)
     v.col("gaps", ui.Box {}) { mut v =>
         v.col("gap-head", ui.Box { gap: 2.0, pad: ui.Insets { left: 12.0, top: 16.0, right: 12.0, bottom: 8.0 } }) { mut v =>
             v.text("h", "Cross-rate gaps", head)
@@ -298,7 +294,7 @@ priv fn gap_section(s: State, w: f32, mut v: ui.View<bloodtrail.Msg>) {
                     v.text("name", g.name, name)
                     v.text("note", under, small)
                 }
-                number(mut v, "gap", g.gap, CHANGE_W, 13.0, bloodtrail.theme.ink())
+                number(mut v, "gap", g.gap, CHANGE_W, 13.0, bloodtrail.theme.ink(tint))
             }
             v.on_click(say(.Pick { key: g.key.clone() }))
         }
@@ -311,11 +307,11 @@ priv fn waiting(s: State) -> bool {
 }
 
 /// Gray bars where the rows will be, sized like them so nothing moves when prices arrive.
-priv fn skeleton(w: f32, mut v: ui.View<bloodtrail.Msg>) {
-    let bar = v.style(ui.Style { bg: .Some(bloodtrail.theme.hover_bg()), radius: 4.0, corners: .Squircle })
+priv fn skeleton(tint: bloodtrail.theme.Tint, w: f32, mut v: ui.View<bloodtrail.Msg>) {
+    let bar = v.style(ui.Style { bg: .Some(bloodtrail.theme.hover_bg(tint)), radius: 4.0, corners: .Squircle })
     v.col("skeleton", ui.Box { h: .Fill, style: v.style(ui.Style { clip_children: true, fade_enter: true, fade_exit: true }) }) { mut v =>
         for i in 0..SKELETON_ROWS {
-            if i > 0 { rule(mut v, "r${i}", 12.0) }
+            if i > 0 { rule(tint, mut v, "r${i}", 12.0) }
             v.row_ix(i, ui.Box { h: .Fixed { pt: 34.0 }, align: .Center, gap: 8.0, pad: ui.Insets.xy(12.0, 0.0) }) { mut v =>
                 if !narrow(w) { v.spacer("star", .Fixed { pt: STAR_W }, .Fill) }
                 v.rect("name", ui.Box { style: bar, ..fixed(90.0 + ((i * 37) % 70).to_f32(), 12.0) })
@@ -332,8 +328,8 @@ priv fn skeleton(w: f32, mut v: ui.View<bloodtrail.Msg>) {
 priv const SKELETON_ROWS: u64 = 24
 
 /// What an empty list is waiting for.
-priv fn empty(s: State, w: f32, mut v: ui.View<bloodtrail.Msg>) {
-    let ink = v.style(ui.Style { font: ui.Font.aligned(13.0, ui.FACE_REGULAR, .Center), color: .Some(bloodtrail.theme.muted()) })
+priv fn empty(tint: bloodtrail.theme.Tint, s: State, w: f32, mut v: ui.View<bloodtrail.Msg>) {
+    let ink = v.style(ui.Style { font: ui.Font.aligned(13.0, ui.FACE_REGULAR, .Center), color: .Some(bloodtrail.theme.muted(tint)) })
     let trouble = trouble_of(s)
     let text = if s.query.trim().len() > 0 && s.loaded > 0 { "No matches for “${s.query.trim()}”" }
         else if s.cat == bloodtrail.ninja.WATCH && s.watch.is_empty() { "Star an item to follow its price here" }
@@ -341,12 +337,12 @@ priv fn empty(s: State, w: f32, mut v: ui.View<bloodtrail.Msg>) {
         else { "poe.ninja has no prices here yet" }
     v.col("empty", ui.Box { h: .Fill, align: .Center, justify: .Center, gap: 12.0 }) { mut v =>
         v.text_box("t", text, .Fixed { pt: w - 48.0 }, .Hug, ink)
-        if trouble.len() > 0 { text_button(mut v, "again", "Try again", .Refresh) }
+        if trouble.len() > 0 { text_button(tint, mut v, "again", "Try again", .Refresh) }
     }
 }
 
-priv fn text_button(mut v: ui.View<bloodtrail.Msg>, key: str, label: str, move msg: Msg) {
-    let st = v.style(ui.Style { font: ui.Font.aligned(12.0, ui.FACE_MEDIUM, .Center), color: .Some(bloodtrail.theme.ink()), ..control_style() })
+priv fn text_button(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, key: str, label: str, move msg: Msg) {
+    let st = v.style(ui.Style { font: ui.Font.aligned(12.0, ui.FACE_MEDIUM, .Center), color: .Some(bloodtrail.theme.ink(tint)), ..control_style(tint) })
     v.button_box(key, label, .Fixed { pt: 80.0 }, .Fixed { pt: 24.0 }, st, say(msg))
 }
 
@@ -359,8 +355,8 @@ priv fn trouble_of(s: State) -> str {
 
 // Footer
 
-priv fn footer(s: State, mut v: ui.View<bloodtrail.Msg>) {
-    let st = v.style(bloodtrail.theme.text(11.0, ui.FACE_REGULAR, bloodtrail.theme.muted()))
+priv fn footer(tint: bloodtrail.theme.Tint, s: State, mut v: ui.View<bloodtrail.Msg>) {
+    let st = v.style(bloodtrail.theme.text(11.0, ui.FACE_REGULAR, bloodtrail.theme.muted(tint)))
     let trouble = trouble_of(s)
     let need = wanted(s).len()
     let text = if s.loaded == 0 { "Prices from poe.ninja" }
@@ -369,11 +365,11 @@ priv fn footer(s: State, mut v: ui.View<bloodtrail.Msg>) {
         else { "${s.total} ${if s.total == 1 { "price" } else { "prices" }} from poe.ninja, updated ${bloodtrail.ninja.age(s.oldest_ms, s.now_ms)}" }
     v.row("foot", ui.Box { h: .Fixed { pt: 20.0 }, align: .Center, gap: 6.0 }) { mut v =>
         if trouble.len() > 0 && s.loaded > 0 {
-            v.system_symbol("warn", bloodtrail.theme.symbol("exclamationmark.triangle.fill"), 12.0, 11.0, ui.FACE_REGULAR, .Color { color: bloodtrail.theme.orange() })
+            v.system_symbol("warn", bloodtrail.theme.symbol("exclamationmark.triangle.fill"), 12.0, 11.0, ui.FACE_REGULAR, .Color { color: bloodtrail.theme.orange(tint) })
         }
         v.text("t", text, st)
         v.space()
-        icon_button(mut v, "refresh", "arrow.clockwise", "Refresh prices", 12.0, bloodtrail.theme.muted(), .Refresh)
+        icon_button(tint, mut v, "refresh", "arrow.clockwise", "Refresh prices", 12.0, bloodtrail.theme.muted(tint), .Refresh)
     }
 }
 
@@ -383,7 +379,7 @@ priv fn footer(s: State, mut v: ui.View<bloodtrail.Msg>) {
 priv fn menu(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, x: f32, y: f32, body: |mut ui.View<bloodtrail.Msg>| -> ()) {
     let layer = v.style(ui.Style { overlay: true })
     let clear = v.style(ui.Style { bg: .Some(ui.Color.clear()), hover_bg: .Some(ui.Color.clear()), pressed_bg: .Some(ui.Color.clear()) })
-    let panel = v.style(bloodtrail.theme.menu_panel(tint.look))
+    let panel = v.style(bloodtrail.theme.menu_panel(tint))
     v.stack("menu", ui.Box { h: .Fill, style: layer }) { mut v =>
         v.button_box("away", "", .Fill, .Fill, clear, say(.Close))
         v.col("place", ui.Box { h: .Fill, w: .Hug, pad: ui.Insets { left: x, top: y, right: 0.0, bottom: 0.0 } }) { mut v =>
@@ -394,10 +390,10 @@ priv fn menu(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, x: f32
 
 priv fn menu_item(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, key: str, label: str, width: f32, on: bool, move msg: Msg) {
     let st = v.style(ui.Style { bg: .Some(ui.Color.clear()), hover_bg: .Some(bloodtrail.theme.accent(tint)), radius: 7.0, corners: .Squircle, pad: ui.Insets.xy(6.0, 0.0) })
-    let ink = v.style(bloodtrail.theme.text(13.0, ui.FACE_REGULAR, bloodtrail.theme.ink()))
+    let ink = v.style(bloodtrail.theme.text(13.0, ui.FACE_REGULAR, bloodtrail.theme.ink(tint)))
     let shown = fit(mut v, label, ui.Font.sized(13.0, ui.FACE_REGULAR), width - 32.0)
     v.row(key, ui.Box { align: .Center, gap: 5.0, style: st, ..fixed(width, 23.0) }) { mut v =>
-        if on { v.system_symbol("on", bloodtrail.theme.symbol("checkmark"), 12.0, 10.0, ui.FACE_SEMIBOLD, .Color { color: bloodtrail.theme.ink() }) }
+        if on { v.system_symbol("on", bloodtrail.theme.symbol("checkmark"), 12.0, 10.0, ui.FACE_SEMIBOLD, .Color { color: bloodtrail.theme.ink(tint) }) }
         else { v.spacer("off", .Fixed { pt: 12.0 }, .Fill) }
         v.text("t", shown, ink)
     }
@@ -405,8 +401,8 @@ priv fn menu_item(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, k
     v.describe(if on { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")
 }
 
-priv fn menu_head(mut v: ui.View<bloodtrail.Msg>, key: str, label: str) {
-    let st = v.style(bloodtrail.theme.text(11.0, ui.FACE_SEMIBOLD, bloodtrail.theme.muted()))
+priv fn menu_head(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, key: str, label: str) {
+    let st = v.style(bloodtrail.theme.text(11.0, ui.FACE_SEMIBOLD, bloodtrail.theme.muted(tint)))
     v.row(key, ui.Box { h: .Fixed { pt: 22.0 }, align: .Center, pad: ui.Insets.xy(6.0, 0.0) }) { mut v => v.text("t", label, st) }
 }
 
@@ -414,19 +410,19 @@ priv fn category_menu(tint: bloodtrail.theme.Tint, s: State, mut v: ui.View<bloo
     let each: f32 = 154.0
     v.row("columns", ui.Box { w: .Hug, gap: 6.0 }) { mut v =>
         v.col("exchange", ui.Box { w: .Fixed { pt: each } }) { mut v =>
-            menu_head(mut v, "h", "Currency exchange")
+            menu_head(tint, mut v, "h", "Currency exchange")
             for t in bloodtrail.ninja.EXCHANGE {
                 let cat = "ex:${t}"
                 menu_item(tint, mut v, t, bloodtrail.ninja.pretty(t), each, cat == s.cat, .Show { cat: cat.clone() })
             }
         }
         v.col("items", ui.Box { w: .Fixed { pt: each } }) { mut v =>
-            menu_head(mut v, "h", "Items")
+            menu_head(tint, mut v, "h", "Items")
             for t in bloodtrail.ninja.ITEMS {
                 let cat = "st:${t}"
                 menu_item(tint, mut v, t, bloodtrail.ninja.pretty(t), each, cat == s.cat, .Show { cat: cat.clone() })
             }
-            menu_head(mut v, "h2", "Lists")
+            menu_head(tint, mut v, "h2", "Lists")
             menu_item(tint, mut v, "watch", "Watchlist", each, s.cat == bloodtrail.ninja.WATCH, .Show { cat: bloodtrail.ninja.WATCH.clone() })
             menu_item(tint, mut v, "all", "All exchange", each, s.cat == bloodtrail.ninja.ALL, .Show { cat: bloodtrail.ninja.ALL.clone() })
         }
@@ -437,7 +433,7 @@ priv fn league_menu(tint: bloodtrail.theme.Tint, s: State, mut v: ui.View<bloodt
     let each: f32 = 256.0
     v.col("leagues", ui.Box { w: .Fixed { pt: each } }) { mut v =>
         menu_item(tint, mut v, "follow", "Follow the current league", each, s.pinned is .None, .FollowLeague)
-        rule(mut v, "rule", 0.0)
+        rule(tint, mut v, "rule", 0.0)
         for l in s.book.leagues {
             let on = s.pinned is .Some(p) && p == l.id
             menu_item(tint, mut v, l.id, l.name, each, on, .League { id: l.id.clone() })

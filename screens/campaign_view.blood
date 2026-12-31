@@ -9,11 +9,6 @@ priv const FOLDED: u64 = 5
 
 priv fn send(move m: Msg) -> bloodtrail.Msg { bloodtrail.Msg.Campaign { msg: move m } }
 
-/// Neutral fills for controls. The renderer blends in linear light, so small alphas go a long way.
-priv fn fill() -> ui.Color { ui.Color.srgb(255, 255, 255, 0.03) }
-priv fn fill_strong() -> ui.Color { ui.Color.srgb(255, 255, 255, 0.07) }
-priv fn fill_selected() -> ui.Color { ui.Color.srgb(255, 255, 255, 0.09) }
-
 priv fn styled(mut v: ui.View<bloodtrail.Msg>, size: f32, face: u8, ink: ui.Color) -> ui.StyleId {
     v.style(bloodtrail.theme.text(size, face, ink))
 }
@@ -29,11 +24,11 @@ pub fn draw(tint: bloodtrail.theme.Tint, s: State, mut v: ui.View<bloodtrail.Msg
     v.stack("page", ui.Box { h: .Fill }) { mut v =>
         v.col("body", ui.Box { h: .Fill, gap: 16.0 }) { mut v =>
             if s.route.len() == 0 {
-                v.text("empty", "No campaign route. Bloodtrail reads it from route.json in its data folder.", styled(mut v, 13.0, ui.FACE_REGULAR, bloodtrail.theme.muted()))
+                v.text("empty", "No campaign route. Bloodtrail reads it from route.json in its data folder.", styled(mut v, 13.0, ui.FACE_REGULAR, bloodtrail.theme.muted(tint)))
             } else {
                 v.row("top", ui.Box { gap: 8.0, align: .Center }) { mut v =>
-                    act_picker(mut v, s, width - MENU_BUTTON_W - 8.0)
-                    icon_button(mut v, "more", "ellipsis", "More", true, .ToggleMenu)
+                    act_picker(tint, mut v, s, width - MENU_BUTTON_W - 8.0)
+                    icon_button(tint, mut v, "more", "ellipsis", "More", true, .ToggleMenu)
                 }
                 v.scroll("campaign", ui.Box { h: .Fill, gap: 20.0, style: body }) { mut v =>
                     if s.shown() is .Some(i) {
@@ -41,10 +36,10 @@ pub fn draw(tint: bloodtrail.theme.Tint, s: State, mut v: ui.View<bloodtrail.Msg
                         zone_route(tint, mut v, s, i, width)
                         power_ups(tint, mut v, s, i, width)
                         route_steps(tint, mut v, s, i, width)
-                        tips(mut v, s, i, width)
-                        up_next(mut v, s, i)
+                        tips(tint, mut v, s, i, width)
+                        up_next(tint, mut v, s, i)
                     } else {
-                        v.text("none", "No zones in this act.", styled(mut v, 13.0, ui.FACE_REGULAR, bloodtrail.theme.muted()))
+                        v.text("none", "No zones in this act.", styled(mut v, 13.0, ui.FACE_REGULAR, bloodtrail.theme.muted(tint)))
                     }
                 }
             }
@@ -60,14 +55,14 @@ priv const MENU_W: f32 = 236.0
 priv fn more_menu(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, s: State, width: f32) {
     let layer = v.style(ui.Style { overlay: true })
     let clear = v.style(ui.Style { bg: .Some(ui.Color.clear()), hover_bg: .Some(ui.Color.clear()), pressed_bg: .Some(ui.Color.clear()) })
-    let panel = v.style(bloodtrail.theme.menu_panel(tint.look))
+    let panel = v.style(bloodtrail.theme.menu_panel(tint))
     v.stack("menu", ui.Box { h: .Fill, style: layer }) { mut v =>
         v.button_box("away", "", .Fill, .Fill, clear, send(.CloseMenu))
         v.col("place", ui.Box { h: .Fill, w: .Hug, pad: ui.Insets { left: std.num.max(width - MENU_W, 0.0), top: 34.0, right: 0.0, bottom: 0.0 } }) { mut v =>
             v.col("panel", ui.Box { w: .Fixed { pt: MENU_W }, style: panel }) { mut v =>
-                if s.asking_reset { ask_reset(mut v, s) } else {
+                if s.asking_reset { ask_reset(tint, mut v, s) } else {
                     let st = v.style(ui.Style {
-                        font: ui.Font.sized(13.0, ui.FACE_REGULAR), color: .Some(bloodtrail.theme.ink())
+                        font: ui.Font.sized(13.0, ui.FACE_REGULAR), color: .Some(bloodtrail.theme.ink(tint))
                         bg: .Some(ui.Color.clear()), hover_bg: .Some(bloodtrail.theme.accent(tint)), radius: 7.0, corners: .Squircle, pad: ui.Insets.xy(8.0, 0.0)
                     })
                     v.button_box("reset", "Reset progress...", .Fill, .Fixed { pt: 24.0 }, st, send(.AskReset))
@@ -78,17 +73,17 @@ priv fn more_menu(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, s
 }
 
 /// The question, with Reset held back for a few seconds.
-priv fn ask_reset(mut v: ui.View<bloodtrail.Msg>, s: State) {
+priv fn ask_reset(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, s: State) {
     let pad = v.style(ui.Style { pad: ui.Insets.all(8.0) })
     v.col("ask", ui.Box { gap: 10.0, style: pad }) { mut v =>
-        v.text("q", "Clear your place and every tick?", styled(mut v, 13.0, ui.FACE_REGULAR, bloodtrail.theme.ink()))
+        v.text("q", "Clear your place and every tick?", styled(mut v, 13.0, ui.FACE_REGULAR, bloodtrail.theme.ink(tint)))
         v.row("answers", ui.Box { gap: 8.0, align: .Center }) { mut v =>
             v.space()
-            text_button(mut v, "no", "Cancel", fill(), fill_strong(), bloodtrail.theme.ink(), .CloseMenu)
+            text_button(mut v, "no", "Cancel", bloodtrail.theme.fill(tint), bloodtrail.theme.fill_strong(tint), bloodtrail.theme.ink(tint), .CloseMenu)
             if s.reset_wait > 0 {
                 let st = v.style(ui.Style {
-                    font: ui.Font.aligned(12.0, ui.FACE_MEDIUM, .Center), color: .Some(bloodtrail.theme.muted())
-                    bg: .Some(fill()), radius: 14.0, corners: .Capsule, pad: ui.Insets.xy(10.0, 4.0)
+                    font: ui.Font.aligned(12.0, ui.FACE_MEDIUM, .Center), color: .Some(bloodtrail.theme.muted(tint))
+                    bg: .Some(bloodtrail.theme.fill(tint)), radius: 14.0, corners: .Capsule, pad: ui.Insets.xy(10.0, 4.0)
                 })
                 v.text("wait", "Reset in ${s.reset_wait}", st)
                 v.describe(ui.DISABLED, "")
@@ -100,18 +95,18 @@ priv fn ask_reset(mut v: ui.View<bloodtrail.Msg>, s: State) {
     }
 }
 
-priv fn act_picker(mut v: ui.View<bloodtrail.Msg>, s: State, width: f32) {
-    let rail = v.style(ui.Style { bg: .Some(fill()), radius: 14.0, corners: .Capsule, pad: ui.Insets.all(2.0) })
+priv fn act_picker(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, s: State, width: f32) {
+    let rail = v.style(ui.Style { bg: .Some(bloodtrail.theme.fill(tint)), radius: 14.0, corners: .Capsule, pad: ui.Insets.all(2.0) })
     let n = s.route.acts.len()
     let w = (width - 4.0) / n.to_f32()
     v.stack("acts", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: 28.0 }, style: rail }) { mut v =>
-        bloodtrail.theme.thumb(mut v, s.act, n, w, 24.0, fill_selected())
+        bloodtrail.theme.thumb(tint, mut v, s.act, n, w, 24.0, bloodtrail.theme.fill_selected(tint))
         v.row("choices", ui.Box { h: .Fill }) { mut v => for i in 0..n {
             let on = i == s.act
             let st = v.style(ui.Style {
                 font: ui.Font.aligned(12.0, if on { ui.FACE_SEMIBOLD } else { ui.FACE_REGULAR }, .Center)
-                color: .Some(bloodtrail.theme.ink())
-                bg: .Some(ui.Color.clear()), hover_bg: .Some(if on { ui.Color.clear() } else { fill() })
+                color: .Some(bloodtrail.theme.ink(tint))
+                bg: .Some(ui.Color.clear()), hover_bg: .Some(if on { ui.Color.clear() } else { bloodtrail.theme.fill(tint) })
                 radius: 14.0, corners: .Capsule, pad: ui.Insets.xy(2.0, 0.0)
             })
             v.button_box("a$i", s.route.acts[i].label, .Fixed { pt: w }, .Fill, st, send(.ShowAct { act: i }))
@@ -120,13 +115,13 @@ priv fn act_picker(mut v: ui.View<bloodtrail.Msg>, s: State, width: f32) {
     }
 }
 
-priv fn icon_button(mut v: ui.View<bloodtrail.Msg>, key: str, name: str, label: str, enabled: bool, move msg: Msg) {
+priv fn icon_button(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, key: str, name: str, label: str, enabled: bool, move msg: Msg) {
     let st = v.style(ui.Style {
-        bg: .Some(fill()), hover_bg: .Some(if enabled { fill_strong() } else { fill() })
+        bg: .Some(bloodtrail.theme.fill(tint)), hover_bg: .Some(if enabled { bloodtrail.theme.fill_strong(tint) } else { bloodtrail.theme.fill(tint) })
         radius: 14.0, corners: .Capsule
     })
     v.row(key, ui.Box { w: .Fixed { pt: 28.0 }, h: .Fixed { pt: 24.0 }, align: .Center, justify: .Center, style: st }) { mut v =>
-        symbol(mut v, "i", name, 11.0, if enabled { bloodtrail.theme.ink() } else { bloodtrail.theme.faint() })
+        symbol(mut v, "i", name, 11.0, if enabled { bloodtrail.theme.ink(tint) } else { bloodtrail.theme.faint(tint) })
     }
     if enabled {
         v.on_click(send(move msg))
@@ -145,44 +140,44 @@ priv fn text_button(mut v: ui.View<bloodtrail.Msg>, key: str, label: str, bg: ui
 priv fn hero(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, s: State, i: u64, width: f32) {
     let z = s.route.zone(i)
     let here = i == s.progress.cur
-    let card = v.style(ui.Style { pad: ui.Insets.xy(16.0, 14.0), ..bloodtrail.theme.card() })
-    let name = v.style(bloodtrail.theme.fading(bloodtrail.theme.text(26.0, ui.FACE_BOLD, bloodtrail.theme.ink())))
+    let card = v.style(ui.Style { pad: ui.Insets.xy(16.0, 14.0), ..bloodtrail.theme.card(tint) })
+    let name = v.style(bloodtrail.theme.fading(bloodtrail.theme.text(26.0, ui.FACE_BOLD, bloodtrail.theme.ink(tint))))
     let accent = bloodtrail.theme.accent(tint)
     let blue = bloodtrail.theme.accent_ink(tint)
-    let small = styled(mut v, 12.0, ui.FACE_MEDIUM, if here { blue } else { bloodtrail.theme.muted() })
+    let small = styled(mut v, 12.0, ui.FACE_MEDIUM, if here { blue } else { bloodtrail.theme.muted(tint) })
     v.col("hero", ui.Box { gap: 10.0, style: card }) { mut v =>
         v.row("top", ui.Box { gap: 6.0, align: .Center }) { mut v =>
-            symbol(mut v, "at", if here { "location.fill" } else { "eye.fill" }, 11.0, if here { blue } else { bloodtrail.theme.muted() })
+            symbol(mut v, "at", if here { "location.fill" } else { "eye.fill" }, 11.0, if here { blue } else { bloodtrail.theme.muted(tint) })
             v.text("here", if here { "You are here" } else { "Preview" }, small)
             v.space()
             if here {
-                icon_button(mut v, "prev", "chevron.left", "Previous zone", i > 0, .Step { by: -1 })
-                icon_button(mut v, "next", "chevron.right", "Next zone", i + 1 < s.route.len(), .Step { by: 1 })
+                icon_button(tint, mut v, "prev", "chevron.left", "Previous zone", i > 0, .Step { by: -1 })
+                icon_button(tint, mut v, "next", "chevron.right", "Next zone", i + 1 < s.route.len(), .Step { by: 1 })
             } else {
-                text_button(mut v, "back", "Back", fill(), fill_strong(), bloodtrail.theme.ink(), .Preview { stop: s.progress.cur })
+                text_button(mut v, "back", "Back", bloodtrail.theme.fill(tint), bloodtrail.theme.fill_strong(tint), bloodtrail.theme.ink(tint), .Preview { stop: s.progress.cur })
                 text_button(mut v, "set", "Set as current", accent, bloodtrail.theme.accent_hover(tint), ui.Color.srgb(255, 255, 255, 1.0), .SetCurrent { stop: i })
             }
         }
         v.text("name$i", z.name, name)
-        levels(mut v, s, i, width - 34.0)
+        levels(tint, mut v, s, i, width - 34.0)
     }
 }
 
 /// Zone level, recommended level and the player's, as large figures.
-priv fn levels(mut v: ui.View<bloodtrail.Msg>, s: State, i: u64, width: f32) {
+priv fn levels(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, s: State, i: u64, width: f32) {
     let z = s.route.zone(i)
     let want: Option<f64> = .None
     let great = false
     let note = ""
     if s.route.guide[i] is .Some(g) { want = g.lvl; great = g.great; note = g.note.clone() }
-    let muted = bloodtrail.theme.muted()
+    let muted = bloodtrail.theme.muted(tint)
     if !z.level.is_empty() || want is .Some(_) || s.player_level is .Some(_) {
         v.row("levels", ui.Box { gap: 28.0 }) { mut v =>
-            if !z.level.is_empty() { figure(mut v, "zone", "Zone level", z.level.replace("-", " to "), bloodtrail.theme.ink()) }
-            if want is .Some(w) { figure(mut v, "want", "Recommended", bloodtrail.route.level_text(w), bloodtrail.theme.ink()) }
+            if !z.level.is_empty() { figure(tint, mut v, "zone", "Zone level", z.level.replace("-", " to "), bloodtrail.theme.ink(tint)) }
+            if want is .Some(w) { figure(tint, mut v, "want", "Recommended", bloodtrail.route.level_text(w), bloodtrail.theme.ink(tint)) }
             if s.player_level is .Some(l) {
-                let ink = if want is .Some(w) { status_ink(bloodtrail.route.level_status(w, l)) } else { bloodtrail.theme.ink() }
-                figure(mut v, "you", "Your level", "$l", ink)
+                let ink = if want is .Some(w) { status_ink(tint, bloodtrail.route.level_status(w, l)) } else { bloodtrail.theme.ink(tint) }
+                figure(tint, mut v, "you", "Your level", "$l", ink)
             }
         }
     }
@@ -190,41 +185,41 @@ priv fn levels(mut v: ui.View<bloodtrail.Msg>, s: State, i: u64, width: f32) {
         if s.player_level is .Some(l) {
             let st = bloodtrail.route.level_status(w, l)
             if st != .Good {
-                v.text("status", if st == .Close { "Close to the recommended level." } else { "Level a bit first." }, styled(mut v, 13.0, ui.FACE_MEDIUM, status_ink(st)))
+                v.text("status", if st == .Close { "Close to the recommended level." } else { "Level a bit first." }, styled(mut v, 13.0, ui.FACE_MEDIUM, status_ink(tint, st)))
             }
         }
     }
     if great {
         v.row("great", ui.Box { gap: 5.0, align: .Center }) { mut v =>
-            symbol(mut v, "i", "bolt.fill", 11.0, bloodtrail.theme.ink())
-            v.text("t", "Great XP zone", styled(mut v, 13.0, ui.FACE_MEDIUM, bloodtrail.theme.ink()))
+            symbol(mut v, "i", "bolt.fill", 11.0, bloodtrail.theme.ink(tint))
+            v.text("t", "Great XP zone", styled(mut v, 13.0, ui.FACE_MEDIUM, bloodtrail.theme.ink(tint)))
         }
     }
-    if !note.is_empty() { rich(mut v, "note", note, width, Rich { size: 12.0, ink: muted, strong: bloodtrail.theme.ink(), line: 16.0 }) }
+    if !note.is_empty() { rich(mut v, "note", note, width, Rich { size: 12.0, ink: muted, strong: bloodtrail.theme.ink(tint), line: 16.0 }) }
 }
 
-priv fn status_ink(st: bloodtrail.route.LevelStatus) -> ui.Color {
-    match st { .Good => bloodtrail.theme.green(), .Close => bloodtrail.theme.orange(), .Under => bloodtrail.theme.red() }
+priv fn status_ink(tint: bloodtrail.theme.Tint, st: bloodtrail.route.LevelStatus) -> ui.Color {
+    match st { .Good => bloodtrail.theme.green(tint), .Close => bloodtrail.theme.orange(tint), .Under => bloodtrail.theme.red(tint) }
 }
 
-priv fn figure(mut v: ui.View<bloodtrail.Msg>, key: str, label: str, value: str, ink: ui.Color) {
+priv fn figure(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, key: str, label: str, value: str, ink: ui.Color) {
     v.col(key, ui.Box { w: .Hug, gap: 1.0 }) { mut v =>
-        v.text("l", label, styled(mut v, 11.0, ui.FACE_REGULAR, bloodtrail.theme.muted()))
+        v.text("l", label, styled(mut v, 11.0, ui.FACE_REGULAR, bloodtrail.theme.muted(tint)))
         v.text("v", value, styled(mut v, 20.0, ui.FACE_SEMIBOLD, ink))
     }
 }
 
-priv fn heading(mut v: ui.View<bloodtrail.Msg>, title: str, detail: str) {
+priv fn heading(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, title: str, detail: str) {
     v.row("head", ui.Box { align: .Center, pad: ui.Insets.xy(2.0, 0.0) }) { mut v =>
-        v.text("t", title, styled(mut v, 15.0, ui.FACE_SEMIBOLD, bloodtrail.theme.ink()))
+        v.text("t", title, styled(mut v, 15.0, ui.FACE_SEMIBOLD, bloodtrail.theme.ink(tint)))
         v.describe_heading()
         v.space()
-        v.text("d", detail, styled(mut v, 12.0, ui.FACE_REGULAR, bloodtrail.theme.muted()))
+        v.text("d", detail, styled(mut v, 12.0, ui.FACE_REGULAR, bloodtrail.theme.muted(tint)))
     }
 }
 
-priv fn hairline(mut v: ui.View<bloodtrail.Msg>, key: str, inset: f32) {
-    let line = v.style(ui.Style { bg: .Some(bloodtrail.theme.hairline()) })
+priv fn hairline(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, key: str, inset: f32) {
+    let line = v.style(ui.Style { bg: .Some(bloodtrail.theme.hairline(tint)) })
     v.row(key, ui.Box { h: .Fixed { pt: 1.0 }, pad: ui.Insets { left: inset } }) { mut v =>
         v.rect("l", ui.Box { h: .Fixed { pt: 1.0 }, style: line })
     }
@@ -253,8 +248,8 @@ priv fn zone_route(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, 
         if k >= from && k < to { full += stop_height(prize_lines(mut v, s, first + k, room)) }
     }
     v.col("zones${s.act}", ui.Box { gap: 8.0, style: v.style(bloodtrail.theme.fading(ui.Style {})) }) { mut v =>
-        heading(mut v, "${act.label} route", if buffs == 0 { "$done of $n zones" } else { "$done of $n zones, $taken of $buffs permanent buffs" })
-        v.col("card", ui.Box { style: v.style(bloodtrail.theme.card()) }) { mut v =>
+        heading(tint, mut v, "${act.label} route", if buffs == 0 { "$done of $n zones" } else { "$done of $n zones, $taken of $buffs permanent buffs" })
+        v.col("card", ui.Box { style: v.style(bloodtrail.theme.card(tint)) }) { mut v =>
             let h = v.spring("rows", full, motion.SNAP)
             bloodtrail.theme.reveal(mut v, "rows", h, full) { mut v =>
                 v.col("stops", ui.Box { pad: ui.Insets.xy(0.0, 6.0) }) { mut v =>
@@ -262,11 +257,11 @@ priv fn zone_route(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, 
                 }
             }
             if n > FOLDED {
-                hairline(mut v, "hall", 0.0)
-                let st = v.style(ui.Style { hover_bg: .Some(bloodtrail.theme.hover_bg()), pad: ui.Insets.xy(ROUTE_PAD, 0.0) })
+                hairline(tint, mut v, "hall", 0.0)
+                let st = v.style(ui.Style { hover_bg: .Some(bloodtrail.theme.hover_bg(tint)), pad: ui.Insets.xy(ROUTE_PAD, 0.0) })
                 v.row("all", ui.Box { h: .Fixed { pt: 32.0 }, gap: 10.0, align: .Center, style: st }) { mut v =>
-                    slot(mut v, "i", RAIL_W, if s.zones_open { "chevron.up" } else { "chevron.down" }, 10.0, bloodtrail.theme.muted())
-                    v.text("t", if s.zones_open { "Show fewer" } else { "Show all $n zones" }, styled(mut v, 12.0, ui.FACE_REGULAR, bloodtrail.theme.muted()))
+                    slot(mut v, "i", RAIL_W, if s.zones_open { "chevron.up" } else { "chevron.down" }, 10.0, bloodtrail.theme.muted(tint))
+                    v.text("t", if s.zones_open { "Show fewer" } else { "Show all $n zones" }, styled(mut v, 12.0, ui.FACE_REGULAR, bloodtrail.theme.muted(tint)))
                 }
                 v.on_click(send(.ToggleZones))
             }
@@ -306,11 +301,11 @@ priv fn stop_row(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, s:
     let passed = i < s.progress.cur
     let done = !here && s.route.zone_done(s.progress, i)
     let lines = prize_lines(mut v, s, i, room)
-    let muted = bloodtrail.theme.muted()
+    let muted = bloodtrail.theme.muted(tint)
     let small = styled(mut v, 11.0, ui.FACE_REGULAR, muted)
     let great = if s.route.guide[i] is .Some(g) { g.great } else { false }
     let st = v.style(ui.Style {
-        bg: .Some(if shown { fill() } else { ui.Color.clear() }), hover_bg: .Some(if shown { fill_strong() } else { bloodtrail.theme.hover_bg() })
+        bg: .Some(if shown { bloodtrail.theme.here(tint) } else { ui.Color.clear() }), hover_bg: .Some(if shown { bloodtrail.theme.fill_strong(tint) } else { bloodtrail.theme.hover_bg(tint) })
         fade_enter: true, pad: ui.Insets.xy(ROUTE_PAD, 0.0)
     })
     v.row_ix(i, ui.Box { h: .Fixed { pt: stop_height(lines) }, gap: 10.0, style: st }) { mut v =>
@@ -318,15 +313,15 @@ priv fn stop_row(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, s:
         v.col("text", ui.Box {}) { mut v =>
             v.row("name", ui.Box { h: .Fixed { pt: NAME_H }, gap: 8.0, align: .Center }) { mut v =>
                 let quiet = lines.is_empty() && !here && !shown
-                v.text("t", z.name, styled(mut v, 13.0, if here || shown { ui.FACE_SEMIBOLD } else { ui.FACE_REGULAR }, if quiet { muted } else { bloodtrail.theme.ink() }))
+                v.text("t", z.name, styled(mut v, 13.0, if here || shown { ui.FACE_SEMIBOLD } else { ui.FACE_REGULAR }, if quiet { muted } else { bloodtrail.theme.ink(tint) }))
                 if z.has_tag("town") { v.text("town", "Town", small) } else if z.has_tag("waypoint") { v.text("way", "Waypoint", small) }
-                if great { v.text("xp", "Great XP", styled(mut v, 11.0, ui.FACE_REGULAR, bloodtrail.theme.orange())) }
+                if great { v.text("xp", "Great XP", styled(mut v, 11.0, ui.FACE_REGULAR, bloodtrail.theme.orange(tint))) }
                 v.space()
                 if !z.level.is_empty() { v.text("lvl", "Level ${z.level.replace("-", " to ")}", small) }
             }
             for r in 0..lines.len() {
                 v.row_ix(r, ui.Box { h: .Fixed { pt: PRIZE_H }, gap: 12.0, align: .Center }) { mut v =>
-                    for q in 0..lines[r].len() { prize(mut v, "p$q", lines[r][q]) }
+                    for q in 0..lines[r].len() { prize(tint, mut v, "p$q", lines[r][q]) }
                 }
             }
         }
@@ -339,18 +334,19 @@ priv fn stop_row(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, s:
 priv fn rail(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, here: bool, passed: bool, done: bool, above: bool, below: bool) {
     let blue = bloodtrail.theme.accent_ink(tint)
     let walked = v.style(ui.Style { bg: .Some(blue.with_alpha(0.55)) })
-    let ahead = v.style(ui.Style { bg: .Some(bloodtrail.theme.lift(0.20)) })
+    let ahead = v.style(ui.Style { bg: .Some(bloodtrail.theme.lift(tint, 0.20)) })
     let clear = v.style(ui.Style { bg: .Some(ui.Color.clear()) })
     let size: f32 = if here { 20.0 } else if done { 16.0 } else { 10.0 }
     let dot = v.style(ui.Style {
-        bg: .Some(if here { bloodtrail.theme.accent(tint) } else if done { bloodtrail.theme.lift(0.18) } else { ui.Color.clear() })
-        radius: size * 0.5, corners: .Capsule, border_w: if here || done { 0.0 } else { 1.5 }, border: .Some(bloodtrail.theme.lift(0.36))
+        bg: .Some(if here { bloodtrail.theme.accent(tint) } else if done { bloodtrail.theme.lift(tint, 0.18) } else { ui.Color.clear() })
+        radius: size * 0.5, corners: .Capsule, border_w: if here { 1.0 } else if done { 0.0 } else { 1.5 }
+        border: .Some(if here { bloodtrail.theme.neon(tint) } else { bloodtrail.theme.lift(tint, 0.36) })
     })
     v.col("rail", ui.Box { w: .Fixed { pt: RAIL_W }, h: .Fill, gap: 2.0, align: .Center }) { mut v =>
         v.decorative()
         v.rect("up", ui.Box { w: .Fixed { pt: 2.0 }, h: .Fixed { pt: (NAME_H - size) * 0.5 - 2.0 }, style: if !above { clear } else if here || passed { walked } else { ahead } })
         v.row("dot", ui.Box { w: .Fixed { pt: size }, h: .Fixed { pt: size }, align: .Center, justify: .Center, style: dot }) { mut v =>
-            if here { symbol(mut v, "i", "location.fill", 9.0, ui.Color.srgb(255, 255, 255, 1.0)) } else if done { symbol(mut v, "i", "checkmark", 8.0, bloodtrail.theme.ink()) }
+            if here { symbol(mut v, "i", "location.fill", 9.0, ui.Color.srgb(255, 255, 255, 1.0)) } else if done { symbol(mut v, "i", "checkmark", 8.0, bloodtrail.theme.ink(tint)) }
         }
         v.rect("down", ui.Box { w: .Fixed { pt: 2.0 }, h: .Fill, style: if !below { clear } else if passed { walked } else { ahead } })
     }
@@ -361,11 +357,11 @@ priv const PRIZE_MARK: f32 = 16.0
 priv fn prize_font(buff: bool) -> ui.Font { ui.Font.sized(12.0, if buff { ui.FACE_MEDIUM } else { ui.FACE_REGULAR }) }
 
 /// A reward: gold for a permanent buff, and a green tick once it's yours.
-priv fn prize(mut v: ui.View<bloodtrail.Msg>, key: str, p: bloodtrail.route.Prize) {
-    let muted = bloodtrail.theme.muted()
-    let ink = if p.buff && !p.got { bloodtrail.theme.gold() } else { muted }
+priv fn prize(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, key: str, p: bloodtrail.route.Prize) {
+    let muted = bloodtrail.theme.muted(tint)
+    let ink = if p.buff && !p.got { bloodtrail.theme.gold(tint) } else { muted }
     v.row(key, ui.Box { w: .Hug, gap: 3.0, align: .Center }) { mut v =>
-        symbol(mut v, "i", if p.got { "checkmark" } else if p.buff { "star.fill" } else { "diamond.fill" }, 8.0, if p.got { bloodtrail.theme.green() } else { ink })
+        symbol(mut v, "i", if p.got { "checkmark" } else if p.buff { "star.fill" } else { "diamond.fill" }, 8.0, if p.got { bloodtrail.theme.green(tint) } else { ink })
         v.text("t", p.text, v.style(ui.Style { font: prize_font(p.buff), color: .Some(ink) }))
     }
 }
@@ -381,21 +377,21 @@ priv fn power_ups(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, s
     let z = s.route.zone(i)
     let power = z.power_tasks()
     v.col("power$i", ui.Box { gap: 8.0, style: v.style(bloodtrail.theme.fading(ui.Style {})) }) { mut v =>
-        heading(mut v, "Power-ups", if power.is_empty() { "" } else { ticked(s, z, power) })
-        v.col("card", ui.Box { style: v.style(bloodtrail.theme.card()) }) { mut v =>
+        heading(tint, mut v, "Power-ups", if power.is_empty() { "" } else { ticked(s, z, power) })
+        v.col("card", ui.Box { style: v.style(bloodtrail.theme.card(tint)) }) { mut v =>
             if power.is_empty() {
                 let st = v.style(ui.Style { pad: ui.Insets.xy(PAD, 12.0) })
                 v.row("none", ui.Box { style: st }) { mut v =>
-                    v.text("t", "Nothing to pick up here. Just pass through.", styled(mut v, 13.0, ui.FACE_REGULAR, bloodtrail.theme.muted()))
+                    v.text("t", "Nothing to pick up here. Just pass through.", styled(mut v, 13.0, ui.FACE_REGULAR, bloodtrail.theme.muted(tint)))
                 }
             }
             for k in 0..power.len() {
-                if k > 0 { hairline(mut v, "h$k", 44.0) }
+                if k > 0 { hairline(tint, mut v, "h$k", 44.0) }
                 task_row(tint, mut v, s, z.tasks[power[k]], width)
             }
         }
         if !power.is_empty() {
-            v.text("how", "Skill points tick themselves off. Click anything else once you have it.", styled(mut v, 11.0, ui.FACE_REGULAR, bloodtrail.theme.muted()))
+            v.text("how", "Skill points tick themselves off. Click anything else once you have it.", styled(mut v, 11.0, ui.FACE_REGULAR, bloodtrail.theme.muted(tint)))
         }
     }
 }
@@ -409,24 +405,24 @@ priv fn ticked(s: State, z: bloodtrail.route.Zone, tasks: Vec<u64>) -> str {
 /// A tickable task: what it gives, large, then how to get it.
 priv fn task_row(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, s: State, t: bloodtrail.route.Task, width: f32) {
     let done = s.progress.done.contains(t.id)
-    let ink = if done { bloodtrail.theme.muted() } else { bloodtrail.theme.ink() }
-    let muted = bloodtrail.theme.muted()
+    let ink = if done { bloodtrail.theme.muted(tint) } else { bloodtrail.theme.ink(tint) }
+    let muted = bloodtrail.theme.muted(tint)
     let gives = !t.rewards.is_empty()
-    let st = v.style(ui.Style { hover_bg: .Some(bloodtrail.theme.hover_bg()), pad: ui.Insets.xy(PAD, 9.0), fade_enter: true })
+    let st = v.style(ui.Style { hover_bg: .Some(bloodtrail.theme.hover_bg(tint)), pad: ui.Insets.xy(PAD, 9.0), fade_enter: true })
     let inner = width - 2.0 - PAD * 2.0 - 30.0
     v.row(t.id, ui.Box { gap: 10.0, style: st }) { mut v =>
         tick(tint, mut v, done)
         v.col("text", ui.Box { gap: 3.0 }) { mut v =>
             for k in 0..t.rewards.len() {
                 v.row_ix(k, ui.Box { gap: 6.0, align: .Center }) { mut v =>
-                    symbol(mut v, "i", kind_symbol(t.rewards[k].kind), 12.0, if t.rewards[k].kind == "perm" && !done { bloodtrail.theme.gold() } else { ink })
+                    symbol(mut v, "i", kind_symbol(t.rewards[k].kind), 12.0, if t.rewards[k].kind == "perm" && !done { bloodtrail.theme.gold(tint) } else { ink })
                     v.text("t", t.rewards[k].text, styled(mut v, 15.0, ui.FACE_SEMIBOLD, ink))
                 }
             }
             let how = if t.optional { "${t.text} (optional)" } else { t.text.clone() }
             rich(mut v, "how", how, inner, Rich { ink: if gives { muted } else { ink }, strong: ink })
             if !t.note.is_empty() { rich(mut v, "note", t.note, inner, Rich { size: 12.0, ink: muted, strong: ink, line: 16.0 }) }
-            for k in 0..t.notes_after.len() { note_row(mut v, "after$k", t.notes_after[k], inner, 16.0, 6.0) }
+            for k in 0..t.notes_after.len() { note_row(tint, mut v, "after$k", t.notes_after[k], inner, 16.0, 6.0) }
         }
     }
     v.on_click(send(.ToggleTask { id: t.id.clone() }))
@@ -434,11 +430,11 @@ priv fn task_row(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, s:
 }
 
 /// How tall `task_row` draws a step, which has no rewards.
-priv fn task_height(mut v: ui.View<bloodtrail.Msg>, t: bloodtrail.route.Task, width: f32) -> f32 {
+priv fn task_height(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, t: bloodtrail.route.Task, width: f32) -> f32 {
     let inner = width - 2.0 - PAD * 2.0 - 30.0
-    let small = Rich { size: 12.0, ink: bloodtrail.theme.muted(), strong: bloodtrail.theme.ink(), line: 16.0 }
+    let small = Rich { size: 12.0, ink: bloodtrail.theme.muted(tint), strong: bloodtrail.theme.ink(tint), line: 16.0 }
     let how = if t.optional { "${t.text} (optional)" } else { t.text.clone() }
-    let h = rich_height(mut v, how, inner, Rich { ink: bloodtrail.theme.ink(), strong: bloodtrail.theme.ink() })
+    let h = rich_height(mut v, how, inner, Rich { ink: bloodtrail.theme.ink(tint), strong: bloodtrail.theme.ink(tint) })
     if !t.note.is_empty() { h += 3.0 + rich_height(mut v, t.note, inner, small) }
     for n in t.notes_after { h += 3.0 + rich_height(mut v, n.text, inner - 22.0, small) }
     18.0 + std.num.max(h, 20.0)
@@ -447,7 +443,7 @@ priv fn task_height(mut v: ui.View<bloodtrail.Msg>, t: bloodtrail.route.Task, wi
 /// The round checkbox Reminders uses.
 priv fn tick(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, done: bool) {
     v.system_symbol("tick", bloodtrail.theme.symbol(if done { "checkmark.circle.fill" } else { "circle" }), 20.0, 16.0, ui.FACE_REGULAR, .Color {
-        color: if done { bloodtrail.theme.accent_ink(tint) } else { bloodtrail.theme.muted() }
+        color: if done { bloodtrail.theme.accent_ink(tint) } else { bloodtrail.theme.muted(tint) }
     })
 }
 
@@ -461,13 +457,13 @@ priv fn kind_symbol(kind: str) -> str {
     }
 }
 
-priv fn note_row(mut v: ui.View<bloodtrail.Msg>, key: str, n: bloodtrail.route.Note, width: f32, lead: f32, gap: f32) {
+priv fn note_row(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, key: str, n: bloodtrail.route.Note, width: f32, lead: f32, gap: f32) {
     let warn = n.kind == "warning"
-    let ink = if warn { bloodtrail.theme.orange() } else { bloodtrail.theme.muted() }
+    let ink = if warn { bloodtrail.theme.orange(tint) } else { bloodtrail.theme.muted(tint) }
     let icon = match n.kind { "warning" => "exclamationmark.triangle.fill", "info" => "info.circle.fill", "success" => "checkmark.seal.fill", _ => "lightbulb.fill" }
     v.row(key, ui.Box { gap }) { mut v =>
         slot(mut v, "i", lead, icon, 11.0, ink)
-        rich(mut v, "t", n.text, width - lead - gap, Rich { size: 12.0, ink: bloodtrail.theme.muted(), strong: bloodtrail.theme.ink(), line: 16.0 })
+        rich(mut v, "t", n.text, width - lead - gap, Rich { size: 12.0, ink: bloodtrail.theme.muted(tint), strong: bloodtrail.theme.ink(tint), line: 16.0 })
     }
 }
 
@@ -475,43 +471,43 @@ priv fn route_steps(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>,
     let z = s.route.zone(i)
     let steps = z.route_tasks()
     if steps.is_empty() { return }
-    v.col("steps$i", ui.Box { style: v.style(bloodtrail.theme.fading(bloodtrail.theme.card())) }) { mut v =>
-        let st = v.style(ui.Style { hover_bg: .Some(bloodtrail.theme.hover_bg()), pad: ui.Insets.xy(PAD, 0.0) })
+    v.col("steps$i", ui.Box { style: v.style(bloodtrail.theme.fading(bloodtrail.theme.card(tint))) }) { mut v =>
+        let st = v.style(ui.Style { hover_bg: .Some(bloodtrail.theme.hover_bg(tint)), pad: ui.Insets.xy(PAD, 0.0) })
         v.row("open", ui.Box { h: .Fixed { pt: 38.0 }, gap: 10.0, align: .Center, style: st }) { mut v =>
-            slot(mut v, "c", 20.0, if s.steps_open { "chevron.down" } else { "chevron.right" }, 11.0, bloodtrail.theme.muted())
-            v.text("t", "Route steps", styled(mut v, 13.0, ui.FACE_MEDIUM, bloodtrail.theme.ink()))
+            slot(mut v, "c", 20.0, if s.steps_open { "chevron.down" } else { "chevron.right" }, 11.0, bloodtrail.theme.muted(tint))
+            v.text("t", "Route steps", styled(mut v, 13.0, ui.FACE_MEDIUM, bloodtrail.theme.ink(tint)))
             v.space()
-            v.text("n", ticked(s, z, steps), styled(mut v, 12.0, ui.FACE_REGULAR, bloodtrail.theme.muted()))
+            v.text("n", ticked(s, z, steps), styled(mut v, 12.0, ui.FACE_REGULAR, bloodtrail.theme.muted(tint)))
         }
         v.on_click(send(.ToggleSteps))
         let full: f32 = 0.0
-        for k in steps { full += 1.0 + task_height(mut v, z.tasks[k], width) }
+        for k in steps { full += 1.0 + task_height(tint, mut v, z.tasks[k], width) }
         let h = v.spring("list", if s.steps_open { full } else { 0.0 }, motion.SNAP)
         bloodtrail.theme.reveal(mut v, "list", h, full) { mut v =>
             for k in 0..steps.len() {
-                hairline(mut v, "h$k", if k == 0 { 0.0 } else { 44.0 })
+                hairline(tint, mut v, "h$k", if k == 0 { 0.0 } else { 44.0 })
                 task_row(tint, mut v, s, z.tasks[steps[k]], width)
             }
         }
     }
 }
 
-priv fn tips(mut v: ui.View<bloodtrail.Msg>, s: State, i: u64, width: f32) {
+priv fn tips(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, s: State, i: u64, width: f32) {
     let z = s.route.zone(i)
     if z.notes.is_empty() { return }
     v.col("tips$i", ui.Box { gap: 8.0, style: v.style(bloodtrail.theme.fading(ui.Style {})) }) { mut v =>
-        heading(mut v, "Tips", "")
-        let st = v.style(ui.Style { pad: ui.Insets.xy(PAD, 11.0), ..bloodtrail.theme.card() })
+        heading(tint, mut v, "Tips", "")
+        let st = v.style(ui.Style { pad: ui.Insets.xy(PAD, 11.0), ..bloodtrail.theme.card(tint) })
         v.col("card", ui.Box { gap: 8.0, style: st }) { mut v =>
-            for k in 0..z.notes.len() { note_row(mut v, "n$k", z.notes[k], width - 2.0 - PAD * 2.0, 20.0, 10.0) }
+            for k in 0..z.notes.len() { note_row(tint, mut v, "n$k", z.notes[k], width - 2.0 - PAD * 2.0, 20.0, 10.0) }
         }
     }
 }
 
-priv fn up_next(mut v: ui.View<bloodtrail.Msg>, s: State, i: u64) {
-    let muted = styled(mut v, 13.0, ui.FACE_REGULAR, bloodtrail.theme.muted())
+priv fn up_next(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, s: State, i: u64) {
+    let muted = styled(mut v, 13.0, ui.FACE_REGULAR, bloodtrail.theme.muted(tint))
     let last = i + 1 >= s.route.len()
-    let st = v.style(ui.Style { pad: ui.Insets.xy(PAD, 0.0), hover_bg: if last { .None } else { .Some(bloodtrail.theme.hover_bg()) }, bg: .Some(bloodtrail.theme.card_bg()), ..bloodtrail.theme.fading(bloodtrail.theme.card()) })
+    let st = v.style(ui.Style { pad: ui.Insets.xy(PAD, 0.0), hover_bg: if last { .None } else { .Some(bloodtrail.theme.hover_bg(tint)) }, bg: .Some(bloodtrail.theme.card_bg(tint)), ..bloodtrail.theme.fading(bloodtrail.theme.card(tint)) })
     v.row("up", ui.Box { h: .Fixed { pt: 40.0 }, gap: 8.0, align: .Center, style: st }) { mut v =>
         if last {
             v.text("done", "Campaign complete. On to the Atlas.", muted)
@@ -519,9 +515,9 @@ priv fn up_next(mut v: ui.View<bloodtrail.Msg>, s: State, i: u64) {
             let nx = s.route.zone(i + 1)
             let act = s.route.stops[i + 1].act
             v.text("l", "Next", muted)
-            v.text_box("name", nx.name, .Fill, .Fixed { pt: 18.0 }, styled(mut v, 13.0, ui.FACE_MEDIUM, bloodtrail.theme.ink()))
+            v.text_box("name", nx.name, .Fill, .Fixed { pt: 18.0 }, styled(mut v, 13.0, ui.FACE_MEDIUM, bloodtrail.theme.ink(tint)))
             if act != s.route.stops[i].act { v.text("act", s.route.acts[act].label, muted) }
-            symbol(mut v, "go", "chevron.right", 11.0, bloodtrail.theme.muted())
+            symbol(mut v, "go", "chevron.right", 11.0, bloodtrail.theme.muted(tint))
         }
     }
     if !last { v.on_click(send(.Preview { stop: i + 1 })) }

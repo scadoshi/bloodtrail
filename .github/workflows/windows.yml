@@ -45,6 +45,10 @@ jobs:
             $p = Start-Process out\Bloodtrail\bloodtrail.exe -ArgumentList '--shot', "out\pictures\$($x -replace ' ', '').png", "`"$x`"" -PassThru -Wait
             "$x $($p.ExitCode)"
           }
+          foreach ($t in 'Light', 'Blood') {
+            $p = Start-Process out\Bloodtrail\bloodtrail.exe -ArgumentList '--shot', "out\pictures\$t.png", 'Campaign', $t, 'Appearance' -PassThru -Wait
+            "$t $($p.ExitCode)"
+          }
       - name: Open the real app and photograph the desktop
         shell: pwsh
         run: |

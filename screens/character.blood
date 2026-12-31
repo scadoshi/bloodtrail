@@ -53,9 +53,9 @@ priv const LEVELS: u64 = 24
 priv const ZONES: u64 = 6
 priv const PASSIVES: u64 = 16
 
-priv fn section(mut v: ui.View<bloodtrail.Msg>, key: str, title: str, note: str, body: |mut ui.View<bloodtrail.Msg>| -> ()) {
-    let head = v.style(bloodtrail.theme.text(15.0, ui.FACE_SEMIBOLD, bloodtrail.theme.ink()))
-    let sub = v.style(bloodtrail.theme.text(12.0, ui.FACE_REGULAR, bloodtrail.theme.muted()))
+priv fn section(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, key: str, title: str, note: str, body: |mut ui.View<bloodtrail.Msg>| -> ()) {
+    let head = v.style(bloodtrail.theme.text(15.0, ui.FACE_SEMIBOLD, bloodtrail.theme.ink(tint)))
+    let sub = v.style(bloodtrail.theme.text(12.0, ui.FACE_REGULAR, bloodtrail.theme.muted(tint)))
     v.col(key, ui.Box { gap: 8.0 }) { mut v =>
         v.row("head", ui.Box { align: .Center, pad: ui.Insets.xy(2.0, 0.0) }) { mut v =>
             v.text("t", title, head)
@@ -67,18 +67,18 @@ priv fn section(mut v: ui.View<bloodtrail.Msg>, key: str, title: str, note: str,
     }
 }
 
-priv fn stat(mut v: ui.View<bloodtrail.Msg>, key: str, label: str, value: str) {
-    let small = v.style(bloodtrail.theme.text(11.0, ui.FACE_REGULAR, bloodtrail.theme.muted()))
-    let big = v.style(bloodtrail.theme.text(20.0, ui.FACE_SEMIBOLD, bloodtrail.theme.ink()))
+priv fn stat(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, key: str, label: str, value: str) {
+    let small = v.style(bloodtrail.theme.text(11.0, ui.FACE_REGULAR, bloodtrail.theme.muted(tint)))
+    let big = v.style(bloodtrail.theme.text(20.0, ui.FACE_SEMIBOLD, bloodtrail.theme.ink(tint)))
     v.col(key, ui.Box { gap: 1.0 }) { mut v => v.text("l", label, small); v.text("v", value, big) }
 }
 
 priv fn percent(part: u64, whole: u64) -> u64 { if whole == 0 { 0 } else { (part * 100 + whole / 2) / whole } }
 
-priv fn hero(mut v: ui.View<bloodtrail.Msg>, l: bloodtrail.journal.Life) {
-    let card = v.style(ui.Style { pad: ui.Insets.xy(16.0, 14.0), ..bloodtrail.theme.card() })
-    let name = v.style(bloodtrail.theme.text(26.0, ui.FACE_BOLD, bloodtrail.theme.ink()))
-    let sub = v.style(bloodtrail.theme.text(13.0, ui.FACE_REGULAR, bloodtrail.theme.muted()))
+priv fn hero(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, l: bloodtrail.journal.Life) {
+    let card = v.style(ui.Style { pad: ui.Insets.xy(16.0, 14.0), ..bloodtrail.theme.card(tint) })
+    let name = v.style(bloodtrail.theme.text(26.0, ui.FACE_BOLD, bloodtrail.theme.ink(tint)))
+    let sub = v.style(bloodtrail.theme.text(13.0, ui.FACE_REGULAR, bloodtrail.theme.muted(tint)))
     let secs = l.secs()
     v.col("hero", ui.Box { gap: 14.0, style: card }) { mut v =>
         v.col("who", ui.Box { gap: 2.0 }) { mut v =>
@@ -86,14 +86,14 @@ priv fn hero(mut v: ui.View<bloodtrail.Msg>, l: bloodtrail.journal.Life) {
             v.text("class", if l.class.is_empty() { "" } else { "Level ${l.level} ${l.class}" }, sub)
         }
         v.row("a", ui.Box {}) { mut v =>
-            v.col("0", ui.Box { w: .Fill }) { mut v => stat(mut v, "s", "Played", bloodtrail.journal.span(secs)) }
-            v.col("1", ui.Box { w: .Fill }) { mut v => stat(mut v, "s", "Deaths", "${l.deaths()}") }
-            v.col("2", ui.Box { w: .Fill }) { mut v => stat(mut v, "s", "In town", "${percent(l.rest_secs(), secs)}%") }
+            v.col("0", ui.Box { w: .Fill }) { mut v => stat(tint, mut v, "s", "Played", bloodtrail.journal.span(secs)) }
+            v.col("1", ui.Box { w: .Fill }) { mut v => stat(tint, mut v, "s", "Deaths", "${l.deaths()}") }
+            v.col("2", ui.Box { w: .Fill }) { mut v => stat(tint, mut v, "s", "In town", "${percent(l.rest_secs(), secs)}%") }
         }
         v.row("b", ui.Box {}) { mut v =>
-            v.col("0", ui.Box { w: .Fill }) { mut v => stat(mut v, "s", "Rare monsters killed", if l.rares == 0 { "None seen" } else { "At least ${l.rares}" }) }
-            v.col("1", ui.Box { w: .Fill }) { mut v => stat(mut v, "s", "Items identified", "${l.identified}") }
-            v.col("2", ui.Box { w: .Fill }) { mut v => stat(mut v, "s", "Trades", "${l.trades}") }
+            v.col("0", ui.Box { w: .Fill }) { mut v => stat(tint, mut v, "s", "Rare monsters killed", if l.rares == 0 { "None seen" } else { "At least ${l.rares}" }) }
+            v.col("1", ui.Box { w: .Fill }) { mut v => stat(tint, mut v, "s", "Items identified", "${l.identified}") }
+            v.col("2", ui.Box { w: .Fill }) { mut v => stat(tint, mut v, "s", "Trades", "${l.trades}") }
         }
     }
 }
@@ -108,8 +108,8 @@ priv fn pace(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, l: blo
     let total: u64 = 0
     let slow: u64 = 0
     for i in 0..shown.len() { total += shown[i].1; if shown[i].1 > most { most = shown[i].1; slow = i } }
-    section(mut v, "pace", "Time per level", "Average ${bloodtrail.journal.span(total / shown.len())}") { mut v =>
-        let card = v.style(ui.Style { pad: ui.Insets { left: 16.0, top: 12.0, right: 16.0, bottom: 12.0 }, ..bloodtrail.theme.card() })
+    section(tint, mut v, "pace", "Time per level", "Average ${bloodtrail.journal.span(total / shown.len())}") { mut v =>
+        let card = v.style(ui.Style { pad: ui.Insets { left: 16.0, top: 12.0, right: 16.0, bottom: 12.0 }, ..bloodtrail.theme.card(tint) })
         v.col("card", ui.Box { gap: 8.0, style: card }) { mut v =>
             let gap: f32 = 3.0
             let n = shown.len()
@@ -117,15 +117,15 @@ priv fn pace(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, l: blo
             let base = v.scope_id().child("bars")
             let looked = slow
             for i in 0..n { if v.is_hovered(base.child("l$i")) { looked = i } }
-            let info = v.style(bloodtrail.theme.text(11.0, ui.FACE_REGULAR, bloodtrail.theme.muted()))
+            let info = v.style(bloodtrail.theme.text(11.0, ui.FACE_REGULAR, bloodtrail.theme.muted(tint)))
             let lead = if looked == slow { "Slowest: reaching level" } else { "Reaching level" }
             v.text("note", "$lead ${shown[looked].0} took ${bloodtrail.journal.span(shown[looked].1)}", info)
             let c = bloodtrail.theme.accent_ink(tint)
             v.row("bars", ui.Box { h: .Fixed { pt: PLOT_H }, gap }) { mut v =>
                 for i in 0..n {
-                    let col = v.style(ui.Style { hover_bg: .Some(bloodtrail.theme.hover_bg()), radius: 3.0 })
+                    let col = v.style(ui.Style { hover_bg: .Some(bloodtrail.theme.hover_bg(tint)), radius: 3.0 })
                     let bar = v.style(ui.Style {
-                        bg: .Some(if i == looked { c } else { c.with_alpha(0.24) })
+                        bg: .Some(if i == looked { c } else { bloodtrail.theme.dim(tint, c) })
                         radii: .Some(ui.CornerRadii { tl: 3.0, tr: 3.0, br: 0.0, bl: 0.0 })
                     })
                     v.col("l$i", ui.Box { h: .Fill, style: col }) { mut v =>
@@ -135,7 +135,7 @@ priv fn pace(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, l: blo
                     v.describe(0, "Level ${shown[i].0}, ${bloodtrail.journal.span(shown[i].1)}")
                 }
             }
-            let dim = v.style(ui.Style { text_align: .Some(.Center), ..bloodtrail.theme.text(11.0, ui.FACE_TABULAR_MONO, bloodtrail.theme.muted()) })
+            let dim = v.style(ui.Style { text_align: .Some(.Center), ..bloodtrail.theme.text(11.0, ui.FACE_TABULAR_MONO, bloodtrail.theme.muted(tint)) })
             v.row("axis", ui.Box { h: .Fixed { pt: 14.0 }, gap }) { mut v =>
                 let each: u64 = if bar_w >= 18.0 { 1 } else { 2 }
                 for i in 0..n { v.text_box("n$i", if (n - 1 - i) % each == 0 { "${shown[i].0}" } else { "" }, .Fixed { pt: bar_w }, .Hug, dim) }
@@ -150,12 +150,12 @@ priv fn cell(mut v: ui.View<bloodtrail.Msg>, key: str, text: str, width: f32, in
 }
 
 /// A card of rows with a name, a time and a number of deaths.
-priv fn times(mut v: ui.View<bloodtrail.Msg>, rows: Vec<(str, u64, u64)>) {
-    let small = v.style(bloodtrail.theme.text(11.0, ui.FACE_REGULAR, bloodtrail.theme.muted()))
-    let body = v.style(bloodtrail.theme.text(13.0, ui.FACE_REGULAR, bloodtrail.theme.ink()))
-    let right = v.style(ui.Style { font: ui.Font.aligned(11.0, ui.FACE_REGULAR, .Right), color: .Some(bloodtrail.theme.muted()) })
-    let line = v.style(ui.Style { bg: .Some(bloodtrail.theme.hairline()) })
-    v.col("card", ui.Box { style: v.style(bloodtrail.theme.card()) }) { mut v =>
+priv fn times(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, rows: Vec<(str, u64, u64)>) {
+    let small = v.style(bloodtrail.theme.text(11.0, ui.FACE_REGULAR, bloodtrail.theme.muted(tint)))
+    let body = v.style(bloodtrail.theme.text(13.0, ui.FACE_REGULAR, bloodtrail.theme.ink(tint)))
+    let right = v.style(ui.Style { font: ui.Font.aligned(11.0, ui.FACE_REGULAR, .Right), color: .Some(bloodtrail.theme.muted(tint)) })
+    let line = v.style(ui.Style { bg: .Some(bloodtrail.theme.hairline(tint)) })
+    v.col("card", ui.Box { style: v.style(bloodtrail.theme.card(tint)) }) { mut v =>
         v.row("head", ui.Box { h: .Fixed { pt: 28.0 }, align: .Center, gap: 8.0, pad: ui.Insets.xy(14.0, 0.0) }) { mut v =>
             v.text("n", "Name", small)
             v.space()
@@ -167,35 +167,35 @@ priv fn times(mut v: ui.View<bloodtrail.Msg>, rows: Vec<(str, u64, u64)>) {
             v.row("r$i", ui.Box { h: .Fixed { pt: 32.0 }, align: .Center, gap: 8.0, pad: ui.Insets.xy(14.0, 0.0) }) { mut v =>
                 v.text("n", rows[i].0, body)
                 v.space()
-                cell(mut v, "t", bloodtrail.journal.span(rows[i].1), 80.0, bloodtrail.theme.ink())
-                cell(mut v, "d", "${rows[i].2}", 60.0, if rows[i].2 == 0 { bloodtrail.theme.muted() } else { bloodtrail.theme.ink() })
+                cell(mut v, "t", bloodtrail.journal.span(rows[i].1), 80.0, bloodtrail.theme.ink(tint))
+                cell(mut v, "d", "${rows[i].2}", 60.0, if rows[i].2 == 0 { bloodtrail.theme.muted(tint) } else { bloodtrail.theme.ink(tint) })
             }
         }
     }
 }
 
-priv fn acts(mut v: ui.View<bloodtrail.Msg>, l: bloodtrail.journal.Life) {
+priv fn acts(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, l: bloodtrail.journal.Life) {
     let rows: Vec<(str, u64, u64)> = []
     for a in l.acts() { rows.push((if a.0 == 0 { "Elsewhere" } else { "Act ${a.0}" }, a.1, a.2)) }
     if rows.is_empty() { return }
-    section(mut v, "acts", "By act", "Towns included") { mut v => times(mut v, rows) }
+    section(tint, mut v, "acts", "By act", "Towns included") { mut v => times(tint, mut v, rows) }
 }
 
-priv fn zones(mut v: ui.View<bloodtrail.Msg>, key: str, title: str, note: str, found: Vec<bloodtrail.journal.Place>) {
+priv fn zones(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, key: str, title: str, note: str, found: Vec<bloodtrail.journal.Place>) {
     let rows: Vec<(str, u64, u64)> = []
     for p in found { rows.push((if p.name.is_empty() { p.id.clone() } else { p.name.clone() }, p.secs, p.deaths)) }
     if rows.is_empty() { return }
-    section(mut v, key, title, note) { mut v => times(mut v, rows) }
+    section(tint, mut v, key, title, note) { mut v => times(tint, mut v, rows) }
 }
 
-priv fn passives(mut v: ui.View<bloodtrail.Msg>, l: bloodtrail.journal.Life) {
+priv fn passives(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, l: bloodtrail.journal.Life) {
     let all = l.passives()
     if all.is_empty() { return }
     let count = "${l.picks.len()} points, ${l.refunds} refunded"
-    section(mut v, "passives", "Passives", count) { mut v =>
-        let card = v.style(ui.Style { pad: ui.Insets.xy(14.0, 12.0), ..bloodtrail.theme.card() })
-        let body = v.style(bloodtrail.theme.text(13.0, ui.FACE_REGULAR, bloodtrail.theme.ink()))
-        let small = v.style(bloodtrail.theme.text(11.0, ui.FACE_REGULAR, bloodtrail.theme.muted()))
+    section(tint, mut v, "passives", "Passives", count) { mut v =>
+        let card = v.style(ui.Style { pad: ui.Insets.xy(14.0, 12.0), ..bloodtrail.theme.card(tint) })
+        let body = v.style(bloodtrail.theme.text(13.0, ui.FACE_REGULAR, bloodtrail.theme.ink(tint)))
+        let small = v.style(bloodtrail.theme.text(11.0, ui.FACE_REGULAR, bloodtrail.theme.muted(tint)))
         let n = std.num.min<u64>(all.len(), PASSIVES)
         let half = (n + 1) / 2
         v.col("card", ui.Box { gap: 10.0, style: card }) { mut v =>
@@ -206,7 +206,7 @@ priv fn passives(mut v: ui.View<bloodtrail.Msg>, l: bloodtrail.journal.Life) {
                             v.row("p$i", ui.Box { align: .Center }) { mut v =>
                                 v.text("n", all[i].0.replace("[", "").replace("]", ""), body)
                                 v.space()
-                                cell(mut v, "x", "${all[i].1}", 30.0, bloodtrail.theme.muted())
+                                cell(mut v, "x", "${all[i].1}", 30.0, bloodtrail.theme.muted(tint))
                             }
                         }
                     }
@@ -218,7 +218,7 @@ priv fn passives(mut v: ui.View<bloodtrail.Msg>, l: bloodtrail.journal.Life) {
 }
 
 /// A button per character, the latest first.
-priv fn people(mut v: ui.View<bloodtrail.Msg>, s: State, showing: str, body_w: f32) {
+priv fn people(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, s: State, showing: str, body_w: f32) {
     let shown: Vec<bloodtrail.journal.Life> = []
     for l in s.journal.lives { if l.level >= KEPT_LEVEL || l.name == showing { shown.push(l.clone()) } }
     let n = shown.len()
@@ -246,8 +246,8 @@ priv fn people(mut v: ui.View<bloodtrail.Msg>, s: State, showing: str, body_w: f
     let up = std.num.max<f32>(c, 0.0)
     let down = std.num.min<f32>(d, CHOICE_H * rows.to_f32())
     let inset = bloodtrail.theme.squash((hi - lo) / each)
-    let track = v.style(ui.Style { bg: .Some(ui.Color.srgb(255, 255, 255, 0.03)), radius: 14.0, corners: .Rounded, pad: ui.Insets.all(2.0) })
-    let mark = v.style(bloodtrail.theme.bubble(ui.Color.srgb(255, 255, 255, 0.09), CHOICE_H * 0.5 - inset))
+    let track = v.style(ui.Style { bg: .Some(bloodtrail.theme.fill(tint)), radius: 14.0, corners: .Rounded, pad: ui.Insets.all(2.0) })
+    let mark = v.style(bloodtrail.theme.bubble(tint, bloodtrail.theme.fill_selected(tint), CHOICE_H * 0.5 - inset))
     v.stack("people", ui.Box { w: .Fixed { pt: each * per.to_f32() + 4.0 }, h: .Fixed { pt: rows.to_f32() * CHOICE_H + 4.0 }, style: track }) { mut v =>
         v.col("rail", ui.Box { h: .Fill, pad: ui.Insets { left: lo, top: up + inset, right: 0.0, bottom: 0.0 } }) { mut v =>
             v.decorative()
@@ -259,8 +259,8 @@ priv fn people(mut v: ui.View<bloodtrail.Msg>, s: State, showing: str, body_w: f
                 let on = k == at
                 let st = v.style(ui.Style {
                     font: ui.Font.aligned(12.0, if on { ui.FACE_SEMIBOLD } else { ui.FACE_REGULAR }, .Center)
-                    color: .Some(bloodtrail.theme.ink())
-                    bg: .Some(ui.Color.clear()), hover_bg: .Some(if on { ui.Color.clear() } else { ui.Color.srgb(255, 255, 255, 0.03) })
+                    color: .Some(bloodtrail.theme.ink(tint))
+                    bg: .Some(ui.Color.clear()), hover_bg: .Some(if on { ui.Color.clear() } else { bloodtrail.theme.fill(tint) })
                     radius: 14.0, corners: .Capsule, pad: ui.Insets.xy(2.0, 0.0)
                 })
                 v.button_box(l.name, "${l.class} ${l.level}", .Fixed { pt: each }, .Fill, st, .Character { msg: .Show { name: l.name.clone() } })
@@ -274,22 +274,22 @@ priv const CHOICE_H: f32 = 24.0
 
 pub fn draw(tint: bloodtrail.theme.Tint, s: State, mut v: ui.View<bloodtrail.Msg>) {
     let body_w = std.num.min<f32>(v.width() - CHROME_W, PAGE_MAX)
-    let dim = v.style(bloodtrail.theme.text(13.0, ui.FACE_REGULAR, bloodtrail.theme.muted()))
-    let foot = v.style(bloodtrail.theme.text(11.0, ui.FACE_REGULAR, bloodtrail.theme.muted()))
+    let dim = v.style(bloodtrail.theme.text(13.0, ui.FACE_REGULAR, bloodtrail.theme.muted(tint)))
+    let foot = v.style(bloodtrail.theme.text(11.0, ui.FACE_REGULAR, bloodtrail.theme.muted(tint)))
     v.scroll("scroll", ui.Box { h: .Fill, style: v.style(bloodtrail.theme.page_scroll()) }) { mut v =>
         v.col("body", ui.Box { gap: 20.0, max_w: PAGE_MAX }) { mut v =>
             let .Some(l) = s.journal.show(s.shown) else {
                 v.text("empty", "Nothing yet. This fills in from the game's log once your character gains a level.", dim)
                 return
             }
-            people(mut v, s, l.name, body_w)
+            people(tint, mut v, s, l.name, body_w)
             v.col("of ${l.name}", ui.Box { gap: 20.0, style: v.style(bloodtrail.theme.fading(ui.Style {})) }) { mut v =>
-                hero(mut v, l)
+                hero(tint, mut v, l)
                 pace(tint, mut v, l, body_w)
-                zones(mut v, "deadly", "Deadliest zones", "", l.top(ZONES) { p => p.deaths })
-                zones(mut v, "long", "Longest stays", "Towns left out", l.top(ZONES) { p => if bloodtrail.journal.is_rest(p.id) { 0 } else { p.secs } })
-                acts(mut v, l)
-                passives(mut v, l)
+                zones(tint, mut v, "deadly", "Deadliest zones", "", l.top(ZONES) { p => p.deaths })
+                zones(tint, mut v, "long", "Longest stays", "Towns left out", l.top(ZONES) { p => if bloodtrail.journal.is_rest(p.id) { 0 } else { p.secs } })
+                acts(tint, mut v, l)
+                passives(tint, mut v, l)
                 v.text("foot", "From the game's log, as far back as it goes. The log doesn't record damage, or which skill killed what, and mentions only some rare kills.", foot)
             }
         }

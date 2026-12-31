@@ -135,16 +135,16 @@ priv const PAGE_MAX: f32 = 760.0
 priv const CHROME_W: f32 = 232.0
 priv const PLOT_H: f32 = 112.0
 
-priv fn tone_color(t: bloodtrail.xp.Tone) -> ui.Color {
+priv fn tone_color(tint: bloodtrail.theme.Tint, t: bloodtrail.xp.Tone) -> ui.Color {
     match t {
-        .Good => bloodtrail.theme.green()
-        .Warn => bloodtrail.theme.orange()
-        .Bad => bloodtrail.theme.red()
+        .Good => bloodtrail.theme.green(tint)
+        .Warn => bloodtrail.theme.orange(tint)
+        .Bad => bloodtrail.theme.red(tint)
     }
 }
 
-priv fn hairline(mut v: ui.View<bloodtrail.Msg>, key: str) {
-    let st = v.style(ui.Style { bg: .Some(bloodtrail.theme.hairline()) })
+priv fn hairline(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, key: str) {
+    let st = v.style(ui.Style { bg: .Some(bloodtrail.theme.hairline(tint)) })
     v.rect(key, ui.Box { h: .Fixed { pt: 1.0 }, style: st })
 }
 
@@ -160,9 +160,9 @@ priv fn fit(mut v: ui.View<bloodtrail.Msg>, text: str, width: f32, font: ui.Font
     ""
 }
 
-priv fn section(mut v: ui.View<bloodtrail.Msg>, key: str, title: str, note: str) {
-    let head = v.style(bloodtrail.theme.text(15.0, ui.FACE_SEMIBOLD, bloodtrail.theme.ink()))
-    let sub = v.style(bloodtrail.theme.text(12.0, ui.FACE_REGULAR, bloodtrail.theme.muted()))
+priv fn section(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, key: str, title: str, note: str) {
+    let head = v.style(bloodtrail.theme.text(15.0, ui.FACE_SEMIBOLD, bloodtrail.theme.ink(tint)))
+    let sub = v.style(bloodtrail.theme.text(12.0, ui.FACE_REGULAR, bloodtrail.theme.muted(tint)))
     v.row(key, ui.Box { align: .Center, pad: ui.Insets.xy(2.0, 0.0) }) { mut v =>
         v.text("t", title, head)
         v.describe_heading()
@@ -171,15 +171,15 @@ priv fn section(mut v: ui.View<bloodtrail.Msg>, key: str, title: str, note: str)
     }
 }
 
-priv fn hero(s: State, mut v: ui.View<bloodtrail.Msg>) {
+priv fn hero(tint: bloodtrail.theme.Tint, s: State, mut v: ui.View<bloodtrail.Msg>) {
     let pad = v.style(ui.Style { pad: ui.Insets.xy(16.0, 14.0) })
-    let body = v.style(bloodtrail.theme.text(13.0, ui.FACE_REGULAR, bloodtrail.theme.ink()))
-    let sub = v.style(bloodtrail.theme.text(11.0, ui.FACE_REGULAR, bloodtrail.theme.muted()))
+    let body = v.style(bloodtrail.theme.text(13.0, ui.FACE_REGULAR, bloodtrail.theme.ink(tint)))
+    let sub = v.style(bloodtrail.theme.text(11.0, ui.FACE_REGULAR, bloodtrail.theme.muted(tint)))
     v.col("hero", ui.Box { gap: 4.0, style: pad }) { mut v =>
         let l = level(s) ?? 0
         let a = area(s) ?? 0
         let number = if pill(s) is .Some(p) { "${p.percent}%" } else { "No data" }
-        let ink = if pill(s) is .Some(p) { tone_color(p.tone) } else { bloodtrail.theme.muted() }
+        let ink = if pill(s) is .Some(p) { tone_color(tint, p.tone) } else { bloodtrail.theme.muted(tint) }
         let big = v.style(bloodtrail.theme.text(44.0, ui.FACE_BOLD, ink))
         v.text("pct", number, big)
         v.describe_label("XP multiplier")
@@ -198,10 +198,10 @@ priv fn hero(s: State, mut v: ui.View<bloodtrail.Msg>) {
     }
 }
 
-priv fn level_row(mut v: ui.View<bloodtrail.Msg>, key: str, title: str, detail: str, shown: str, name_w: f32, send: |move str| -> bloodtrail.Msg) {
+priv fn level_row(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, key: str, title: str, detail: str, shown: str, name_w: f32, send: |move str| -> bloodtrail.Msg) {
     let pad = v.style(ui.Style { pad: ui.Insets.xy(16.0, 0.0) })
-    let label = v.style(bloodtrail.theme.text(13.0, ui.FACE_REGULAR, bloodtrail.theme.ink()))
-    let sub_font = bloodtrail.theme.text(11.0, ui.FACE_REGULAR, bloodtrail.theme.muted())
+    let label = v.style(bloodtrail.theme.text(13.0, ui.FACE_REGULAR, bloodtrail.theme.ink(tint)))
+    let sub_font = bloodtrail.theme.text(11.0, ui.FACE_REGULAR, bloodtrail.theme.muted(tint))
     let sub = v.style(sub_font)
     v.row(key, ui.Box { h: .Fixed { pt: 44.0 }, align: .Center, gap: 12.0, style: pad }) { mut v =>
         v.col("names", ui.Box { gap: 1.0 }) { mut v =>
@@ -214,9 +214,9 @@ priv fn level_row(mut v: ui.View<bloodtrail.Msg>, key: str, title: str, detail: 
         let id = v.scope_id().child("field")
         let field = v.style(ui.Style {
             font: ui.Font { align: .Right, ..ui.Font.sized(13.0, ui.FACE_TABULAR_MONO) }
-            color: .Some(if shown.is_empty() { bloodtrail.theme.muted() } else { bloodtrail.theme.ink() })
-            bg: .Some(bloodtrail.theme.hover_bg())
-            border_w: 1.0, border: .Some(bloodtrail.theme.field_edge())
+            color: .Some(if shown.is_empty() { bloodtrail.theme.muted(tint) } else { bloodtrail.theme.ink(tint) })
+            bg: .Some(bloodtrail.theme.hover_bg(tint))
+            border_w: 1.0, border: .Some(bloodtrail.theme.field_edge(tint))
             radius: 14.0, corners: .Capsule, pad: ui.Insets.xy(8.0, 4.0), focus_for: id
         })
         v.field("field", "Level", shown, .{ w: .Fixed { pt: 60.0 }, h: .Fixed { pt: 26.0 }, style: field }, send)
@@ -227,30 +227,30 @@ priv fn level_row(mut v: ui.View<bloodtrail.Msg>, key: str, title: str, detail: 
 priv fn known(n: u32) -> str { if n > 0 { "$n" } else { "" } }
 
 priv fn levels_card(tint: bloodtrail.theme.Tint, s: State, mut v: ui.View<bloodtrail.Msg>, body_w: f32) {
-    let card = v.style(bloodtrail.theme.card())
+    let card = v.style(bloodtrail.theme.card(tint))
     let name_w = body_w - 32.0 - 72.0
     v.col("levels", ui.Box { style: card }) { mut v =>
-        hero(s, mut v)
-        hairline(mut v, "h1")
+        hero(tint, s, mut v)
+        hairline(tint, mut v, "h1")
         let who = if typed(s.level_text).is_some() { "Typed in" }
             else if s.char_level > 0 { s.char_name.clone() } else { "Fills in at your next level-up" }
-        level_row(mut v, "level", "Character level", who, s.level_text.clone() ?? known(s.char_level), name_w) { move t =>
+        level_row(tint, mut v, "level", "Character level", who, s.level_text.clone() ?? known(s.char_level), name_w) { move t =>
             .Experience { msg: .TypeLevel { text: move t } }
         }
-        hairline(mut v, "h2")
+        hairline(tint, mut v, "h2")
         let from_log = typed(s.area_text) is .None
         let where_ = if !from_log { "Typed in" }
             else if s.area_level == 0 { "Fills in when you enter an area" }
             else if s.resting { if s.area_name.is_empty() { "Last area" } else { "Last area: ${s.area_name}" } }
             else { s.area_name.clone() }
-        level_row(mut v, "area", "Area level", where_, s.area_text.clone() ?? known(s.area_level), name_w) { move t =>
+        level_row(tint, mut v, "area", "Area level", where_, s.area_text.clone() ?? known(s.area_level), name_w) { move t =>
             .Experience { msg: .TypeArea { text: move t } }
         }
         if s.level_text.is_some() || s.area_text.is_some() {
-            hairline(mut v, "h3")
+            hairline(tint, mut v, "h3")
             let st = v.style(ui.Style {
                 font: ui.Font.sized(13.0, ui.FACE_REGULAR), color: .Some(bloodtrail.theme.accent_ink(tint)), bg: .Some(ui.Color.clear())
-                hover_bg: .Some(bloodtrail.theme.hover_bg()), pad: ui.Insets.xy(16.0, 8.0)
+                hover_bg: .Some(bloodtrail.theme.hover_bg(tint)), pad: ui.Insets.xy(16.0, 8.0)
             })
             v.button_box("log", "Use levels from the game log", .Fill, .Fixed { pt: 36.0 }, st, .Experience { msg: .UseLog })
         }
@@ -258,7 +258,7 @@ priv fn levels_card(tint: bloodtrail.theme.Tint, s: State, mut v: ui.View<bloodt
 }
 
 /// Bars from `lo` to `hi`, with level numbers under them wherever they fit.
-priv fn chart(mut v: ui.View<bloodtrail.Msg>, l: u32, a: u32, body_w: f32) {
+priv fn chart(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, l: u32, a: u32, body_w: f32) {
     let (lo, hi) = bloodtrail.xp.chart_range(l)
     let n = hi - lo + 1
     let gap: f32 = 2.0
@@ -270,16 +270,18 @@ priv fn chart(mut v: ui.View<bloodtrail.Msg>, l: u32, a: u32, body_w: f32) {
         let p = bloodtrail.xp.percent(bloodtrail.xp.mult(l, looked))
         if looked == a { "Your area, level $looked: $p%" } else { "Level $looked: $p%" }
     }
-    let info = v.style(bloodtrail.theme.text(11.0, ui.FACE_REGULAR, bloodtrail.theme.muted()))
+    let info = v.style(bloodtrail.theme.text(11.0, ui.FACE_REGULAR, bloodtrail.theme.muted(tint)))
     v.text("note", if note.is_empty() { "Your area is off this chart." } else { note }, info)
     v.row("bars", ui.Box { h: .Fixed { pt: PLOT_H }, gap }) { mut v =>
         for x in lo..=hi {
             let m = bloodtrail.xp.mult(l, x)
-            let c = tone_color(bloodtrail.xp.tone(m))
+            let c = tone_color(tint, bloodtrail.xp.tone(m))
+            // In the light theme the text colors are too dark to tell apart once they're faint.
+            let rest = bloodtrail.theme.dim(tint, tone_color(bloodtrail.theme.Tint {}, bloodtrail.xp.tone(m)))
             let strong = x == a || x == looked
-            let col = v.style(ui.Style { hover_bg: .Some(bloodtrail.theme.hover_bg()), radius: 3.0 })
+            let col = v.style(ui.Style { hover_bg: .Some(bloodtrail.theme.hover_bg(tint)), radius: 3.0 })
             let bar = v.style(ui.Style {
-                bg: .Some(if strong { c } else { c.with_alpha(0.24) })
+                bg: .Some(if strong { c } else { rest })
                 radii: .Some(ui.CornerRadii { tl: 3.0, tr: 3.0, br: 0.0, bl: 0.0 })
             })
             v.col("a$x", ui.Box { h: .Fill, style: col }) { mut v =>
@@ -290,8 +292,8 @@ priv fn chart(mut v: ui.View<bloodtrail.Msg>, l: u32, a: u32, body_w: f32) {
             v.describe_click_label("Area level $x, ${bloodtrail.xp.percent(m)}% XP")
         }
     }
-    let dim = v.style(ui.Style { text_align: .Some(.Center), ..bloodtrail.theme.text(11.0, ui.FACE_TABULAR_MONO, bloodtrail.theme.muted()) })
-    let lit = v.style(ui.Style { text_align: .Some(.Center), ..bloodtrail.theme.text(11.0, ui.FACE_TABULAR_MONO, bloodtrail.theme.ink()) })
+    let dim = v.style(ui.Style { text_align: .Some(.Center), ..bloodtrail.theme.text(11.0, ui.FACE_TABULAR_MONO, bloodtrail.theme.muted(tint)) })
+    let lit = v.style(ui.Style { text_align: .Some(.Center), ..bloodtrail.theme.text(11.0, ui.FACE_TABULAR_MONO, bloodtrail.theme.ink(tint)) })
     let label_w: f32 = 24.0
     let all = bar_w + gap >= 18.0
     v.row("axis", ui.Box { h: .Fixed { pt: 14.0 } }) { mut v =>
@@ -308,10 +310,10 @@ priv fn chart(mut v: ui.View<bloodtrail.Msg>, l: u32, a: u32, body_w: f32) {
     }
 }
 
-priv fn waystones(mut v: ui.View<bloodtrail.Msg>, l: u32) {
-    let card = v.style(ui.Style { pad: ui.Insets.all(16.0), ..bloodtrail.theme.card() })
-    let body = v.style(bloodtrail.theme.text(13.0, ui.FACE_REGULAR, bloodtrail.theme.ink()))
-    let sub = v.style(bloodtrail.theme.text(11.0, ui.FACE_REGULAR, bloodtrail.theme.muted()))
+priv fn waystones(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, l: u32) {
+    let card = v.style(ui.Style { pad: ui.Insets.all(16.0), ..bloodtrail.theme.card(tint) })
+    let body = v.style(bloodtrail.theme.text(13.0, ui.FACE_REGULAR, bloodtrail.theme.ink(tint)))
+    let sub = v.style(bloodtrail.theme.text(11.0, ui.FACE_REGULAR, bloodtrail.theme.muted(tint)))
     v.col("tiers", ui.Box { gap: 12.0, style: card }) { mut v =>
         if l < bloodtrail.xp.ENDGAME_LEVEL {
             v.text("later", "Waystones start at area level 65. Their tiers show up here from character level 55.", sub)
@@ -324,19 +326,19 @@ priv fn waystones(mut v: ui.View<bloodtrail.Msg>, l: u32) {
         v.col("grid", ui.Box { gap: 6.0 }) { mut v =>
             for r in 0..2u32 {
                 v.row_ix(r.to_u64(), ui.Box { gap: 6.0 }) { mut v =>
-                    for i in 1..=8u32 { tier_cell(mut v, l, r * 8 + i) }
+                    for i in 1..=8u32 { tier_cell(tint, mut v, l, r * 8 + i) }
                 }
             }
         }
     }
 }
 
-priv fn tier_cell(mut v: ui.View<bloodtrail.Msg>, l: u32, t: u32) {
+priv fn tier_cell(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, l: u32, t: u32) {
     let m = bloodtrail.xp.mult(l, bloodtrail.xp.tier_area(t))
-    let c = tone_color(bloodtrail.xp.tone(m))
+    let c = tone_color(tint, bloodtrail.xp.tone(m))
     let cell = v.style(ui.Style { bg: .Some(c.with_alpha(0.16)), radius: 14.0, corners: .Capsule, pad: ui.Insets.xy(0.0, 5.0) })
-    let name = v.style(ui.Style { text_align: .Some(.Center), ..bloodtrail.theme.text(11.0, ui.FACE_MEDIUM, bloodtrail.theme.ink()) })
-    let pct = v.style(ui.Style { text_align: .Some(.Center), ..bloodtrail.theme.text(11.0, ui.FACE_REGULAR, bloodtrail.theme.muted()) })
+    let name = v.style(ui.Style { text_align: .Some(.Center), ..bloodtrail.theme.text(11.0, ui.FACE_MEDIUM, bloodtrail.theme.ink(tint)) })
+    let pct = v.style(ui.Style { text_align: .Some(.Center), ..bloodtrail.theme.text(11.0, ui.FACE_REGULAR, bloodtrail.theme.muted(tint)) })
     v.col("t$t", ui.Box { gap: 1.0, style: cell }) { mut v =>
         v.text_box("n", "T$t", .Fill, .Hug, name)
         v.text_box("p", "${bloodtrail.xp.percent(m)}%", .Fill, .Hug, pct)
@@ -351,13 +353,13 @@ pub fn draw(tint: bloodtrail.theme.Tint, s: State, mut v: ui.View<bloodtrail.Msg
             let .Some(l) = level(s) else { return }
             let (lo, hi) = bloodtrail.xp.full_range(l)
             v.col("chart", ui.Box { gap: 8.0 }) { mut v =>
-                section(mut v, "head", "XP by area level", "Full XP from $lo to $hi")
-                let card = v.style(ui.Style { pad: ui.Insets { left: 16.0, top: 12.0, right: 16.0, bottom: 12.0 }, ..bloodtrail.theme.card() })
-                v.col("card", ui.Box { gap: 8.0, style: card }) { mut v => chart(mut v, l, area(s) ?? 0, body_w) }
+                section(tint, mut v, "head", "XP by area level", "Full XP from $lo to $hi")
+                let card = v.style(ui.Style { pad: ui.Insets { left: 16.0, top: 12.0, right: 16.0, bottom: 12.0 }, ..bloodtrail.theme.card(tint) })
+                v.col("card", ui.Box { gap: 8.0, style: card }) { mut v => chart(tint, mut v, l, area(s) ?? 0, body_w) }
             }
             v.col("maps", ui.Box { gap: 8.0 }) { mut v =>
-                section(mut v, "head", "Waystone tiers", if l < bloodtrail.xp.ENDGAME_LEVEL { "" } else { "Areas 65 to 80" })
-                waystones(mut v, l)
+                section(tint, mut v, "head", "Waystone tiers", if l < bloodtrail.xp.ENDGAME_LEVEL { "" } else { "Areas 65 to 80" })
+                waystones(tint, mut v, l)
             }
         }
     }

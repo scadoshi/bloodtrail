@@ -49,6 +49,8 @@ test "each theme keeps its own accent" {
     assert s.look == .Blood && bloodtrail.tint(s).accent == .Red && s.styling
     assert click(mut scene, mut s, mut shell, panel.child("colors").child("dots").child("Teal"))
     assert bloodtrail.tint(s).accent == .Teal
+    assert click(mut scene, mut s, mut shell, panel.child("looks").child("choices").child("Light"))
+    assert s.look == .Light && bloodtrail.tint(s).accent == .Blue
     assert click(mut scene, mut s, mut shell, panel.child("looks").child("choices").child("Dark"))
     assert s.look == .Dark && bloodtrail.tint(s).accent == .Blue
 }

@@ -1,22 +1,26 @@
 /// Bloodtrail's look: macOS dark system colors, SF type sizes and shared row/card pieces.
 namespace bloodtrail.theme
 
-pub fn ink() -> ui.Color { ui.Color.srgb(255, 255, 255, 0.88) }
-pub fn muted() -> ui.Color { ui.Color.srgb(255, 255, 255, 0.55) }
+/// The main text color.
+pub fn ink(t: Tint) -> ui.Color { if t.look == .Light { ui.Color.srgb(29, 29, 31, 1.0) } else { ui.Color.srgb(255, 255, 255, 0.88) } }
+pub fn muted(t: Tint) -> ui.Color { if t.look == .Light { ui.Color.srgb(90, 90, 96, 1.0) } else { ui.Color.srgb(255, 255, 255, 0.55) } }
 /// For controls that are switched off, and nothing people need to read.
-pub fn faint() -> ui.Color { ui.Color.srgb(255, 255, 255, 0.30) }
-pub fn hairline() -> ui.Color { lift(0.13) }
-/// The edge of a text field: at least 3.7 to 1 on the window and on cards.
-pub fn field_edge() -> ui.Color { lift(0.44) }
+pub fn faint(t: Tint) -> ui.Color { if t.look == .Light { ui.Color.srgb(150, 150, 156, 1.0) } else { ui.Color.srgb(255, 255, 255, 0.30) } }
+pub fn hairline(t: Tint) -> ui.Color { lift(t, 0.13) }
+/// The edge of a text field: at least 3 to 1 on the window and on cards.
+pub fn field_edge(t: Tint) -> ui.Color { if t.look == .Light { ui.Color.srgb(134, 134, 140, 1.0) } else { lift(t, 0.44) } }
+/// The name of the open screen, on its bubble.
+pub fn on_chosen(t: Tint) -> ui.Color { if t.look == .Light { ink(t) } else { ui.Color.srgb(255, 255, 255, 1.0) } }
 /// The backgrounds people can pick.
 @derive(Copy, Eq, Show)
-pub enum Look { Dark, Blood }
+pub enum Look { Dark, Light, Blood }
 
-pub const LOOKS: [Look; 2] = [.Dark, .Blood]
+pub const LOOKS: [Look; 3] = [.Dark, .Light, .Blood]
 
 pub fn Look.title(l: Look) -> str {
     match l {
         .Dark => "Dark"
+        .Light => "Light"
         .Blood => "Blood"
     }
 }
@@ -34,6 +38,7 @@ pub struct Tint { look: Look = .Dark, accent: Accent = .Blue }
 pub fn window_bg(l: Look) -> ui.Color {
     match l {
         .Dark => ui.Color.srgb(30, 30, 32, 1.0)
+        .Light => ui.Color.srgb(244, 244, 247, 1.0)
         // Red enough to show through the see-through white that cards and buttons are made of.
         .Blood => ui.Color.srgb(46, 5, 12, 1.0)
     }
@@ -43,20 +48,25 @@ pub fn window_bg(l: Look) -> ui.Color {
 pub fn sheet_bg(l: Look, glass: bool) -> ui.Color {
     match l {
         .Dark => if glass { ui.Color.srgb(38, 38, 40, 0.62) } else { ui.Color.srgb(52, 52, 54, 1.0) }
+        .Light => if glass { ui.Color.srgb(232, 232, 236, 0.70) } else { ui.Color.srgb(226, 226, 230, 1.0) }
         .Blood => if glass { ui.Color.srgb(58, 6, 16, 0.70) } else { ui.Color.srgb(70, 9, 21, 1.0) }
     }
 }
-/// The rounded pane that holds a screen: darker than the sheet, with a lit edge.
-pub fn pane(l: Look, glass: bool) -> ui.Style {
+/// What the system's own parts of the window follow: its frosted glass, buttons and text cursor.
+pub fn system(l: Look) -> ui.tokens.Theme { if l == .Light { .Light } else { .Dark } }
+/// The edge of a pane or menu: white at `alpha`, or a soft gray line in the light theme.
+fn edge(t: Tint, alpha: f32) -> ui.Color { if t.look == .Light { ui.Color.srgb(0, 0, 0, 0.16) } else { ui.Color.srgb(255, 255, 255, alpha) } }
+/// The rounded pane that holds a screen, with a lit edge.
+pub fn pane(t: Tint, glass: bool) -> ui.Style {
     ui.Style {
-        bg: .Some(if glass { window_bg(l).with_alpha(0.74) } else { window_bg(l) }), radius: 14.0, corners: .Rounded, clip_children: true
-        glass: .Surface, border_w: 1.0, border: .Some(ui.Color.srgb(255, 255, 255, 0.10)), glass_rim: .Some(lit_edge())
+        bg: .Some(if glass { window_bg(t.look).with_alpha(0.74) } else { window_bg(t.look) }), radius: 14.0, corners: .Rounded, clip_children: true
+        glass: .Surface, border_w: 1.0, border: .Some(edge(t, 0.10)), glass_rim: .Some(lit_edge())
     }
 }
 /// Light caught along the top and bottom of a pane or menu, fading inward.
 fn lit_edge() -> ui.GlassRim { ui.GlassRim { width: 0.75, glow_spread: 5.0, glow: 0.012, sheen: 0.8, corner: 0.5 } }
 /// The capsule behind the open screen's name.
-pub fn chosen() -> ui.Color { ui.Color.srgb(255, 255, 255, 0.05) }
+pub fn chosen(t: Tint) -> ui.Color { if t.look == .Light { return white() }; ui.Color.srgb(255, 255, 255, 0.05) }
 /// What macOS draws behind the window: with glass on, a blur of what's there. This is its frosted
 /// material: its newer glass shows only what's inside the window, so here it comes out plain gray.
 /// The floating window has no corners of its own, so it gets a normal window's, 18 points. That's
@@ -64,15 +74,37 @@ pub fn chosen() -> ui.Color { ui.Color.srgb(255, 255, 255, 0.05) }
 pub fn window_look(glass: bool, floating: bool) -> ui.GlassKnobs {
     ui.GlassKnobs { frost_opacity: if glass { 1.0 } else { 0.0 }, corner_radius: if floating { 18.0 } else { 0.0 }, ..ui.GlassKnobs.off() }
 }
-pub fn card_bg() -> ui.Color { lift(0.05) }
-pub fn hover_bg() -> ui.Color { lift(0.10) }
-/// White, thin enough that over the dark window color it looks `amount` lighter. The renderer blends in
-/// linear light, so the alpha is worked out there. Being see-through, it works on glass too.
-pub fn lift(amount: f32) -> ui.Color {
+pub fn card_bg(t: Tint) -> ui.Color { if t.look == .Light { white() } else { lift(t, 0.05) } }
+pub fn hover_bg(t: Tint) -> ui.Color { lift(t, 0.10) }
+fn white() -> ui.Color { ui.Color.srgb(255, 255, 255, 1.0) }
+/// The fill of a plain button, and under the pointer.
+pub fn fill(t: Tint) -> ui.Color { if t.look == .Light { lift(t, 0.10) } else { ui.Color.srgb(255, 255, 255, 0.03) } }
+pub fn fill_strong(t: Tint) -> ui.Color { if t.look == .Light { lift(t, 0.16) } else { ui.Color.srgb(255, 255, 255, 0.07) } }
+/// The bubble behind a choice.
+pub fn fill_selected(t: Tint) -> ui.Color { if t.look == .Light { white() } else { ui.Color.srgb(255, 255, 255, 0.09) } }
+/// White, thin enough that over the dark window color it looks `amount` lighter. The renderer blends
+/// in linear light, so the alpha is worked out there. Being see-through, it works on glass too. The
+/// light theme gets black over white, and less of it, since gray shows up sooner there.
+pub fn lift(t: Tint, amount: f32) -> ui.Color {
+    if t.look == .Light {
+        let goal = ui.Color.over_srgb(white(), ui.Color.srgb(0, 0, 0, 1.0), amount * 0.7)
+        return ui.Color.srgb(0, 0, 0, 1.0 - goal.g)
+    }
     let base = window_bg(.Dark)
-    let goal = ui.Color.over_srgb(base, ui.Color.srgb(255, 255, 255, 1.0), amount)
+    let goal = ui.Color.over_srgb(base, white(), amount)
     ui.Color.srgb(255, 255, 255, (goal.g - base.g) / (1.0 - base.g))
 }
+
+/// A chart's bars that aren't picked. On white they need more color to tell apart.
+pub fn dim(t: Tint, c: ui.Color) -> ui.Color { c.with_alpha(if t.look == .Light { 0.62 } else { 0.24 }) }
+
+// The blood theme's neon: a thin bright edge on whatever is picked, and nothing else.
+
+/// The edge of something picked that is filled with the accent.
+pub fn neon(t: Tint) -> ui.Color { if t.look == .Blood { accent_ink(t).with_alpha(0.75) } else { ui.Color.clear() } }
+/// The row the player is on, inside a card.
+pub fn here(t: Tint) -> ui.Color { if t.look == .Blood { accent(t).with_alpha(0.16) } else { fill(t) } }
+
 /// The colors people can pick for selections, buttons and icons.
 @derive(Copy, Eq, Show)
 pub enum Accent { Blue, Teal, Purple, Pink, Red, Orange, Green, Graphite }
@@ -116,6 +148,7 @@ pub fn accent_hover(t: Tint) -> ui.Color { ui.Color.over_srgb(accent(t), ui.Colo
 pub fn on_accent_soft(t: Tint) -> ui.Color { ui.Color.over_srgb(accent(t), ui.Color.srgb(255, 255, 255, 1.0), 0.94) }
 /// For text and icons: at least 4.5 to 1 on the window and on cards.
 pub fn accent_ink(t: Tint) -> ui.Color {
+    if t.look == .Light { return ui.Color.over_srgb(accent(t), ui.Color.srgb(0, 0, 0, 1.0), 0.10) }
     match t.accent {
         .Blue => ui.Color.srgb(90, 170, 255, 1.0)
         .Teal => ui.Color.srgb(72, 200, 212, 1.0)
@@ -134,11 +167,11 @@ pub fn swatch(a: Accent) -> ui.Color {
 }
 /// Red behind white text, for a button that destroys something.
 pub fn danger() -> ui.Color { ui.Color.srgb(196, 43, 36, 1.0) }
-pub fn green() -> ui.Color { ui.Color.srgb(48, 209, 88, 1.0) }
-pub fn orange() -> ui.Color { ui.Color.srgb(255, 159, 10, 1.0) }
+pub fn green(t: Tint) -> ui.Color { if t.look == .Light { ui.Color.srgb(20, 118, 48, 1.0) } else { ui.Color.srgb(48, 209, 88, 1.0) } }
+pub fn orange(t: Tint) -> ui.Color { if t.look == .Light { ui.Color.srgb(158, 80, 0, 1.0) } else { ui.Color.srgb(255, 159, 10, 1.0) } }
 /// Permanent buffs.
-pub fn gold() -> ui.Color { ui.Color.srgb(255, 205, 84, 1.0) }
-pub fn red() -> ui.Color { ui.Color.srgb(255, 112, 104, 1.0) }
+pub fn gold(t: Tint) -> ui.Color { if t.look == .Light { ui.Color.srgb(132, 92, 0, 1.0) } else { ui.Color.srgb(255, 205, 84, 1.0) } }
+pub fn red(t: Tint) -> ui.Color { if t.look == .Light { ui.Color.srgb(190, 32, 34, 1.0) } else { ui.Color.srgb(255, 112, 104, 1.0) } }
 
 pub fn text(size: f32, face: u8, color: ui.Color) -> ui.Style {
     ui.Style { font: ui.Font.sized(size, face), color: .Some(color) }
@@ -147,10 +180,10 @@ pub fn text(size: f32, face: u8, color: ui.Color) -> ui.Style {
 /// The grouped rounded card System Settings uses.
 /// Plain round corners, not squircles: rows are clipped to a round corner, and a squircle outline
 /// leaves a gap around a highlighted first or last row.
-pub fn card() -> ui.Style {
+pub fn card(t: Tint) -> ui.Style {
     ui.Style {
-        bg: .Some(card_bg()), radius: 12.0, corners: .Rounded
-        border_w: 1.0, border: .Some(hairline()), clip_children: true
+        bg: .Some(card_bg(t)), radius: 12.0, corners: .Rounded
+        border_w: 1.0, border: .Some(hairline(t)), clip_children: true
     }
 }
 
@@ -161,16 +194,17 @@ pub const PAGE_END: f32 = 24.0
 pub fn page_scroll() -> ui.Style { ui.Style { pad: ui.Insets { left: 0.0, top: 0.0, right: 0.0, bottom: PAGE_END } } }
 
 /// A floating menu.
-pub fn menu_panel(l: Look) -> ui.Style {
-    let bg = match l {
+pub fn menu_panel(t: Tint) -> ui.Style {
+    let bg = match t.look {
         .Dark => ui.Color.srgb(44, 44, 47, 0.80)
+        .Light => ui.Color.srgb(250, 250, 252, 0.88)
         .Blood => ui.Color.srgb(56, 9, 18, 0.88)
     }
     ui.Style {
         overlay: true, frost: 1.0, bg: .Some(bg), radius: 12.0, corners: .Squircle, pad: ui.Insets.all(5.0)
         fade_enter: true, fade_exit: true, enter_dy: -6.0, transition: .Curve(motion.SNAP.enter)
-        border_w: 1.0, border: .Some(ui.Color.srgb(255, 255, 255, 0.14)), glass: .Surface, glass_rim: .Some(lit_edge())
-        shadow_blur: 24.0, shadow_dy: 8.0, shadow_alpha: 0.45
+        border_w: 1.0, border: .Some(edge(t, 0.14)), glass: .Surface, glass_rim: .Some(lit_edge())
+        shadow_blur: 24.0, shadow_dy: 8.0, shadow_alpha: if t.look == .Light { 0.18 } else { 0.45 }
     }
 }
 
@@ -200,24 +234,26 @@ pub fn flow<Msg>(mut v: ui.View<Msg>, name: str, lo: f32, hi: f32) -> (f32, f32)
 /// How far a bubble draws in at its sides while it is `times` its usual length.
 pub fn squash(times: f32) -> f32 { std.num.clamp<f32>((times - 1.0) * 1.6, 0.0, 3.0) }
 
-/// A bubble's look: a fill with a lit edge.
-pub fn bubble(color: ui.Color, radius: f32) -> ui.Style {
+/// A bubble's look: a fill with a lit edge, a neon one in the blood theme.
+pub fn bubble(t: Tint, color: ui.Color, radius: f32) -> ui.Style {
+    let blood = t.look == .Blood
+    let rim = if blood { accent_ink(t).with_alpha(0.55) } else if t.look == .Light { ui.Color.srgb(0, 0, 0, 0.10) } else { ui.Color.srgb(255, 255, 255, 0.07) }
     ui.Style {
-        bg: .Some(color), radius, corners: .Rounded
-        glass: .Surface, border_w: 1.0, border: .Some(ui.Color.srgb(255, 255, 255, 0.07)), glass_rim: .Some(lit_edge())
+        bg: .Some(if blood { accent(t).with_alpha(0.22) } else if t.look == .Light { white() } else { color }), radius, corners: .Rounded
+        glass: .Surface, border_w: 1.0, border: .Some(rim), glass_rim: .Some(lit_edge())
     }
 }
 
 /// The bubble behind choice `i` of a row of `n` equal choices. It flows to a new choice.
 /// Goes first in a stack, with the choices over it.
-pub fn thumb<Msg>(mut v: ui.View<Msg>, i: u64, n: u64, each: f32, height: f32, color: ui.Color) {
+pub fn thumb<Msg>(t: Tint, mut v: ui.View<Msg>, i: u64, n: u64, each: f32, height: f32, color: ui.Color) {
     // In choices rather than points, so it stays put while the window is resized.
     let (a, b) = flow(mut v, "thumb", i.to_f32(), i.to_f32() + 1.0)
     let lo = std.num.max<f32>(a, 0.0)
     let hi = std.num.min<f32>(b, n.to_f32())
     let inset = squash(hi - lo)
     let h = height - inset * 2.0
-    let st = v.style(bubble(color, h * 0.5))
+    let st = v.style(bubble(t, color, h * 0.5))
     v.row("rail", ui.Box { h: .Fill, pad: ui.Insets.xy(0.0, inset) }) { mut v =>
         v.decorative()
         v.spacer("before", .Fixed { pt: lo * each }, .Fill)

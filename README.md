@@ -16,7 +16,7 @@ The Character screen shows how a character has been played: hours, deaths, the z
 
 ![Character screen](docs/character.png)
 
-Appearance, at the bottom of the sidebar, has a dark theme and a blood red one, eight accent colors and a switch for the glass window.
+Appearance, at the bottom of the sidebar, has three themes (dark, light and blood), eight accent colors and a switch for the glass window.
 
 The log also records your party's level-ups. Bloodtrail works out which character is yours, so a friend hitting 40 doesn't change your level.
 
