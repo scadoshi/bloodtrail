@@ -252,6 +252,39 @@ priv fn range_of(xs: [f64]) -> (f64, f64) {
     (lo, hi)
 }
 
+/// How steeply a smooth line through `ys` runs at each point, in `y` per step. It's flat at every
+/// peak and dip and never steeper than twice the gentler side, so the line passes through each
+/// point and never leaves the range between two neighbors: it can't show a price that wasn't there.
+pub fn slopes(ys: [f64]) -> Vec<f64> {
+    let out: Vec<f64> = []
+    let n = ys.len()
+    for i in 0..n {
+        if n < 2 { out.push(0.0); continue }
+        if i == 0 { out.push(ys[1] - ys[0]); continue }
+        let a = ys[i] - ys[i - 1]
+        if i + 1 == n { out.push(a); continue }
+        let b = ys[i + 1] - ys[i]
+        out.push(if a * b <= 0.0 { 0.0 } else { 2.0 * a * b / (a + b) })
+    }
+    out
+}
+
+/// The smooth line's height `t` of the way (0 to 1) from point `i` to the next.
+pub fn between(ys: [f64], slope: [f64], i: u64, t: f64) -> f64 {
+    let u = 1.0 - t
+    ys[i] * u * u * u + (ys[i] + slope[i] / 3.0) * 3.0 * u * u * t + (ys[i + 1] - slope[i + 1] / 3.0) * 3.0 * u * t * t + ys[i + 1] * t * t * t
+}
+
+/// Draws the smooth line from point `i` to the next. `x` is where point `i` goes, `step` the way to
+/// the next, and `place` turns a value into a height on the canvas.
+priv fn stroke(mut c: ui.canvas.Ctx, ys: [f64], slope: [f64], i: u64, x: f32, step: f32, st: ui.canvas.StrokeStyle, place: |f64| -> f32) {
+    c.cubic_bezier(
+        ui.canvas.Pt.new(x, place(ys[i])),
+        ui.canvas.Pt.new(x + step / 3.0, place(ys[i] + slope[i] / 3.0)),
+        ui.canvas.Pt.new(x + step * 2.0 / 3.0, place(ys[i + 1] - slope[i + 1] / 3.0)),
+        ui.canvas.Pt.new(x + step, place(ys[i + 1])), st)
+}
+
 priv fn spark(data: [f64], w: f32, color: ui.Color, mut v: ui.View<bloodtrail.Msg>) {
     v.canvas_static("spark", ui.Size.new(w, SPARK_H)) { mut c =>
         if data.len() >= 2 {
@@ -259,10 +292,9 @@ priv fn spark(data: [f64], w: f32, color: ui.Color, mut v: ui.View<bloodtrail.Ms
             let span = if hi > lo { hi - lo } else { 1.0 }
             let ink = ui.canvas.StrokeStyle { width: 1.5, ink: color, caps: ui.CAP_ROUND }
             let step = (w - 4.0) / (data.len() - 1).to_f32()
-            for i in 1..data.len() {
-                let y0 = SPARK_H - 2.0 - ((data[i - 1] - lo) / span).to_f32() * (SPARK_H - 4.0)
-                let y1 = SPARK_H - 2.0 - ((data[i] - lo) / span).to_f32() * (SPARK_H - 4.0)
-                c.line(ui.canvas.Pt.new(2.0 + step * (i - 1).to_f32(), y0), ui.canvas.Pt.new(2.0 + step * i.to_f32(), y1), ink)
+            let slope = slopes(data)
+            for i in 0..data.len() - 1 {
+                stroke(mut c, data, slope, i, 2.0 + step * i.to_f32(), step, ink) { y => SPARK_H - 2.0 - ((y - lo) / span).to_f32() * (SPARK_H - 4.0) }
             }
         }
     }

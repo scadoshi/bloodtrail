@@ -194,3 +194,21 @@ test "clicks, typing and Escape reach the screen" {
         assert s.prices.menu == .None
     }
 }
+
+test "a smooth line hits every price and stays between its neighbors" {
+    let runs: Vec<Vec<f64>> = [
+        [8.0, 5.0, 6.0, 20.0, 71.0, 55.0, 47.0], [0.0, 0.0, 0.0, 90.0, 90.0, 0.0, 0.0], [-5.0, -60.0, 40.0, -60.0, 40.0], [3.0, 3.0], [1.0, 2.0, 100.0],
+    ]
+    for ys in runs {
+        let slope = slopes(ys)
+        for i in 0..ys.len() - 1 {
+            let lo = std.f64.min(ys[i], ys[i + 1])
+            let hi = std.f64.max(ys[i], ys[i + 1])
+            assert (between(ys, slope, i, 0.0) - ys[i]).abs() < 0.000001 && (between(ys, slope, i, 1.0) - ys[i + 1]).abs() < 0.000001
+            for k in 0..=50 {
+                let y = between(ys, slope, i, k.to_f64() / 50.0)
+                assert y >= lo - 0.000001 && y <= hi + 0.000001
+            }
+        }
+    }
+}

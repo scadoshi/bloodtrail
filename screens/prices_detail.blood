@@ -57,16 +57,23 @@ priv fn chart(tint: bloodtrail.theme.Tint, d: Detail, w: f32, mut v: ui.View<blo
                 let fill = color.with_alpha(0.06)
                 let line = ui.canvas.StrokeStyle { width: 2.0, ink: color, caps: ui.CAP_ROUND }
                 let guide = ui.canvas.StrokeStyle { width: 1.0, ink: bloodtrail.theme.hairline(tint) }
-                for i in 1..data.len() {
-                    let x0 = 3.0 + step * (i - 1).to_f32()
-                    let x1 = 3.0 + step * i.to_f32()
-                    let p0 = ui.canvas.Pt.new(x0, top + ((hi - data[i - 1]) / span).to_f32() * room)
-                    let p1 = ui.canvas.Pt.new(x1, top + ((hi - data[i]) / span).to_f32() * room)
-                    let q0 = ui.canvas.Pt.new(x0, CHART_H)
-                    let q1 = ui.canvas.Pt.new(x1, CHART_H)
-                    c.tri_solid(p0, p1, q0, fill, 0)
-                    c.tri_solid(p1, q1, q0, fill, 0)
-                    c.line(p0, p1, line)
+                let slope = slopes(data)
+                // Slices fill the space under the line. A canvas holds 128 triangles, two for each.
+                let slices = std.num.clamp<u64>(60 / (data.len() - 1), 1, 8)
+                for i in 0..data.len() - 1 {
+                    let x = 3.0 + step * i.to_f32()
+                    for k in 0..slices {
+                        let t0 = k.to_f64() / slices.to_f64()
+                        let t1 = (k + 1).to_f64() / slices.to_f64()
+                        let x0 = x + step * t0.to_f32()
+                        let x1 = x + step * t1.to_f32()
+                        let p0 = ui.canvas.Pt.new(x0, top + ((hi - between(data, slope, i, t0)) / span).to_f32() * room)
+                        let p1 = ui.canvas.Pt.new(x1, top + ((hi - between(data, slope, i, t1)) / span).to_f32() * room)
+                        let q0 = ui.canvas.Pt.new(x0, CHART_H)
+                        c.tri_solid(p0, p1, q0, fill, 0)
+                        c.tri_solid(p1, ui.canvas.Pt.new(x1, CHART_H), q0, fill, 0)
+                    }
+                    stroke(mut c, data, slope, i, x, step, line) { y => top + ((hi - y) / span).to_f32() * room }
                 }
                 c.line(ui.canvas.Pt.new(0.0, zero), ui.canvas.Pt.new(plot, zero), guide)
             }
