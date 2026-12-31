@@ -55,8 +55,9 @@ test "checking by hand says how it went" {
     assert bloodtrail.update.check_text(s) == "Checking…"
     s.check = .Looking
     bloodtrail.update.heard(mut s, .Some(r.clone()))
-    assert bloodtrail.update.check_text(s) == "Up to date" && bloodtrail.update.note(s) == ""
-    bloodtrail.update.settle(mut s)
+    assert bloodtrail.update.check_text(s) == "0.2.0 is up to date" && bloodtrail.update.note(s) == ""
+    assert !bloodtrail.update.settle(mut s, 1_000) && !bloodtrail.update.settle(mut s, 6_999)
+    assert bloodtrail.update.settle(mut s, 7_000)
     assert bloodtrail.update.check_text(s) == "Check for updates"
     s.check = .Looking
     bloodtrail.update.heard(mut s, .None)

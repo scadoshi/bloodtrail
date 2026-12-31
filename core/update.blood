@@ -14,6 +14,8 @@ priv const AGENT: str = "Bloodtrail/0.1"
 priv const BIGGEST: u64 = 64 * 1024 * 1024
 /// How often to look while the app is open.
 priv const EVERY_MS: u64 = 6 * 3600 * 1000
+/// How long the answer to a check stays up.
+priv const SHOWN_MS: u64 = 6_000
 
 @derive(std.Eq, std.Show)
 pub struct Release { version: str, url: str, sha256: str }
@@ -35,6 +37,8 @@ pub struct State {
     pub tried: str = ""
     pub wanted: bool = false
     pub next_ms: u64 = 0
+    /// When the answer to a check goes away, or 0 while there is none.
+    pub settle_ms: u64 = 0
 }
 
 pub enum Msg { Click, Check }
@@ -46,18 +50,25 @@ pub fn update(mut s: State, move msg: Msg) {
     }
 }
 
-/// What the button in Appearance says.
+/// What the sidebar offers while no update is waiting.
 pub fn check_text(s: State) -> str {
     match s.check {
         .None => "Check for updates"
         .Asked | .Looking => "Checking…"
-        .Current => "Up to date"
+        .Current => "${s.version} is up to date"
         .Failed => "Couldn't check"
     }
 }
 
-/// Forgets how the last check went, so the button offers another.
-pub fn settle(mut s: State) { if s.check is .Current | .Failed { s.check = .None } }
+/// Shows how a check went for a while, then offers another. True when that changed.
+pub fn settle(mut s: State, now: u64) -> bool {
+    if !(s.check is .Current | .Failed) { s.settle_ms = 0; return false }
+    if s.settle_ms == 0 { s.settle_ms = now + SHOWN_MS }
+    if now < s.settle_ms { return false }
+    s.check = .None
+    s.settle_ms = 0
+    true
+}
 
 /// What the sidebar says, or "" while there's nothing to say.
 pub fn note(s: State) -> str {
@@ -176,7 +187,7 @@ pub fn heard(mut s: State, r: Option<Release>) {
 
 /// Asks when it's time, and takes in answers.
 pub fn pump(mut s: State, net: Net, now: u64) -> (bool, Next) {
-    let changed = false
+    let changed = settle(mut s, now)
     let asked = s.check is .Asked
     if (now >= s.next_ms || asked) && !(s.phase is .Busy) {
         s.next_ms = now + EVERY_MS
