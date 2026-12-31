@@ -1,12 +1,12 @@
 /// Item Search screen: pick what to look for, copy the text, paste it into the game.
-namespace altar.search
+namespace bloodtrail.search
 
 @derive(Copy, Eq, Show)
 pub enum Mode { Vendor, Relics }
 
 pub enum Msg {
     SetMode { mode: Mode }
-    Pick { pick: altar.search_text.Pick }
+    Pick { pick: bloodtrail.search_text.Pick }
     Preset { name: str }
     Relic { index: u32 }
     MatchAll { on: bool }
@@ -21,9 +21,9 @@ pub enum Msg {
 
 pub struct State {
     pub mode: Mode = .Vendor
-    pub vendor: altar.search_text.Vendor = altar.search_text.Vendor {}
-    pub relics: Vec<altar.search_text.Relic> = []
-    pub picks: Vec<altar.search_text.Pick> = []
+    pub vendor: bloodtrail.search_text.Vendor = bloodtrail.search_text.Vendor {}
+    pub relics: Vec<bloodtrail.search_text.Relic> = []
+    pub picks: Vec<bloodtrail.search_text.Pick> = []
     pub custom: ui.TextField = ui.TextField {}
     pub exclude: ui.TextField = ui.TextField {}
     pub relic_picks: Vec<u32> = []
@@ -44,7 +44,7 @@ pub enum LoadError {
 /// What's kept between launches. Picks are positions in the data files.
 @derive(std.Json)
 priv struct Saved {
-    picks: Vec<altar.search_text.Pick> = []
+    picks: Vec<bloodtrail.search_text.Pick> = []
     custom: str = ""
     exclude: str = ""
     relics: Vec<u32> = []
@@ -76,10 +76,10 @@ priv fn read_data(dir: str, file: str) -> str needs { std.sys.Fs } fails { LoadE
 pub fn load(mut s: State, dir: str) needs { std.sys.Fs } fails { LoadError } {
     let vendor_json = read_data(dir, "vendor.json")?
     let relics_json = read_data(dir, "relics.json")?
-    let vendor = std.json.decode<altar.search_text.Vendor>(vendor_json) catch {
+    let vendor = std.json.decode<bloodtrail.search_text.Vendor>(vendor_json) catch {
         std.json.Bad { .. } => { fail .Damaged { file: "vendor.json" } }
     }
-    let relics = std.json.decode<Vec<altar.search_text.Relic>>(relics_json) catch {
+    let relics = std.json.decode<Vec<bloodtrail.search_text.Relic>>(relics_json) catch {
         std.json.Bad { .. } => { fail .Damaged { file: "relics.json" } }
     }
     s.vendor = move vendor
@@ -100,7 +100,7 @@ pub fn to_json(s: State) -> str {
 pub fn restore(mut s: State, json: str) {
     let saved = std.json.decode<Saved>(json) catch { std.json.Bad { .. } => { return } }
     s.picks.clear()
-    for p in saved.picks { if !altar.search_text.has(s.picks, p) { s.picks.push(p) } }
+    for p in saved.picks { if !bloodtrail.search_text.has(s.picks, p) { s.picks.push(p) } }
     s.custom.set(saved.custom)
     s.exclude.set(saved.exclude)
     s.relic_picks = saved.relics.clone()
@@ -110,8 +110,8 @@ pub fn restore(mut s: State, json: str) {
 /// The text to paste into the game, or "" when nothing is picked.
 pub fn result(s: State) -> str {
     match s.mode {
-        .Vendor => altar.search_text.vendor_text(s.vendor.groups, s.picks, s.custom.value, s.exclude.value)
-        .Relics => altar.search_text.relic_text(s.relics, s.relic_picks, s.match_all)
+        .Vendor => bloodtrail.search_text.vendor_text(s.vendor.groups, s.picks, s.custom.value, s.exclude.value)
+        .Relics => bloodtrail.search_text.relic_text(s.relics, s.relic_picks, s.match_all)
     }
 }
 
@@ -122,7 +122,7 @@ priv fn has_input(s: State) -> bool {
     }
 }
 
-pub fn draw(tint: altar.theme.Accent, s: State, mut v: ui.View<altar.Msg>) {
+pub fn draw(tint: bloodtrail.theme.Accent, s: State, mut v: ui.View<bloodtrail.Msg>) {
     v.col("search", ui.Box { h: .Fill, gap: 12.0 }) { mut v =>
         v.row("tools", ui.Box { gap: 12.0, align: .Center }) { mut v =>
             let on: u64 = if s.mode == .Vendor { 0 } else { 1 }
@@ -140,17 +140,17 @@ pub fn draw(tint: altar.theme.Accent, s: State, mut v: ui.View<altar.Msg>) {
     }
 }
 
-priv fn result_card(tint: altar.theme.Accent, s: State, mut v: ui.View<altar.Msg>) {
+priv fn result_card(tint: bloodtrail.theme.Accent, s: State, mut v: ui.View<bloodtrail.Msg>) {
     let out = result(s)
-    let n = altar.search_text.length(out)
-    let over = n > altar.search_text.LIMIT
-    let card = v.style(ui.Style { pad: ui.Insets.xy(12.0, 10.0), ..altar.theme.card() })
-    let mono = v.style(altar.theme.text(12.0, ui.FACE_MONO, altar.theme.ink()))
-    let empty = v.style(altar.theme.text(13.0, ui.FACE_REGULAR, altar.theme.muted()))
-    let small = v.style(altar.theme.text(11.0, ui.FACE_REGULAR, altar.theme.muted()))
-    let count_ink = if over { altar.theme.red() } else { altar.theme.muted() }
-    let count = v.style(altar.theme.text(11.0, ui.FACE_TABULAR_MONO, count_ink))
-    let warn = v.style(altar.theme.text(11.0, ui.FACE_REGULAR, altar.theme.red()))
+    let n = bloodtrail.search_text.length(out)
+    let over = n > bloodtrail.search_text.LIMIT
+    let card = v.style(ui.Style { pad: ui.Insets.xy(12.0, 10.0), ..bloodtrail.theme.card() })
+    let mono = v.style(bloodtrail.theme.text(12.0, ui.FACE_MONO, bloodtrail.theme.ink()))
+    let empty = v.style(bloodtrail.theme.text(13.0, ui.FACE_REGULAR, bloodtrail.theme.muted()))
+    let small = v.style(bloodtrail.theme.text(11.0, ui.FACE_REGULAR, bloodtrail.theme.muted()))
+    let count_ink = if over { bloodtrail.theme.red() } else { bloodtrail.theme.muted() }
+    let count = v.style(bloodtrail.theme.text(11.0, ui.FACE_TABULAR_MONO, count_ink))
+    let warn = v.style(bloodtrail.theme.text(11.0, ui.FACE_REGULAR, bloodtrail.theme.red()))
     v.col("result", ui.Box { gap: 6.0, style: card }) { mut v =>
         v.scroll("text", ui.Box { min_h: 32.0, max_h: 116.0, h: .Hug }) { mut v =>
             if out.is_empty() {
@@ -160,12 +160,12 @@ priv fn result_card(tint: altar.theme.Accent, s: State, mut v: ui.View<altar.Msg
             }
         }
         if over {
-            v.text_box("over", "Too long for the game by ${n - altar.search_text.LIMIT}. Remove some options.", .Fill, .Hug, warn)
+            v.text_box("over", "Too long for the game by ${n - bloodtrail.search_text.LIMIT}. Remove some options.", .Fill, .Hug, warn)
         } else {
             v.text_box("where", "Paste it into a vendor, stash or relic search box.", .Fill, .Hug, small)
         }
         v.row("actions", ui.Box { gap: 8.0, align: .Center }) { mut v =>
-            v.text("count", "$n of ${altar.search_text.LIMIT} characters", count)
+            v.text("count", "$n of ${bloodtrail.search_text.LIMIT} characters", count)
             v.space()
             push_button(tint, mut v, "clear", "Clear", false, has_input(s), .Search { msg: .Clear })
             let label = if s.show_copied { "Copied" } else { "Copy" }
@@ -174,13 +174,13 @@ priv fn result_card(tint: altar.theme.Accent, s: State, mut v: ui.View<altar.Msg
     }
 }
 
-pub fn update(mut s: State, move msg: Msg, mut cmds: ui.Cmds<altar.Msg>) {
+pub fn update(mut s: State, move msg: Msg, mut cmds: ui.Cmds<bloodtrail.Msg>) {
     let keeps_note = msg is .Copy | .CopyShown { .. } | .Filter { .. } | .ClearFilter
     if !keeps_note { s.show_copied = false }
     match move msg {
         .SetMode { mode } => s.mode = mode
-        .Pick { pick } => altar.search_text.toggle(mut s.picks, s.vendor.groups, pick)
-        .Preset { name } => altar.search_text.apply_preset(mut s.picks, s.vendor, name)
+        .Pick { pick } => bloodtrail.search_text.toggle(mut s.picks, s.vendor.groups, pick)
+        .Preset { name } => bloodtrail.search_text.apply_preset(mut s.picks, s.vendor, name)
         .Relic { index } => {
             if s.relic_picks.contains(index) { s.relic_picks.retain { x => x != index } } else { s.relic_picks.push(index) }
         }
@@ -208,4 +208,4 @@ pub fn update(mut s: State, move msg: Msg, mut cmds: ui.Cmds<altar.Msg>) {
 }
 
 /// This screen doesn't use the log.
-pub fn on_log(mut _s: State, _e: altar.log.Event, _catchup: bool) {}
+pub fn on_log(mut _s: State, _e: bloodtrail.log.Event, _catchup: bool) {}

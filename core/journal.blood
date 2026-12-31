@@ -1,5 +1,5 @@
 /// What the game log says about each of the player's characters: time, deaths, passives, trades.
-namespace altar.journal
+namespace bloodtrail.journal
 
 @derive(std.Json)
 pub struct Place {
@@ -64,7 +64,7 @@ const FIRST_ZONE: str = "G1_1"
 /// The most a stay can add when the game went away without saying it was closing.
 const LOST_SECS: u64 = 1800
 
-pub fn is_rest(id: str) -> bool { altar.xp.is_rest_area(id) }
+pub fn is_rest(id: str) -> bool { bloodtrail.xp.is_rest_area(id) }
 
 pub fn Life.secs(l: Life) -> u64 {
     let n: u64 = 0
@@ -146,8 +146,8 @@ fn Journal.claim(mut j: Journal, name: str) {
 /// Counts the time since the last call into the current area, up to `most` seconds.
 fn Journal.bank(mut j: Journal, until: str, most: u64) {
     let .Some(v) = j.here.clone() else { return }
-    let .Some(a) = altar.run_timer.civil_seconds(v.since) else { return }
-    let .Some(b) = altar.run_timer.civil_seconds(until) else { return }
+    let .Some(a) = bloodtrail.run_timer.civil_seconds(v.since) else { return }
+    let .Some(b) = bloodtrail.run_timer.civil_seconds(until) else { return }
     if b > a {
         let i = j.pending.place(v.id)
         j.pending.places[i].secs += std.num.min<u64>((b - a).to_u64(), most)
@@ -157,7 +157,7 @@ fn Journal.bank(mut j: Journal, until: str, most: u64) {
 
 const NO_LIMIT: u64 = 1_000_000_000
 
-pub fn Journal.note(mut j: Journal, e: altar.log.Event) {
+pub fn Journal.note(mut j: Journal, e: bloodtrail.log.Event) {
     j.seen = e.time()
     match e {
         .Area { level, id, time } => {
@@ -266,7 +266,7 @@ pub fn Life.acts(l: Life) -> Vec<(u32, u64, u64)> {
         let secs: u64 = 0
         let deaths: u64 = 0
         for p in l.places {
-            if (altar.run_timer.act_of(p.id) ?? 0) != act { continue }
+            if (bloodtrail.run_timer.act_of(p.id) ?? 0) != act { continue }
             secs += p.secs
             deaths += p.deaths
         }

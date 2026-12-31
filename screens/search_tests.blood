@@ -1,24 +1,24 @@
 /// Drives the Item Search screen the way a player would.
-namespace altar.search_tests
+namespace bloodtrail.search_tests
 
-priv fn on(mut s: altar.search.State, move msg: altar.Msg, move cmds: ui.Cmds<altar.Msg>) -> ui.Cmds<altar.Msg> {
+priv fn on(mut s: bloodtrail.search.State, move msg: bloodtrail.Msg, move cmds: ui.Cmds<bloodtrail.Msg>) -> ui.Cmds<bloodtrail.Msg> {
     match move msg {
-        .Search { msg } => altar.search.update(mut s, move msg, mut cmds)
+        .Search { msg } => bloodtrail.search.update(mut s, move msg, mut cmds)
         _ => {}
     }
     cmds
 }
 
-priv fn draw(s: altar.search.State, mut v: ui.View<altar.Msg>) { altar.search.draw(.Blue, s, mut v) }
+priv fn draw(s: bloodtrail.search.State, mut v: ui.View<bloodtrail.Msg>) { bloodtrail.search.draw(.Blue, s, mut v) }
 
-priv fn send(mut s: altar.search.State, move msg: altar.search.Msg) {
-    let cmds = ui.Cmds.new<altar.Msg>()
-    altar.search.update(mut s, move msg, mut cmds)
+priv fn send(mut s: bloodtrail.search.State, move msg: bloodtrail.search.Msg) {
+    let cmds = ui.Cmds.new<bloodtrail.Msg>()
+    bloodtrail.search.update(mut s, move msg, mut cmds)
 }
 
-priv fn loaded() -> altar.search.State needs { std.sys.Fs } fails { altar.search.LoadError } {
-    let s = altar.search.demo()
-    altar.search.load(mut s, "data")?
+priv fn loaded() -> bloodtrail.search.State needs { std.sys.Fs } fails { bloodtrail.search.LoadError } {
+    let s = bloodtrail.search.demo()
+    bloodtrail.search.load(mut s, "data")?
     s
 }
 
@@ -27,8 +27,8 @@ priv const DEMO: str = "\"(1[5-9]|[2-9]\\d)% i.+mov|fire res|cold res|um life\""
 test "typing in the custom, leave-out and filter fields" {
     provide { std.sys.Host } {
         let s = loaded()?
-        assert altar.search.result(s) == DEMO
-        let w = ui.Scene.open<altar.Msg>(2048, 760.0, 2400.0)
+        assert bloodtrail.search.result(s) == DEMO
+        let w = ui.Scene.open<bloodtrail.Msg>(2048, 760.0, 2400.0)
         w.prefer(.Instant)
         let sh = ui.FakeShell {}
         let _ = w.step_with(s, mut sh, ui.OutlineText {}, draw)
@@ -38,17 +38,17 @@ test "typing in the custom, leave-out and filter fields" {
         w.input_with(mut s, ui.Input.Focus { id: custom }, draw, on)
         w.input_with(mut s, ui.Input.Commit { text: "ruby", composed: false }, draw, on)
         assert s.custom.value == "ruby"
-        assert altar.search.result(s) == "\"(1[5-9]|[2-9]\\d)% i.+mov|fire res|cold res|um life|ruby\""
+        assert bloodtrail.search.result(s) == "\"(1[5-9]|[2-9]\\d)% i.+mov|fire res|cold res|um life|ruby\""
         w.input_with(mut s, ui.Input.Focus { id: exclude }, draw, on)
         w.input_with(mut s, ui.Input.Commit { text: "wand", composed: false }, draw, on)
-        assert altar.search.result(s) == "\"!wand\" \"(1[5-9]|[2-9]\\d)% i.+mov|fire res|cold res|um life|ruby\""
+        assert bloodtrail.search.result(s) == "\"!wand\" \"(1[5-9]|[2-9]\\d)% i.+mov|fire res|cold res|um life|ruby\""
 
         // The filter hides options without touching the result.
-        let before = altar.search.result(s)
+        let before = bloodtrail.search.result(s)
         w.input_with(mut s, ui.Input.Focus { id: ui.key("search").child("tools").child("filter").child("field") }, draw, on)
         w.input_with(mut s, ui.Input.Commit { text: "cold", composed: false }, draw, on)
         let _ = w.step_with(s, mut sh, ui.OutlineText {}, draw)
-        assert s.filter.value == "cold" && altar.search.result(s) == before
+        assert s.filter.value == "cold" && bloodtrail.search.result(s) == before
         assert w.rect_of(custom) is .None
     }
 }
@@ -86,11 +86,11 @@ test "clear only touches the mode on screen" {
         let s = loaded()?
         send(mut s, .SetMode { mode: .Relics })
         send(mut s, .MatchAll { on: true })
-        assert altar.search.result(s) == "\"d maximum h\" \"ed mo\" \"to ho\""
+        assert bloodtrail.search.result(s) == "\"d maximum h\" \"ed mo\" \"to ho\""
         send(mut s, .Clear)
-        assert altar.search.result(s) == "" && !s.match_all
+        assert bloodtrail.search.result(s) == "" && !s.match_all
         send(mut s, .SetMode { mode: .Vendor })
-        assert altar.search.result(s) == DEMO
+        assert bloodtrail.search.result(s) == DEMO
     }
 }
 
@@ -100,30 +100,30 @@ test "saved picks come back, and bad JSON changes nothing" {
         s.custom.set("ruby|\"x\"")
         s.exclude.set("wand")
         send(mut s, .MatchAll { on: true })
-        let back = altar.search.State {}
-        altar.search.load(mut back, "data")?
-        altar.search.restore(mut back, altar.search.to_json(s))
-        assert altar.search.result(back) == altar.search.result(s)
+        let back = bloodtrail.search.State {}
+        bloodtrail.search.load(mut back, "data")?
+        bloodtrail.search.restore(mut back, bloodtrail.search.to_json(s))
+        assert bloodtrail.search.result(back) == bloodtrail.search.result(s)
         assert back.match_all && back.relic_picks == s.relic_picks
         for bad in ["", "{", "[]", "{\"picks\":7}", "null"] {
-            altar.search.restore(mut back, bad)
-            assert altar.search.result(back) == altar.search.result(s)
+            bloodtrail.search.restore(mut back, bad)
+            assert bloodtrail.search.result(back) == bloodtrail.search.result(s)
         }
         // Positions a newer data file no longer has are ignored.
-        altar.search.restore(mut back, "{\"picks\":[{\"group\":90,\"option\":1}]}")
-        assert altar.search.result(back) == ""
+        bloodtrail.search.restore(mut back, "{\"picks\":[{\"group\":90,\"option\":1}]}")
+        assert bloodtrail.search.result(back) == ""
     }
 }
 
 test "missing and damaged data files are told apart" {
     provide { std.sys.MemFs } {
-        let s = altar.search.State {}
-        let r = try altar.search.load(mut s, "data")
+        let s = bloodtrail.search.State {}
+        let r = try bloodtrail.search.load(mut s, "data")
         assert r is .Err(.Missing { .. })
         std.sys.Fs.make_dir_all("data")?
         std.sys.write_text("data/vendor.json", "{")?
         std.sys.write_text("data/relics.json", "[]")?
-        let r2 = try altar.search.load(mut s, "data")
+        let r2 = try bloodtrail.search.load(mut s, "data")
         assert r2 is .Err(.Damaged { .. })
     }
 }

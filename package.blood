@@ -1,7 +1,7 @@
 Package {
-    name: "altar"
+    name: "bloodtrail"
     version: "0.1.0"
-    entry: "altar.main"
+    entry: "bloodtrail.main"
     deps: [
         Dep { name: "motion", source: .Blood },
         Dep { name: "ui", source: .Blood, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] },

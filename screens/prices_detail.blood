@@ -1,15 +1,15 @@
 /// The card for the selected price: a larger chart, conversions and trading facts.
-namespace altar.prices
+namespace bloodtrail.prices
 
 priv const CHART_H: f32 = 112.0
 
-pub fn detail_card(s: State, d: Detail, w: f32, mut v: ui.View<altar.Msg>) {
-    let card = v.style(ui.Style { pad: ui.Insets.all(16.0), enter_dy: 8.0, ..altar.theme.fading(altar.theme.card()) })
+pub fn detail_card(s: State, d: Detail, w: f32, mut v: ui.View<bloodtrail.Msg>) {
+    let card = v.style(ui.Style { pad: ui.Insets.all(16.0), enter_dy: 8.0, ..bloodtrail.theme.fading(bloodtrail.theme.card()) })
     let inner = w - 32.0
-    let title = v.style(altar.theme.text(15.0, ui.FACE_SEMIBOLD, altar.theme.ink()))
-    let small = v.style(altar.theme.text(11.0, ui.FACE_REGULAR, altar.theme.muted()))
-    let big = v.style(ui.Style { font: ui.Font.sized(24.0, ui.FACE_TABULAR_MONO), color: .Some(altar.theme.ink()) })
-    let unit = v.style(altar.theme.text(13.0, ui.FACE_REGULAR, altar.theme.muted()))
+    let title = v.style(bloodtrail.theme.text(15.0, ui.FACE_SEMIBOLD, bloodtrail.theme.ink()))
+    let small = v.style(bloodtrail.theme.text(11.0, ui.FACE_REGULAR, bloodtrail.theme.muted()))
+    let big = v.style(ui.Style { font: ui.Font.sized(24.0, ui.FACE_TABULAR_MONO), color: .Some(bloodtrail.theme.ink()) })
+    let unit = v.style(bloodtrail.theme.text(13.0, ui.FACE_REGULAR, bloodtrail.theme.muted()))
     let change = v.style(ui.Style { font: ui.Font.sized(13.0, ui.FACE_TABULAR_MONO), color: .Some(tone_color(d.line.tone)) })
     let shown = fit(mut v, d.line.name, ui.Font.sized(15.0, ui.FACE_SEMIBOLD), inner - 92.0)
     v.col("detail", ui.Box { style: card, gap: 12.0 }) { mut v =>
@@ -19,9 +19,9 @@ pub fn detail_card(s: State, d: Detail, w: f32, mut v: ui.View<altar.Msg>) {
                 v.text("sub", d.line.sub, small)
             }
             let star = if d.line.watched { "star.fill" } else { "star" }
-            icon_button(mut v, "watch", star, if d.line.watched { "Stop watching" } else { "Watch" }, 16.0, altar.theme.muted(), .Watch { key: d.line.key.clone() })
-            icon_button(mut v, "site", "safari.fill", "Open on poe.ninja", 16.0, altar.theme.muted(), .Site { key: d.line.key.clone() })
-            icon_button(mut v, "close", "xmark", "Close", 16.0, altar.theme.muted(), .Pick { key: s.picked.clone() })
+            icon_button(mut v, "watch", star, if d.line.watched { "Stop watching" } else { "Watch" }, 16.0, bloodtrail.theme.muted(), .Watch { key: d.line.key.clone() })
+            icon_button(mut v, "site", "safari.fill", "Open on poe.ninja", 16.0, bloodtrail.theme.muted(), .Site { key: d.line.key.clone() })
+            icon_button(mut v, "close", "xmark", "Close", 16.0, bloodtrail.theme.muted(), .Pick { key: s.picked.clone() })
         }
         v.row("price", ui.Box { align: .Baseline, gap: 6.0 }) { mut v =>
             v.text("v", d.line.value, big)
@@ -36,9 +36,9 @@ pub fn detail_card(s: State, d: Detail, w: f32, mut v: ui.View<altar.Msg>) {
 }
 
 /// Percent change against seven days ago, with the zero line for reference.
-priv fn chart(d: Detail, w: f32, mut v: ui.View<altar.Msg>) {
-    let small = v.style(ui.Style { font: ui.Font.sized(11.0, ui.FACE_TABULAR_MONO), color: .Some(altar.theme.muted()) })
-    let right = v.style(ui.Style { font: ui.Font.aligned(11.0, ui.FACE_TABULAR_MONO, .Right), color: .Some(altar.theme.muted()) })
+priv fn chart(d: Detail, w: f32, mut v: ui.View<bloodtrail.Msg>) {
+    let small = v.style(ui.Style { font: ui.Font.sized(11.0, ui.FACE_TABULAR_MONO), color: .Some(bloodtrail.theme.muted()) })
+    let right = v.style(ui.Style { font: ui.Font.aligned(11.0, ui.FACE_TABULAR_MONO, .Right), color: .Some(bloodtrail.theme.muted()) })
     let data = d.line.spark.view_of()
     let (a, b) = range_of(data)
     let lo = std.f64.min(a, 0.0)
@@ -56,7 +56,7 @@ priv fn chart(d: Detail, w: f32, mut v: ui.View<altar.Msg>) {
                 let zero = top + ((hi - 0.0) / span).to_f32() * room
                 let fill = color.with_alpha(0.06)
                 let line = ui.canvas.StrokeStyle { width: 2.0, ink: color, caps: ui.CAP_ROUND }
-                let guide = ui.canvas.StrokeStyle { width: 1.0, ink: altar.theme.hairline() }
+                let guide = ui.canvas.StrokeStyle { width: 1.0, ink: bloodtrail.theme.hairline() }
                 for i in 1..data.len() {
                     let x0 = 3.0 + step * (i - 1).to_f32()
                     let x1 = 3.0 + step * i.to_f32()
@@ -71,9 +71,9 @@ priv fn chart(d: Detail, w: f32, mut v: ui.View<altar.Msg>) {
                 c.line(ui.canvas.Pt.new(0.0, zero), ui.canvas.Pt.new(plot, zero), guide)
             }
             v.col("axis", ui.Box { w: .Fixed { pt: axis }, h: .Fill }) { mut v =>
-                v.text_box("hi", altar.ninja.fmt_change(hi), .Fill, .Hug, right)
+                v.text_box("hi", bloodtrail.ninja.fmt_change(hi), .Fill, .Hug, right)
                 v.space()
-                v.text_box("lo", altar.ninja.fmt_change(lo), .Fill, .Hug, right)
+                v.text_box("lo", bloodtrail.ninja.fmt_change(lo), .Fill, .Hug, right)
             }
         }
         v.row("when", ui.Box { w: .Fixed { pt: plot } }) { mut v =>
@@ -85,8 +85,8 @@ priv fn chart(d: Detail, w: f32, mut v: ui.View<altar.Msg>) {
 }
 
 /// Facts in one or two columns.
-priv fn facts(d: Detail, w: f32, mut v: ui.View<altar.Msg>) {
-    let label = v.style(altar.theme.text(13.0, ui.FACE_REGULAR, altar.theme.muted()))
+priv fn facts(d: Detail, w: f32, mut v: ui.View<bloodtrail.Msg>) {
+    let label = v.style(bloodtrail.theme.text(13.0, ui.FACE_REGULAR, bloodtrail.theme.muted()))
     let per: u64 = if w >= 420.0 { 2 } else { 1 }
     let gap: f32 = 24.0
     let each = if per == 2 { (w - gap) / 2.0 } else { w }
@@ -99,7 +99,7 @@ priv fn facts(d: Detail, w: f32, mut v: ui.View<altar.Msg>) {
                     if i >= d.facts.len() { break }
                     let f = d.facts[i]
                     let is_number = f.value.len() > 0 && f.value.byte(0) >= '0' && f.value.byte(0) <= '9'
-                    let val = v.style(ui.Style { font: ui.Font.sized(13.0, if is_number { ui.FACE_TABULAR_MONO } else { ui.FACE_REGULAR }), color: .Some(altar.theme.ink()) })
+                    let val = v.style(ui.Style { font: ui.Font.sized(13.0, if is_number { ui.FACE_TABULAR_MONO } else { ui.FACE_REGULAR }), color: .Some(bloodtrail.theme.ink()) })
                     v.col(f.label, ui.Box { w: .Fixed { pt: each } }) { mut v =>
                         rule(mut v, "rule", 0.0)
                         v.row("fact", ui.Box { h: .Fixed { pt: 28.0 }, align: .Center, gap: 8.0 }) { mut v =>

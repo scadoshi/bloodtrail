@@ -1,5 +1,5 @@
 /// Expected run states come from driving the original app.js `Timer` in node with the same events.
-namespace altar.run_timer
+namespace bloodtrail.run_timer
 
 priv const B: u64 = 1_767_225_600_000
 
@@ -225,40 +225,40 @@ test "save and restore" {
 
 test "log lines drive the screen, towns included" {
     provide { Pacific } {
-        let s = altar.timer.State {}
+        let s = bloodtrail.timer.State {}
         // 2026-01-15 12:00:00 Pacific, plus 400 ms.
-        altar.timer.toggle_pause(mut s, 1_768_507_200_400)
-        altar.timer.tick(mut s, 1_768_507_801_370)
-        altar.timer.on_log(mut s, .Area { level: 44, id: "G3_town", time: "2026/01/15 12:10:00" }, false)
+        bloodtrail.timer.toggle_pause(mut s, 1_768_507_200_400)
+        bloodtrail.timer.tick(mut s, 1_768_507_801_370)
+        bloodtrail.timer.on_log(mut s, .Area { level: 44, id: "G3_town", time: "2026/01/15 12:10:00" }, false)
         assert act(s.book) == 3
         // Within three seconds of the clock, so it keeps the hundredths.
         assert run_splits(s.book) == "600970 600970 - - - - "
-        altar.timer.on_log(mut s, .Area { level: 45, id: "G4_1", time: "2026/01/15 13:00:00" }, true)
+        bloodtrail.timer.on_log(mut s, .Area { level: 45, id: "G4_1", time: "2026/01/15 13:00:00" }, true)
         assert run_splits(s.book) == "600970 600970 3599600 - - - "
-        altar.timer.tick(mut s, 1_768_507_801_370 + 2 * ABANDON_MS)
-        altar.timer.caught_up(mut s)
+        bloodtrail.timer.tick(mut s, 1_768_507_801_370 + 2 * ABANDON_MS)
+        bloodtrail.timer.caught_up(mut s)
         assert s.book.run.is_none()
     }
 }
 
 test "bad saved JSON leaves the timer usable" {
-    let s = altar.timer.demo()
-    altar.timer.restore(mut s, "")
-    altar.timer.restore(mut s, "{\"run\":5}")
-    assert altar.timer.running(s) && pb_total(s.book) == 24_731_870
-    let fresh = altar.timer.State {}
-    altar.timer.restore(mut fresh, altar.timer.to_json(s))
-    assert altar.timer.running(fresh) && run_splits(fresh.book) == run_splits(s.book)
+    let s = bloodtrail.timer.demo()
+    bloodtrail.timer.restore(mut s, "")
+    bloodtrail.timer.restore(mut s, "{\"run\":5}")
+    assert bloodtrail.timer.running(s) && pb_total(s.book) == 24_731_870
+    let fresh = bloodtrail.timer.State {}
+    bloodtrail.timer.restore(mut fresh, bloodtrail.timer.to_json(s))
+    assert bloodtrail.timer.running(fresh) && run_splits(fresh.book) == run_splits(s.book)
 }
 
-priv fn show(s: altar.State, mut v: ui.View<altar.Msg>) { altar.draw(.Main, s, mut v) }
-priv fn react(mut s: altar.State, move msg: altar.Msg, move cmds: ui.Cmds<altar.Msg>) -> ui.Cmds<altar.Msg> {
-    altar.update(mut s, move msg, mut cmds)
+priv fn show(s: bloodtrail.State, mut v: ui.View<bloodtrail.Msg>) { bloodtrail.draw(.Main, s, mut v) }
+priv fn react(mut s: bloodtrail.State, move msg: bloodtrail.Msg, move cmds: ui.Cmds<bloodtrail.Msg>) -> ui.Cmds<bloodtrail.Msg> {
+    bloodtrail.update(mut s, move msg, mut cmds)
     move cmds
 }
 
 /// Clicks the middle of the control at `id`, after hovering it.
-priv fn click(mut scene: ui.Scene<altar.Msg>, mut s: altar.State, mut shell: ui.Window, id: ui.Id) -> bool {
+priv fn click(mut scene: ui.Scene<bloodtrail.Msg>, mut s: bloodtrail.State, mut shell: ui.Window, id: ui.Id) -> bool {
     let _ = scene.step_with(s, mut shell, ui.OutlineText {}, show)
     let .Some(r) = scene.rect_of(id) else { return false }
     let x = r.x + r.w * 0.5
@@ -273,8 +273,8 @@ priv fn click(mut scene: ui.Scene<altar.Msg>, mut s: altar.State, mut shell: ui.
 }
 
 test "clicking through reset, and picking a bar" {
-    let s = altar.State { screen: .Timer, timer: altar.timer.demo(), experience: altar.experience.demo() }
-    let scene = ui.Scene.open<altar.Msg>(512, 560.0, 900.0)
+    let s = bloodtrail.State { screen: .Timer, timer: bloodtrail.timer.demo(), experience: bloodtrail.experience.demo() }
+    let scene = ui.Scene.open<bloodtrail.Msg>(512, 560.0, 900.0)
     scene.prefer(.Instant)
     let shell = ui.Window.headless(.Dark)
     let page = ui.key("all").child("root").child("frame").child("page")
@@ -291,5 +291,5 @@ test "clicking through reset, and picking a bar" {
     scene.invalidate()
     let bar = page.child("Experience").child("scroll").child("body").child("chart").child("card").child("bars").child("a41")
     assert click(mut scene, mut s, mut shell, bar)
-    assert altar.experience.area(s.experience) == .Some(41)
+    assert bloodtrail.experience.area(s.experience) == .Some(41)
 }

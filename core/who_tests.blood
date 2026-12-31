@@ -1,4 +1,4 @@
-namespace altar.who
+namespace bloodtrail.who
 
 fn times(mut r: Roster, name: str, from: u32, count: u32) {
     for i in 0..count { let _ = r.note(name, "Monk", from + i) }

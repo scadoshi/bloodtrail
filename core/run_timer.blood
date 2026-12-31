@@ -1,6 +1,6 @@
 /// The campaign run timer: splits per act, driven by area ids in the game log.
 /// All times are milliseconds since 1970 UTC; splits are run time with pauses taken out.
-namespace altar.run_timer
+namespace bloodtrail.run_timer
 
 pub const ACTS: u32 = 6
 /// A run with no log activity for this long was abandoned.

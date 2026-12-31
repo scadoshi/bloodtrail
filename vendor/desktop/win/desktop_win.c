@@ -218,7 +218,7 @@ typedef struct {
 
 static bool desktop_buf_append_path_wide(desktop_buf_t *b, const wchar_t *wpath, size_t wlen) {
     if (wpath == NULL || wlen == 0u || wlen > (size_t)INT_MAX) return false;
-    // Altar: a loop, not wmemchr. <wchar.h> brings in inline assembly that Blood refuses.
+    // Bloodtrail: a loop, not wmemchr. <wchar.h> brings in inline assembly that Blood refuses.
     for (size_t i = 0u; i < wlen; i++) {
         if (wpath[i] == L'\0') return false;
     }

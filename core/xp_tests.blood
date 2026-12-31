@@ -1,5 +1,5 @@
 /// Expected numbers come from running the original app.js `Xp` in node.
-namespace altar.xp
+namespace bloodtrail.xp
 
 priv const CASES: [(u32, u32, u32, u32); 19] = [
     (34, 38, 5, 100), (34, 39, 5, 100), (34, 40, 5, 97), (34, 41, 5, 84), (34, 28, 5, 97),
@@ -75,59 +75,59 @@ test "typed levels" {
     assert parse_level("3a") == .None
 }
 
-priv fn logged(mut s: altar.experience.State, level: u32, id: str) {
-    altar.experience.on_log(mut s, .Area { level, id: id.clone(), time: "" }, false)
+priv fn logged(mut s: bloodtrail.experience.State, level: u32, id: str) {
+    bloodtrail.experience.on_log(mut s, .Area { level, id: id.clone(), time: "" }, false)
 }
-priv fn named(mut s: altar.experience.State, name: str) {
-    altar.experience.on_log(mut s, .Zone { name: name.clone(), time: "" }, false)
+priv fn named(mut s: bloodtrail.experience.State, name: str) {
+    bloodtrail.experience.on_log(mut s, .Zone { name: name.clone(), time: "" }, false)
 }
 
 test "a town keeps the last real area" {
-    let s = altar.experience.State {}
-    altar.experience.on_log(mut s, .LevelUp { name: "Kestrel", class: "Monk", level: 40, time: "" }, false)
+    let s = bloodtrail.experience.State {}
+    bloodtrail.experience.on_log(mut s, .LevelUp { name: "Kestrel", class: "Monk", level: 40, time: "" }, false)
     logged(mut s, 38, "G3_2_1")
     named(mut s, "Jiquani's Machinarium")
     logged(mut s, 44, "G3_town")
     named(mut s, "Ziggurat Encampment")
     assert s.resting && s.area_level == 38 && s.area_name == "Jiquani's Machinarium"
-    assert altar.experience.area(s) == .Some(38)
-    if altar.experience.pill(s) is .Some(p) { assert p.percent == 100 && p.tone == .Good } else { assert false }
+    assert bloodtrail.experience.area(s) == .Some(38)
+    if bloodtrail.experience.pill(s) is .Some(p) { assert p.percent == 100 && p.tone == .Good } else { assert false }
     logged(mut s, 65, "HideoutFelled")
     assert s.area_level == 38
     logged(mut s, 46, "G3_7")
     assert !s.resting && s.area_level == 46 && s.area_name == ""
-    if altar.experience.pill(s) is .Some(p) { assert p.percent == 97 && p.tone == .Warn } else { assert false }
+    if bloodtrail.experience.pill(s) is .Some(p) { assert p.percent == 97 && p.tone == .Warn } else { assert false }
 }
 
 test "only a town so far means no area" {
-    let s = altar.experience.State {}
-    altar.experience.on_log(mut s, .LevelUp { name: "Kestrel", class: "Monk", level: 40, time: "" }, true)
+    let s = bloodtrail.experience.State {}
+    bloodtrail.experience.on_log(mut s, .LevelUp { name: "Kestrel", class: "Monk", level: 40, time: "" }, true)
     logged(mut s, 44, "G3_town")
     named(mut s, "Ziggurat Encampment")
     assert s.resting && s.area_name == ""
-    assert altar.experience.area(s) == .None
-    assert altar.experience.pill(s).is_none()
+    assert bloodtrail.experience.area(s) == .None
+    assert bloodtrail.experience.pill(s).is_none()
 }
 
 test "typed levels win until the log moves on" {
-    let s = altar.experience.demo()
-    let c = ui.Cmds.new<altar.Msg>()
-    altar.experience.update(mut s, .TypeLevel { text: "9x0" }, mut c)
-    altar.experience.update(mut s, .TypeArea { text: "80" }, mut c)
-    if altar.experience.pill(s) is .Some(p) { assert p.percent == 93 } else { assert false }
+    let s = bloodtrail.experience.demo()
+    let c = ui.Cmds.new<bloodtrail.Msg>()
+    bloodtrail.experience.update(mut s, .TypeLevel { text: "9x0" }, mut c)
+    bloodtrail.experience.update(mut s, .TypeArea { text: "80" }, mut c)
+    if bloodtrail.experience.pill(s) is .Some(p) { assert p.percent == 93 } else { assert false }
     logged(mut s, 44, "G3_town")
-    assert altar.experience.area(s) == .Some(80)
+    assert bloodtrail.experience.area(s) == .Some(80)
     logged(mut s, 39, "G3_8")
-    assert altar.experience.area(s) == .Some(39) && altar.experience.level(s) == .Some(90)
-    altar.experience.update(mut s, .TypeLevel { text: "" }, mut c)
-    assert altar.experience.level(s) == .Some(34)
+    assert bloodtrail.experience.area(s) == .Some(39) && bloodtrail.experience.level(s) == .Some(90)
+    bloodtrail.experience.update(mut s, .TypeLevel { text: "" }, mut c)
+    assert bloodtrail.experience.level(s) == .Some(34)
 }
 
 test "experience saves and restores" {
-    let s = altar.experience.State {}
-    altar.experience.restore(mut s, altar.experience.to_json(altar.experience.demo()))
+    let s = bloodtrail.experience.State {}
+    bloodtrail.experience.restore(mut s, bloodtrail.experience.to_json(bloodtrail.experience.demo()))
     assert s.char_level == 34 && s.area_level == 38 && s.char_name == "Kestrel"
-    altar.experience.restore(mut s, "{broken")
-    altar.experience.restore(mut s, "{\"char_level\":9000}")
+    bloodtrail.experience.restore(mut s, "{broken")
+    bloodtrail.experience.restore(mut s, "{\"char_level\":9000}")
     assert s.char_level == 34
 }

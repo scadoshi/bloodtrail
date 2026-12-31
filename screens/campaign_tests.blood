@@ -1,4 +1,4 @@
-namespace altar.campaign
+namespace bloodtrail.campaign
 
 fn loaded() -> State needs { std.sys.Fs } fails { LoadError } {
     let s = State {}
@@ -7,7 +7,7 @@ fn loaded() -> State needs { std.sys.Fs } fails { LoadError } {
 }
 
 fn send_to(mut s: State, move m: Msg) {
-    let cmds = ui.Cmds.new<altar.Msg>()
+    let cmds = ui.Cmds.new<bloodtrail.Msg>()
     update(mut s, move m, mut cmds)
 }
 
@@ -55,7 +55,7 @@ test "a zone lists its rewards, buffs first, with what's been taken" {
         let i = s.route.stop_for(0, "Hunting Grounds", true) ?? 0
         let all = s.route.zone(i).prizes(s.progress)
         assert all.len() == 3
-        assert all[0] == altar.route.Prize { text: "+2 Skill Points", buff: true, got: false }
+        assert all[0] == bloodtrail.route.Prize { text: "+2 Skill Points", buff: true, got: false }
         s.progress.toggle("act1-hunting-grounds-kill-crowbell")
         assert s.route.zone(i).prizes(s.progress)[0].got
         assert !s.route.zone(i).prizes(s.progress)[1].got

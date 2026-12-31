@@ -1,12 +1,12 @@
-namespace altar.appearance_tests
+namespace bloodtrail.appearance_tests
 
-fn show(s: altar.State, mut v: ui.View<altar.Msg>) { altar.draw(.Main, s, mut v) }
-priv fn react(mut s: altar.State, move msg: altar.Msg, move cmds: ui.Cmds<altar.Msg>) -> ui.Cmds<altar.Msg> {
-    altar.update(mut s, move msg, mut cmds)
+fn show(s: bloodtrail.State, mut v: ui.View<bloodtrail.Msg>) { bloodtrail.draw(.Main, s, mut v) }
+priv fn react(mut s: bloodtrail.State, move msg: bloodtrail.Msg, move cmds: ui.Cmds<bloodtrail.Msg>) -> ui.Cmds<bloodtrail.Msg> {
+    bloodtrail.update(mut s, move msg, mut cmds)
     move cmds
 }
 
-fn click(mut scene: ui.Scene<altar.Msg>, mut s: altar.State, mut shell: ui.Window, id: ui.Id) -> bool {
+fn click(mut scene: ui.Scene<bloodtrail.Msg>, mut s: bloodtrail.State, mut shell: ui.Window, id: ui.Id) -> bool {
     let _ = scene.step_with(s, mut shell, ui.OutlineText {}, show)
     let .Some(r) = scene.rect_of(id) else { return false }
     let x = r.x + r.w * 0.5
@@ -20,8 +20,8 @@ fn click(mut scene: ui.Scene<altar.Msg>, mut s: altar.State, mut shell: ui.Windo
 }
 
 test "picking an accent and turning glass off" {
-    let s = altar.State {}
-    let scene = ui.Scene.open<altar.Msg>(1024, 760.0, 900.0)
+    let s = bloodtrail.State {}
+    let scene = ui.Scene.open<bloodtrail.Msg>(1024, 760.0, 900.0)
     scene.prefer(.Instant)
     let shell = ui.Window.headless(.Dark)
     let all = ui.key("all")
@@ -38,6 +38,6 @@ test "picking an accent and turning glass off" {
 }
 
 test "every accent keeps its name" {
-    for a in altar.theme.ACCENTS { assert altar.theme.accent_named(a.title()) == a }
-    assert altar.theme.accent_named("nonsense") == .Blue
+    for a in bloodtrail.theme.ACCENTS { assert bloodtrail.theme.accent_named(a.title()) == a }
+    assert bloodtrail.theme.accent_named("nonsense") == .Blue
 }

@@ -1,5 +1,5 @@
 /// Timer screen: a campaign run clock with a split per act.
-namespace altar.timer
+namespace bloodtrail.timer
 
 /// Something that can't be undone, waiting for a second click.
 @derive(Copy, Eq, Show)
@@ -17,7 +17,7 @@ pub enum Msg {
 }
 
 pub struct State {
-    pub book: altar.run_timer.Book = altar.run_timer.Book {}
+    pub book: bloodtrail.run_timer.Book = bloodtrail.run_timer.Book {}
     pub confirm: Confirm = .None
     /// Set by `tick`. Messages, log lines and drawing all use it as the current time.
     pub now_ms: u64 = 0
@@ -29,15 +29,15 @@ pub struct State {
 pub fn demo() -> State {
     let s = State { now_ms: 1_767_225_600_000 }
     let t0 = s.now_ms
-    s.book.pb = .Some(altar.run_timer.Pb {
+    s.book.pb = .Some(bloodtrail.run_timer.Pb {
         total: 24_731_870, char: "Kestrel"
         splits: [.Some(3_912_440), .Some(8_455_120), .Some(13_020_660), .Some(17_388_300), .Some(21_104_950), .Some(24_731_870)]
     })
     s.book.best = [.Some(3_741_080), .Some(4_542_680), .Some(4_431_900), .Some(4_201_330), .Some(3_716_650), .Some(3_626_920)]
-    altar.run_timer.start(mut s.book, t0, 1)
-    altar.run_timer.on_level(mut s.book, "Kestrel")
-    altar.run_timer.split(mut s.book, t0 + 3_698_210)
-    altar.run_timer.split(mut s.book, t0 + 8_502_730)
+    bloodtrail.run_timer.start(mut s.book, t0, 1)
+    bloodtrail.run_timer.on_level(mut s.book, "Kestrel")
+    bloodtrail.run_timer.split(mut s.book, t0 + 3_698_210)
+    bloodtrail.run_timer.split(mut s.book, t0 + 8_502_730)
     tick(mut s, t0 + 11_265_470)
     s
 }
@@ -46,33 +46,33 @@ pub fn demo() -> State {
 pub fn tick(mut s: State, now_ms: u64) { s.now_ms = now_ms }
 
 /// True while the clock is moving, so the caller knows to keep drawing.
-pub fn running(s: State) -> bool { altar.run_timer.running(s.book) }
+pub fn running(s: State) -> bool { bloodtrail.run_timer.running(s.book) }
 
 /// Start, pause or resume.
 pub fn toggle_pause(mut s: State, now_ms: u64) {
     s.now_ms = now_ms
     s.confirm = .None
-    altar.run_timer.toggle_pause(mut s.book, now_ms, s.act_hint)
+    bloodtrail.run_timer.toggle_pause(mut s.book, now_ms, s.act_hint)
 }
 
 pub fn split(mut s: State, now_ms: u64) {
     s.now_ms = now_ms
-    altar.run_timer.split(mut s.book, now_ms)
+    bloodtrail.run_timer.split(mut s.book, now_ms)
 }
 
 pub fn finish(mut s: State, now_ms: u64) {
     s.now_ms = now_ms
-    altar.run_timer.finish(mut s.book, now_ms)
+    bloodtrail.run_timer.finish(mut s.book, now_ms)
 }
 
 /// Drops the run at once, with no confirm: the window may be behind the game.
 pub fn reset(mut s: State, now_ms: u64) {
     s.now_ms = now_ms
     s.confirm = .None
-    altar.run_timer.reset(mut s.book)
+    bloodtrail.run_timer.reset(mut s.book)
 }
 
-pub fn update(mut s: State, move msg: Msg, mut _cmds: ui.Cmds<altar.Msg>) {
+pub fn update(mut s: State, move msg: Msg, mut _cmds: ui.Cmds<bloodtrail.Msg>) {
     let now = s.now_ms
     match msg {
         .Toggle => toggle_pause(mut s, now)
@@ -82,34 +82,34 @@ pub fn update(mut s: State, move msg: Msg, mut _cmds: ui.Cmds<altar.Msg>) {
         .AskClearBest => s.confirm = .ClearBest
         .Cancel => s.confirm = .None
         .Reset => reset(mut s, now)
-        .ClearBest => { altar.run_timer.clear_best(mut s.book); s.confirm = .None }
+        .ClearBest => { bloodtrail.run_timer.clear_best(mut s.book); s.confirm = .None }
     }
 }
 
 /// `catchup` is true while replaying lines written before the app opened. Call `tick` first, and
 /// `caught_up` once the replay is done.
-pub fn on_log(mut s: State, e: altar.log.Event, catchup: bool) needs { std.sys.Clock } {
+pub fn on_log(mut s: State, e: bloodtrail.log.Event, catchup: bool) needs { std.sys.Clock } {
     match e {
-        .LevelUp { name, .. } => { if !catchup || running(s) { altar.run_timer.on_level(mut s.book, name) } }
+        .LevelUp { name, .. } => { if !catchup || running(s) { bloodtrail.run_timer.on_level(mut s.book, name) } }
         .Area { id, time, .. } => {
-            let at = altar.run_timer.stamp_ms(time) ?? s.now_ms
-            if catchup { altar.run_timer.on_area_replayed(mut s.book, id, time, at); return }
+            let at = bloodtrail.run_timer.stamp_ms(time) ?? s.now_ms
+            if catchup { bloodtrail.run_timer.on_area_replayed(mut s.book, id, time, at); return }
             let off = if at > s.now_ms { at - s.now_ms } else { s.now_ms - at }
-            let t = if off < altar.run_timer.LIVE_MS { s.now_ms } else { at }
-            altar.run_timer.on_area(mut s.book, id, time, t)
+            let t = if off < bloodtrail.run_timer.LIVE_MS { s.now_ms } else { at }
+            bloodtrail.run_timer.on_area(mut s.book, id, time, t)
         }
         _ => {}
     }
 }
 
 /// Call after the log replay: drops a run left alone for over 12 hours.
-pub fn caught_up(mut s: State) { altar.run_timer.drop_abandoned(mut s.book, s.now_ms) }
+pub fn caught_up(mut s: State) { bloodtrail.run_timer.drop_abandoned(mut s.book, s.now_ms) }
 
 pub fn to_json(s: State) -> str { std.json.encode(s.book) }
 
 /// Loads what `to_json` wrote. Bad JSON changes nothing.
 pub fn restore(mut s: State, json: str) {
-    if altar.run_timer.decode(json) is .Some(b) { s.book = b.clone() }
+    if bloodtrail.run_timer.decode(json) is .Some(b) { s.book = b.clone() }
 }
 
 priv const PAGE_MAX: f32 = 760.0
@@ -122,17 +122,17 @@ priv const FILL_OVER: f32 = 0.055
 @derive(Copy, Eq)
 priv enum Push { Primary, Plain, Danger }
 
-priv fn send(msg: Msg) -> altar.Msg { .Timer { msg: msg.clone() } }
+priv fn send(msg: Msg) -> bloodtrail.Msg { .Timer { msg: msg.clone() } }
 
-priv fn push(tint: altar.theme.Accent, mut v: ui.View<altar.Msg>, key: str, label: str, kind: Push, on: bool, msg: Msg) {
+priv fn push(tint: bloodtrail.theme.Accent, mut v: ui.View<bloodtrail.Msg>, key: str, label: str, kind: Push, on: bool, msg: Msg) {
     let white = ui.Color.srgb(255, 255, 255, 1.0)
-    let accent = altar.theme.accent(tint)
+    let accent = bloodtrail.theme.accent(tint)
     let bg = if kind == .Primary { accent } else { white.with_alpha(FILL) }
-    let over = if kind == .Primary { altar.theme.accent_hover(tint) } else { white.with_alpha(FILL_OVER) }
+    let over = if kind == .Primary { bloodtrail.theme.accent_hover(tint) } else { white.with_alpha(FILL_OVER) }
     let ink = match kind {
         .Primary => white
-        .Plain => altar.theme.ink()
-        .Danger => altar.theme.red()
+        .Plain => bloodtrail.theme.ink()
+        .Danger => bloodtrail.theme.red()
     }
     let base = ui.Style {
         font: ui.Font.aligned(12.0, ui.FACE_MEDIUM, .Center), color: .Some(ink), bg: .Some(bg)
@@ -150,13 +150,13 @@ priv fn push(tint: altar.theme.Accent, mut v: ui.View<altar.Msg>, key: str, labe
     v.button_box(key, label, .Hug, .Fixed { pt: 24.0 }, st, send(msg))
 }
 
-priv fn hairline(mut v: ui.View<altar.Msg>, key: str) {
-    let st = v.style(ui.Style { bg: .Some(altar.theme.hairline()) })
+priv fn hairline(mut v: ui.View<bloodtrail.Msg>, key: str) {
+    let st = v.style(ui.Style { bg: .Some(bloodtrail.theme.hairline()) })
     v.rect(key, ui.Box { h: .Fixed { pt: 1.0 }, style: st })
 }
 
-priv fn heading(mut v: ui.View<altar.Msg>, title: str) {
-    let st = v.style(altar.theme.text(15.0, ui.FACE_SEMIBOLD, altar.theme.ink()))
+priv fn heading(mut v: ui.View<bloodtrail.Msg>, title: str) {
+    let st = v.style(bloodtrail.theme.text(15.0, ui.FACE_SEMIBOLD, bloodtrail.theme.ink()))
     v.row("head", ui.Box { pad: ui.Insets.xy(2.0, 0.0) }) { mut v =>
         v.text("t", title, st)
         v.describe_heading()
@@ -164,7 +164,7 @@ priv fn heading(mut v: ui.View<altar.Msg>, title: str) {
 }
 
 /// `text` cut to `width` with an ellipsis.
-priv fn fit(mut v: ui.View<altar.Msg>, text: str, width: f32, font: ui.Font) -> str {
+priv fn fit(mut v: ui.View<bloodtrail.Msg>, text: str, width: f32, font: ui.Font) -> str {
     if v.measure_text(text, font) <= width { return text.clone() }
     let n = text.len()
     while n > 0 {
@@ -180,29 +180,29 @@ pub fn status(s: State) -> str {
     let .Some(r) = s.book.run else { return "Press Start when you begin your run" }
     let who = if r.char.is_empty() { "" } else { ", ${r.char}" }
     if r.end.is_some() {
-        return if altar.run_timer.is_new_pb(s.book) { "New personal best$who" } else { "Finished$who" }
+        return if bloodtrail.run_timer.is_new_pb(s.book) { "New personal best$who" } else { "Finished$who" }
     }
-    let act = std.num.min(r.act, altar.run_timer.ACTS)
+    let act = std.num.min(r.act, bloodtrail.run_timer.ACTS)
     if r.paused_at.is_some() { "Paused in act $act$who" } else { "Act $act$who" }
 }
 
-priv fn delta_ink(ms: i64) -> ui.Color { if ms <= 0 { altar.theme.green() } else { altar.theme.orange() } }
+priv fn delta_ink(ms: i64) -> ui.Color { if ms <= 0 { bloodtrail.theme.green() } else { bloodtrail.theme.orange() } }
 
-priv fn clock_card(tint: altar.theme.Accent, s: State, mut v: ui.View<altar.Msg>, body_w: f32) {
-    let card = v.style(ui.Style { pad: ui.Insets.all(16.0), ..altar.theme.card() })
-    let sub = altar.theme.text(13.0, ui.FACE_REGULAR, altar.theme.muted())
+priv fn clock_card(tint: bloodtrail.theme.Accent, s: State, mut v: ui.View<bloodtrail.Msg>, body_w: f32) {
+    let card = v.style(ui.Style { pad: ui.Insets.all(16.0), ..bloodtrail.theme.card() })
+    let sub = bloodtrail.theme.text(13.0, ui.FACE_REGULAR, bloodtrail.theme.muted())
     let total = if s.book.run is .Some(r) { r.elapsed(s.now_ms) } else { 0 }
     let live = running(s)
-    let active = altar.run_timer.active(s.book)
+    let active = bloodtrail.run_timer.active(s.book)
     let has_run = s.book.run.is_some()
-    let ink = if live || (has_run && !active) { altar.theme.ink() } else { altar.theme.muted() }
+    let ink = if live || (has_run && !active) { bloodtrail.theme.ink() } else { bloodtrail.theme.muted() }
     v.col("clock", ui.Box { gap: 14.0, style: card }) { mut v =>
         v.col("face", ui.Box { gap: 2.0 }) { mut v =>
             v.row("time", ui.Box { align: .Baseline }) { mut v =>
-                let big = v.style(altar.theme.text(56.0, ui.FACE_TABULAR_MONO, ink))
-                let small = v.style(altar.theme.text(32.0, ui.FACE_TABULAR_MONO, altar.theme.muted()))
-                v.text("t", altar.run_timer.clock(total), big)
-                v.text("cs", altar.run_timer.hundredths(total), small)
+                let big = v.style(bloodtrail.theme.text(56.0, ui.FACE_TABULAR_MONO, ink))
+                let small = v.style(bloodtrail.theme.text(32.0, ui.FACE_TABULAR_MONO, bloodtrail.theme.muted()))
+                v.text("t", bloodtrail.run_timer.clock(total), big)
+                v.text("cs", bloodtrail.run_timer.hundredths(total), small)
             }
             let line = fit(mut v, status(s), body_w - 32.0, sub.font)
             v.text("status", line, v.style(sub))
@@ -221,8 +221,8 @@ priv fn clock_card(tint: altar.theme.Accent, s: State, mut v: ui.View<altar.Msg>
     }
 }
 
-priv fn confirm_row(tint: altar.theme.Accent, mut v: ui.View<altar.Msg>, ask: str, yes: str, msg: Msg) {
-    let body = v.style(altar.theme.text(13.0, ui.FACE_REGULAR, altar.theme.ink()))
+priv fn confirm_row(tint: bloodtrail.theme.Accent, mut v: ui.View<bloodtrail.Msg>, ask: str, yes: str, msg: Msg) {
+    let body = v.style(bloodtrail.theme.text(13.0, ui.FACE_REGULAR, bloodtrail.theme.ink()))
     v.row("confirm", ui.Box { gap: 8.0, align: .Center }) { mut v =>
         v.text_box("ask", ask, .Fill, .Hug, body)
         v.key(.Escape, ui.Mods {}, send(.Cancel))
@@ -231,23 +231,23 @@ priv fn confirm_row(tint: altar.theme.Accent, mut v: ui.View<altar.Msg>, ask: st
     }
 }
 
-priv fn cell(mut v: ui.View<altar.Msg>, key: str, text: str, w: f32, face: u8, ink: ui.Color, size: f32) {
-    let st = v.style(ui.Style { text_align: .Some(.Right), ..altar.theme.text(size, face, ink) })
+priv fn cell(mut v: ui.View<bloodtrail.Msg>, key: str, text: str, w: f32, face: u8, ink: ui.Color, size: f32) {
+    let st = v.style(ui.Style { text_align: .Some(.Right), ..bloodtrail.theme.text(size, face, ink) })
     v.text_box(key, text, .Fixed { pt: w }, .Hug, st)
 }
 
 /// Wide enough for the longest time. Windows' number font is wider than the Mac's.
-priv fn time_w(mut v: ui.View<altar.Msg>) -> f32 { std.num.max<f32>(76.0, v.measure_text("00:00:00.00", ui.Font.sized(13.0, ui.FACE_TABULAR_MONO)) + 4.0) }
-priv fn delta_w(mut v: ui.View<altar.Msg>) -> f32 { std.num.max<f32>(58.0, v.measure_text("+0:00:00", ui.Font.sized(13.0, ui.FACE_TABULAR_MONO)) + 4.0) }
+priv fn time_w(mut v: ui.View<bloodtrail.Msg>) -> f32 { std.num.max<f32>(76.0, v.measure_text("00:00:00.00", ui.Font.sized(13.0, ui.FACE_TABULAR_MONO)) + 4.0) }
+priv fn delta_w(mut v: ui.View<bloodtrail.Msg>) -> f32 { std.num.max<f32>(58.0, v.measure_text("+0:00:00", ui.Font.sized(13.0, ui.FACE_TABULAR_MONO)) + 4.0) }
 
-priv fn split_row(tint: altar.theme.Accent, s: State, mut v: ui.View<altar.Msg>, act: u32) {
-    let r = altar.run_timer.row(s.book, act, s.now_ms)
+priv fn split_row(tint: bloodtrail.theme.Accent, s: State, mut v: ui.View<bloodtrail.Msg>, act: u32) {
+    let r = bloodtrail.run_timer.row(s.book, act, s.now_ms)
     let mono = ui.FACE_TABULAR_MONO
-    let bg = if r.current { altar.theme.accent(tint).with_alpha(0.14) } else { ui.Color.clear() }
+    let bg = if r.current { bloodtrail.theme.accent(tint).with_alpha(0.14) } else { ui.Color.clear() }
     let st = v.style(ui.Style { bg: .Some(bg), pad: ui.Insets.xy(16.0, 0.0) })
-    let ink = if r.done || r.current { altar.theme.ink() } else { altar.theme.muted() }
-    let name = v.style(altar.theme.text(13.0, if r.current { ui.FACE_SEMIBOLD } else { ui.FACE_REGULAR }, ink))
-    let tag = v.style(altar.theme.text(11.0, ui.FACE_REGULAR, altar.theme.muted()))
+    let ink = if r.done || r.current { bloodtrail.theme.ink() } else { bloodtrail.theme.muted() }
+    let name = v.style(bloodtrail.theme.text(13.0, if r.current { ui.FACE_SEMIBOLD } else { ui.FACE_REGULAR }, ink))
+    let tag = v.style(bloodtrail.theme.text(11.0, ui.FACE_REGULAR, bloodtrail.theme.muted()))
     let time = time_w(mut v)
     let gap = delta_w(mut v)
     v.row_ix(act.to_u64(), ui.Box { h: .Fixed { pt: 34.0 }, align: .Center, style: st }) { mut v =>
@@ -255,19 +255,19 @@ priv fn split_row(tint: altar.theme.Accent, s: State, mut v: ui.View<altar.Msg>,
             v.text("n", "Act $act", name)
             if r.fastest { v.text("f", "Fastest", tag) }
         }
-        let seg = if r.segment is .Some(x) { altar.run_timer.clock_cs(x) } else { "" }
-        cell(mut v, "seg", seg, time, mono, if r.segment.is_some() { ink } else { altar.theme.muted() }, 13.0)
-        let total = if r.total is .Some(x) { altar.run_timer.clock_cs(x) } else { "" }
-        cell(mut v, "total", total, time, mono, if r.total_is_pb { altar.theme.muted() } else { ink }, 13.0)
-        let d = if r.delta is .Some(x) { altar.run_timer.signed(x) } else { "" }
+        let seg = if r.segment is .Some(x) { bloodtrail.run_timer.clock_cs(x) } else { "" }
+        cell(mut v, "seg", seg, time, mono, if r.segment.is_some() { ink } else { bloodtrail.theme.muted() }, 13.0)
+        let total = if r.total is .Some(x) { bloodtrail.run_timer.clock_cs(x) } else { "" }
+        cell(mut v, "total", total, time, mono, if r.total_is_pb { bloodtrail.theme.muted() } else { ink }, 13.0)
+        let d = if r.delta is .Some(x) { bloodtrail.run_timer.signed(x) } else { "" }
         cell(mut v, "delta", d, gap, mono, delta_ink(r.delta ?? 0), 13.0)
     }
 }
 
-priv fn splits_card(tint: altar.theme.Accent, s: State, mut v: ui.View<altar.Msg>) {
-    let card = v.style(altar.theme.card())
+priv fn splits_card(tint: bloodtrail.theme.Accent, s: State, mut v: ui.View<bloodtrail.Msg>) {
+    let card = v.style(bloodtrail.theme.card())
     let bar = v.style(ui.Style { pad: ui.Insets.xy(16.0, 0.0) })
-    let muted = altar.theme.muted()
+    let muted = bloodtrail.theme.muted()
     let time = time_w(mut v)
     let gap = delta_w(mut v)
     v.col("splits", ui.Box { gap: 8.0 }) { mut v =>
@@ -279,7 +279,7 @@ priv fn splits_card(tint: altar.theme.Accent, s: State, mut v: ui.View<altar.Msg
                 cell(mut v, "total", "Run time", time, ui.FACE_REGULAR, muted, 11.0)
                 cell(mut v, "delta", "Difference", gap, ui.FACE_REGULAR, muted, 11.0)
             }
-            for act in 1..=altar.run_timer.ACTS {
+            for act in 1..=bloodtrail.run_timer.ACTS {
                 hairline(mut v, "h$act")
                 split_row(tint, s, mut v, act)
             }
@@ -287,10 +287,10 @@ priv fn splits_card(tint: altar.theme.Accent, s: State, mut v: ui.View<altar.Msg
     }
 }
 
-priv fn fact(mut v: ui.View<altar.Msg>, key: str, title: str, value: str, face: u8, width: f32) {
+priv fn fact(mut v: ui.View<bloodtrail.Msg>, key: str, title: str, value: str, face: u8, width: f32) {
     let pad = v.style(ui.Style { pad: ui.Insets.xy(16.0, 0.0) })
-    let name = v.style(altar.theme.text(13.0, ui.FACE_REGULAR, altar.theme.ink()))
-    let ink = altar.theme.text(13.0, face, altar.theme.muted())
+    let name = v.style(bloodtrail.theme.text(13.0, ui.FACE_REGULAR, bloodtrail.theme.ink()))
+    let ink = bloodtrail.theme.text(13.0, face, bloodtrail.theme.muted())
     v.row(key, ui.Box { h: .Fixed { pt: 34.0 }, align: .Center, style: pad }) { mut v =>
         v.text("n", title, name)
         v.space()
@@ -299,28 +299,28 @@ priv fn fact(mut v: ui.View<altar.Msg>, key: str, title: str, value: str, face: 
     }
 }
 
-priv fn best_card(tint: altar.theme.Accent, s: State, mut v: ui.View<altar.Msg>, body_w: f32) {
-    let card = v.style(altar.theme.card())
-    let any_best = s.book.pb.is_some() || s.book.best.view_of() != altar.run_timer.no_splits().view_of()
+priv fn best_card(tint: bloodtrail.theme.Accent, s: State, mut v: ui.View<bloodtrail.Msg>, body_w: f32) {
+    let card = v.style(bloodtrail.theme.card())
+    let any_best = s.book.pb.is_some() || s.book.best.view_of() != bloodtrail.run_timer.no_splits().view_of()
     let pad = v.style(ui.Style { pad: ui.Insets.xy(16.0, 10.0) })
     v.col("best", ui.Box { gap: 8.0 }) { mut v =>
         heading(mut v, "Personal best")
         v.col("card", ui.Box { style: card }) { mut v =>
             if s.book.pb is .Some(p) {
-                fact(mut v, "total", "Fastest run", altar.run_timer.clock_cs(p.total), ui.FACE_TABULAR_MONO, body_w)
+                fact(mut v, "total", "Fastest run", bloodtrail.run_timer.clock_cs(p.total), ui.FACE_TABULAR_MONO, body_w)
                 if !p.char.is_empty() {
                     hairline(mut v, "h1")
                     fact(mut v, "char", "Character", p.char, ui.FACE_REGULAR, body_w)
                 }
             } else {
-                let sub = v.style(altar.theme.text(13.0, ui.FACE_REGULAR, altar.theme.muted()))
+                let sub = v.style(bloodtrail.theme.text(13.0, ui.FACE_REGULAR, bloodtrail.theme.muted()))
                 v.col("none", ui.Box { style: pad }) { mut v =>
                     v.text("t", "Finish a run and its time shows up here.", sub)
                 }
             }
-            if altar.run_timer.sum_of_best(s.book) is .Some(sum) {
+            if bloodtrail.run_timer.sum_of_best(s.book) is .Some(sum) {
                 hairline(mut v, "h2")
-                fact(mut v, "sum", "Fastest acts added up", altar.run_timer.clock_cs(sum), ui.FACE_TABULAR_MONO, body_w)
+                fact(mut v, "sum", "Fastest acts added up", bloodtrail.run_timer.clock_cs(sum), ui.FACE_TABULAR_MONO, body_w)
             }
             if !any_best { return }
             hairline(mut v, "h3")
@@ -337,9 +337,9 @@ priv fn best_card(tint: altar.theme.Accent, s: State, mut v: ui.View<altar.Msg>,
     }
 }
 
-pub fn draw(tint: altar.theme.Accent, s: State, mut v: ui.View<altar.Msg>) {
+pub fn draw(tint: bloodtrail.theme.Accent, s: State, mut v: ui.View<bloodtrail.Msg>) {
     let body_w = std.num.min<f32>(v.width() - CHROME_W, PAGE_MAX)
-    v.scroll("scroll", ui.Box { h: .Fill, style: v.style(altar.theme.page_scroll()) }) { mut v =>
+    v.scroll("scroll", ui.Box { h: .Fill, style: v.style(bloodtrail.theme.page_scroll()) }) { mut v =>
         v.col("body", ui.Box { gap: 20.0, max_w: PAGE_MAX }) { mut v =>
             clock_card(tint, s, mut v, body_w)
             splits_card(tint, s, mut v)

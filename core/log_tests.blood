@@ -1,4 +1,4 @@
-namespace altar.log
+namespace bloodtrail.log
 
 const AREA: str = "2026/12/30 12:48:40 3367390871 8e51b7 [DEBUG Client 1674] Generating level 38 area \"G3_6_2\" with seed 1749796020"
 const SCENE: str = "2026/12/30 12:48:40 3367390976 e649ea4f [INFO Client 1674] [SCENE] Set Source [Jiquani's Sanctum]"

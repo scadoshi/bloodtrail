@@ -1,4 +1,4 @@
-# Altar
+# Bloodtrail
 
 A Path of Exile 2 companion for Mac and Windows. It reads the game's log to work out which campaign zone you're in, then shows what to pick up there and where to go next.
 
@@ -12,13 +12,13 @@ Besides the campaign route there's a run timer with act splits, a chart of how m
 
 ![Prices screen](docs/prices.png)
 
-The Character screen shows how a character has been played: hours, deaths, the zones that killed you most, time per level and the passives you've taken. All of that comes from the game's log, which doesn't say how much damage you did or which skill got a kill, so neither does Altar. The rare monster count is a minimum, because the game only logs some of them.
+The Character screen shows how a character has been played: hours, deaths, the zones that killed you most, time per level and the passives you've taken. All of that comes from the game's log, which doesn't say how much damage you did or which skill got a kill, so neither does Bloodtrail. The rare monster count is a minimum, because the game only logs some of them.
 
 ![Character screen](docs/character.png)
 
 Appearance, at the bottom of the sidebar, has eight accent colors and a switch for the glass window.
 
-The log also records your party's level-ups. Altar works out which character is yours, so a friend hitting 40 doesn't change your level.
+The log also records your party's level-ups. Bloodtrail works out which character is yours, so a friend hitting 40 doesn't change your level.
 
 ## Building it
 
@@ -26,16 +26,16 @@ Install Blood (I used 0.0.28; it changes quickly, so other versions may not buil
 
 ```bash
 ./make-app.sh
-open out/Altar.app
+open out/Bloodtrail.app
 ```
 
-On Windows, run `packaging/windows.ps1` instead. It needs LLVM and the Visual Studio Build Tools, and makes `out/Altar-Setup.exe`. The Windows version is new and has only been run on GitHub's build machines so far.
+On Windows, run `packaging/windows.ps1` instead. It needs LLVM and the Visual Studio Build Tools, and makes `out/Bloodtrail-Setup.exe`. The Windows version is new and has only been run on GitHub's build machines so far.
 
 Ctrl+Shift+Space shows or hides the window.
 
 I left out the original's price check, compact overlay and wiki pictures.
 
-Altar looks for the log where the game normally puts it, including other Steam libraries on Windows. If it can't find it, it asks you to choose `Client.txt` yourself.
+Bloodtrail looks for the log where the game normally puts it, including other Steam libraries on Windows. If it can't find it, it asks you to choose `Client.txt` yourself.
 
 Your progress stays on your computer. The app only goes online to get prices, and only while that screen is open.
 

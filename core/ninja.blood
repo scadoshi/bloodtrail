@@ -1,6 +1,6 @@
 /// poe.ninja's public economy data: categories, parsing, number formats, sorting and the request book.
-/// Nothing here does IO; `altar.ninja_fetch` runs the requests this file asks for.
-namespace altar.ninja
+/// Nothing here does IO; `bloodtrail.ninja_fetch` runs the requests this file asks for.
+namespace bloodtrail.ninja
 
 /// Exchange categories, in poe.ninja's order.
 pub const EXCHANGE: [str; 14] = [

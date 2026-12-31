@@ -1,4 +1,4 @@
-namespace altar.journal
+namespace bloodtrail.journal
 
 fn t(n: u64) -> str { "2026/12/30 1${n / 60}:${if n % 60 < 10 { "0" } else { "" }}${n % 60}:00" }
 fn area(mut j: Journal, id: str, level: u32, at: u64) {

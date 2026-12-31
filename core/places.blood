@@ -1,17 +1,18 @@
-/// Where the game and Altar keep their files on each system.
-namespace altar.places
+/// Where the game and Bloodtrail keep their files on each system.
+namespace bloodtrail.places
 
 pub fn on_windows() -> bool { std.os.target() is .Windows }
 
-/// Where Altar keeps its own settings and progress.
+/// Where Bloodtrail keeps its own settings and progress.
 pub fn support_dir() -> str needs { std.sys.Env } {
-    if on_windows() { return "${forward(std.sys.Env.var("APPDATA") ?? "")}/Altar" }
-    "${std.sys.Env.var("HOME") ?? ""}/Library/Application Support/Altar"
+    if on_windows() { return "${forward(std.sys.Env.var("APPDATA") ?? "")}/Bloodtrail" }
+    "${std.sys.Env.var("HOME") ?? ""}/Library/Application Support/Bloodtrail"
 }
 
-/// Until 0.1 the app was called Waystone and kept its saves under that name.
-pub fn old_support_dir() -> str needs { std.sys.Env } {
-    "${std.sys.Env.var("HOME") ?? ""}/Library/Application Support/Waystone"
+/// Where the app kept its saves under its earlier names, newest first.
+pub fn old_support_dirs() -> Vec<str> needs { std.sys.Env } {
+    let home = std.sys.Env.var("HOME") ?? ""
+    ["$home/Library/Application Support/Altar", "$home/Library/Application Support/Waystone"]
 }
 
 priv const SAVES: [str; 7] = ["app.json", "campaign.json", "experience.json", "journal.json", "prices.json", "search.json", "timer.json"]
@@ -26,7 +27,7 @@ pub fn bring_saves(old: str, dir: str) needs { std.sys.Fs } {
     }
 }
 
-/// The bundled JSON: beside the program on Windows, inside Altar.app on a Mac, or `data/` when
+/// The bundled JSON: beside the program on Windows, inside Bloodtrail.app on a Mac, or `data/` when
 /// run from the project folder.
 pub fn data_dir() -> str needs { std.sys.Process } {
     let exe = forward(std.sys.Process.self_path() catch { _ => return "data" })

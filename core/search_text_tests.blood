@@ -1,5 +1,5 @@
 /// Expected texts come from running the original app's own `Regex` code on the same clicks.
-namespace altar.search_text_tests
+namespace bloodtrail.search_text_tests
 
 priv enum Step {
     Pick { group: u32, option: u32 }
@@ -11,12 +11,12 @@ priv enum Step {
 priv struct Case { name: str, steps: Vec<Step>, want: str, len: u64, preset: str }
 priv struct RelicCase { name: str, picks: Vec<u32>, all: bool, want: str, len: u64 }
 
-priv fn vendor() -> altar.search_text.Vendor needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
-    std.json.decode<altar.search_text.Vendor>(std.sys.Fs.read_text("data/vendor.json")?)?
+priv fn vendor() -> bloodtrail.search_text.Vendor needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    std.json.decode<bloodtrail.search_text.Vendor>(std.sys.Fs.read_text("data/vendor.json")?)?
 }
 
-priv fn relics() -> Vec<altar.search_text.Relic> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
-    std.json.decode<Vec<altar.search_text.Relic>>(std.sys.Fs.read_text("data/relics.json")?)?
+priv fn relics() -> Vec<bloodtrail.search_text.Relic> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    std.json.decode<Vec<bloodtrail.search_text.Relic>>(std.sys.Fs.read_text("data/relics.json")?)?
 }
 
 priv fn vendor_cases() -> Vec<Case> { [
@@ -65,21 +65,21 @@ test "vendor text matches the original for the same clicks" {
     provide { std.sys.Host } {
         let v = vendor()?
         for c in vendor_cases() {
-            let picks: Vec<altar.search_text.Pick> = []
+            let picks: Vec<bloodtrail.search_text.Pick> = []
             let custom = ""
             let exclude = ""
             for s in c.steps {
                 match s {
-                    .Pick { group, option } => altar.search_text.toggle(mut picks, v.groups, .{ group, option })
-                    .Preset { name } => altar.search_text.apply_preset(mut picks, v, name)
+                    .Pick { group, option } => bloodtrail.search_text.toggle(mut picks, v.groups, .{ group, option })
+                    .Preset { name } => bloodtrail.search_text.apply_preset(mut picks, v, name)
                     .Custom { text } => custom = text.clone()
                     .Exclude { text } => exclude = text.clone()
                 }
             }
-            let got = altar.search_text.vendor_text(v.groups, picks, custom, exclude)
+            let got = bloodtrail.search_text.vendor_text(v.groups, picks, custom, exclude)
             std.r#test.assert_eq(c.name, got, c.want)
-            std.r#test.assert_eq(c.name, altar.search_text.length(got), c.len)
-            std.r#test.assert_eq(c.name, altar.search_text.active_preset(v, picks) ?? "", c.preset)
+            std.r#test.assert_eq(c.name, bloodtrail.search_text.length(got), c.len)
+            std.r#test.assert_eq(c.name, bloodtrail.search_text.active_preset(v, picks) ?? "", c.preset)
         }
     }
 }
@@ -92,9 +92,9 @@ test "relic text matches the original for the same clicks" {
             for p in c.picks {
                 if picks.contains(p) { picks.retain { x => x != p } } else { picks.push(p) }
             }
-            let got = altar.search_text.relic_text(all, picks, c.all)
+            let got = bloodtrail.search_text.relic_text(all, picks, c.all)
             std.r#test.assert_eq(c.name, got, c.want)
-            std.r#test.assert_eq(c.name, altar.search_text.length(got), c.len)
+            std.r#test.assert_eq(c.name, bloodtrail.search_text.length(got), c.len)
         }
     }
 }
@@ -105,7 +105,7 @@ test "every preset entry names a real choice" {
         assert v.groups.len() == 9 && v.presets.len() == 4
         for name in v.presets.keys_view() {
             let .Some(refs) = v.presets.get_view(name) else { assert false; return }
-            assert altar.search_text.preset_picks(v, name).len() == refs.len()
+            assert bloodtrail.search_text.preset_picks(v, name).len() == refs.len()
         }
     }
 }
@@ -113,7 +113,7 @@ test "every preset entry names a real choice" {
 test "picks that no longer exist are ignored" {
     provide { std.sys.Host } {
         let v = vendor()?
-        assert altar.search_text.vendor_text(v.groups, [.{ group: 99, option: 0 }, .{ group: 3, option: 50 }], "", "") == ""
-        assert altar.search_text.relic_text(relics()?, [500], true) == ""
+        assert bloodtrail.search_text.vendor_text(v.groups, [.{ group: 99, option: 0 }, .{ group: 3, option: 50 }], "", "") == ""
+        assert bloodtrail.search_text.relic_text(relics()?, [500], true) == ""
     }
 }

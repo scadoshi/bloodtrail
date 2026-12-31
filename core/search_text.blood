@@ -1,5 +1,5 @@
 /// Builds the text the player pastes into the game's item search box.
-namespace altar.search_text
+namespace bloodtrail.search_text
 
 /// The longest search the game accepts.
 pub const LIMIT: u64 = 250
