@@ -1,0 +1,66 @@
+# Builds the Mac download and opens it on Apple silicon and Intel.
+name: Mac
+
+on:
+  push:
+    branches: [windows]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  BLOOD_VERSION: 0.0.28
+  BLOOD_SHA256: 67037f4b13d6e8eacfd9f320dac2a02f9f6fe393263bed06d02ba281db2d9ee1
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Blood
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/blood.tar.gz" "https://github.com/anomalyco/blood/releases/download/v$BLOOD_VERSION/blood-$BLOOD_VERSION-macos-arm64.tar.gz"
+          echo "$BLOOD_SHA256  $RUNNER_TEMP/blood.tar.gz" | shasum -a 256 -c
+          mkdir "$RUNNER_TEMP/blood"
+          tar xzf "$RUNNER_TEMP/blood.tar.gz" -C "$RUNNER_TEMP/blood"
+          dirname "$(find "$RUNNER_TEMP/blood" -type f -name blood -perm -u+x | head -1)" >> "$GITHUB_PATH"
+      - name: Build
+        run: packaging/make-dmg.sh
+      - name: Test
+        run: blood test $(git ls-files '*_tests.blood' | grep -v '^vendor')
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac
+          path: out/Bloodtrail.dmg
+
+  open:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: mac
+      - name: Install it and open it
+        run: |
+          hdiutil attach -nobrowse -mountpoint "$RUNNER_TEMP/disk" Bloodtrail.dmg
+          ditto "$RUNNER_TEMP/disk/Bloodtrail.app" /Applications/Bloodtrail.app
+          hdiutil detach "$RUNNER_TEMP/disk"
+          uname -m
+          mkdir pictures
+          /Applications/Bloodtrail.app/Contents/MacOS/bloodtrail --shot pictures/campaign.png Campaign Blood
+          open /Applications/Bloodtrail.app
+          sleep 10
+          screencapture -x pictures/desktop.png || true
+          pgrep -x bloodtrail
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures-${{ matrix.os }}
+          path: pictures

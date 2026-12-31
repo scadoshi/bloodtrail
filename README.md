@@ -4,7 +4,17 @@ A Path of Exile 2 companion for Mac and Windows. It reads the game's log to work
 
 ![Campaign screen](docs/campaign.png)
 
-This is a port of [P4wny PoE2 Companion](https://github.com/P4wnyhof/p4wny-poe2-companion), an Electron app by P4wnyhof. The features, the search text rules and most of the data come from there. I ported it with Claude to [Blood](https://github.com/anomalyco/blood), a faster, compiled language, and gave it a cleaner UI. The app comes out at about 5 MB.
+## Install
+
+**Windows 10 or 11:** download [Bloodtrail-Setup.exe](https://github.com/scadoshi/bloodtrail/releases/latest/download/Bloodtrail-Setup.exe) and open it. If Windows says it protected your PC, click More info, then Run anyway.
+
+**Mac, macOS 15 or later:** download [Bloodtrail.dmg](https://github.com/scadoshi/bloodtrail/releases/latest/download/Bloodtrail.dmg), open it and drag Bloodtrail onto Applications. The first time you open it, macOS will refuse. Go to System Settings, Privacy & Security, scroll down and click Open Anyway.
+
+The warnings are there because the downloads aren't signed with a developer certificate yet.
+
+## About it
+
+This is a port of [P4wny PoE2 Companion](https://github.com/P4wnyhof/p4wny-poe2-companion), an Electron app by P4wnyhof. The features, the search text rules and most of the data come from there. I ported it with Claude to [Blood](https://github.com/anomalyco/blood), a faster, compiled language, and gave it a cleaner UI. The downloads are under 10 MB.
 
 Each act is laid out as a route with everything worth getting in each zone, permanent buffs in gold. Skill points tick themselves off when the game's log mentions them. It doesn't mention boss kills or items, so you click those yourself.
 
@@ -18,9 +28,13 @@ The Character screen shows how a character has been played: hours, deaths, the z
 
 Appearance, at the bottom of the sidebar, has three themes (dark, light and blood), eight accent colors and a switch for the glass window.
 
+![Light and blood themes](docs/themes.png)
+
 The log also records your party's level-ups. Bloodtrail works out which character is yours, so a friend hitting 40 doesn't change your level.
 
-## Building it
+Ctrl+Shift+Space shows or hides the window.
+
+## Building it yourself
 
 Install Blood (I used 0.0.28; it changes quickly, so other versions may not build this), then:
 
@@ -29,9 +43,9 @@ Install Blood (I used 0.0.28; it changes quickly, so other versions may not buil
 open out/Bloodtrail.app
 ```
 
-On Windows, run `packaging/windows.ps1` instead. It needs LLVM and the Visual Studio Build Tools, and makes `out/Bloodtrail-Setup.exe`. The Windows version is new and has only been run on GitHub's build machines so far.
+`packaging/make-dmg.sh` makes the Mac download, which runs on Apple silicon and Intel.
 
-Ctrl+Shift+Space shows or hides the window.
+On Windows, run `packaging/windows.ps1` instead. It needs LLVM and the Visual Studio Build Tools, and makes `out/Bloodtrail-Setup.exe`. The Windows version is new and has only been run on GitHub's build machines so far.
 
 I left out the original's price check, compact overlay and wiki pictures.
 
