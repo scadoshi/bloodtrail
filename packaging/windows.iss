@@ -17,6 +17,7 @@ OutputBaseFilename=Bloodtrail-Setup
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
+SetupIconFile=icon\bloodtrail.ico
 UninstallDisplayIcon={app}\bloodtrail.exe
 CloseApplications=yes
 

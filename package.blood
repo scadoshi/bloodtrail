@@ -2,6 +2,7 @@ Package {
     name: "bloodtrail"
     version: "0.1.0"
     entry: "bloodtrail.main"
+    windows: Windows { icon: "packaging/icon/bloodtrail.ico", product: "Bloodtrail", description: "Bloodtrail" }
     deps: [
         Dep { name: "motion", source: .Blood },
         Dep { name: "ui", source: .Blood, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] },
