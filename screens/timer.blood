@@ -236,9 +236,9 @@ priv fn cell(mut v: ui.View<waystone.Msg>, key: str, text: str, w: f32, face: u8
     v.text_box(key, text, .Fixed { pt: w }, .Hug, st)
 }
 
-priv const SEG_W: f32 = 76.0
-priv const TOTAL_W: f32 = 76.0
-priv const DELTA_W: f32 = 58.0
+/// Wide enough for the longest time. Windows' number font is wider than the Mac's.
+priv fn time_w(mut v: ui.View<waystone.Msg>) -> f32 { std.num.max<f32>(76.0, v.measure_text("00:00:00.00", ui.Font.sized(13.0, ui.FACE_TABULAR_MONO)) + 4.0) }
+priv fn delta_w(mut v: ui.View<waystone.Msg>) -> f32 { std.num.max<f32>(58.0, v.measure_text("+0:00:00", ui.Font.sized(13.0, ui.FACE_TABULAR_MONO)) + 4.0) }
 
 priv fn split_row(tint: waystone.theme.Accent, s: State, mut v: ui.View<waystone.Msg>, act: u32) {
     let r = waystone.run_timer.row(s.book, act, s.now_ms)
@@ -248,17 +248,19 @@ priv fn split_row(tint: waystone.theme.Accent, s: State, mut v: ui.View<waystone
     let ink = if r.done || r.current { waystone.theme.ink() } else { waystone.theme.muted() }
     let name = v.style(waystone.theme.text(13.0, if r.current { ui.FACE_SEMIBOLD } else { ui.FACE_REGULAR }, ink))
     let tag = v.style(waystone.theme.text(11.0, ui.FACE_REGULAR, waystone.theme.muted()))
+    let time = time_w(mut v)
+    let gap = delta_w(mut v)
     v.row_ix(act.to_u64(), ui.Box { h: .Fixed { pt: 34.0 }, align: .Center, style: st }) { mut v =>
         v.row("name", ui.Box { gap: 6.0, align: .Baseline }) { mut v =>
             v.text("n", "Act $act", name)
             if r.fastest { v.text("f", "Fastest", tag) }
         }
         let seg = if r.segment is .Some(x) { waystone.run_timer.clock_cs(x) } else { "" }
-        cell(mut v, "seg", seg, SEG_W, mono, if r.segment.is_some() { ink } else { waystone.theme.muted() }, 13.0)
+        cell(mut v, "seg", seg, time, mono, if r.segment.is_some() { ink } else { waystone.theme.muted() }, 13.0)
         let total = if r.total is .Some(x) { waystone.run_timer.clock_cs(x) } else { "" }
-        cell(mut v, "total", total, TOTAL_W, mono, if r.total_is_pb { waystone.theme.muted() } else { ink }, 13.0)
+        cell(mut v, "total", total, time, mono, if r.total_is_pb { waystone.theme.muted() } else { ink }, 13.0)
         let d = if r.delta is .Some(x) { waystone.run_timer.signed(x) } else { "" }
-        cell(mut v, "delta", d, DELTA_W, mono, delta_ink(r.delta ?? 0), 13.0)
+        cell(mut v, "delta", d, gap, mono, delta_ink(r.delta ?? 0), 13.0)
     }
 }
 
@@ -266,14 +268,16 @@ priv fn splits_card(tint: waystone.theme.Accent, s: State, mut v: ui.View<waysto
     let card = v.style(waystone.theme.card())
     let bar = v.style(ui.Style { pad: ui.Insets.xy(16.0, 0.0) })
     let muted = waystone.theme.muted()
+    let time = time_w(mut v)
+    let gap = delta_w(mut v)
     v.col("splits", ui.Box { gap: 8.0 }) { mut v =>
         heading(mut v, "Splits")
         v.col("card", ui.Box { style: card }) { mut v =>
             v.row("cols", ui.Box { h: .Fixed { pt: 28.0 }, align: .Center, style: bar }) { mut v =>
                 v.space()
-                cell(mut v, "seg", "Act time", SEG_W, ui.FACE_REGULAR, muted, 11.0)
-                cell(mut v, "total", "Run time", TOTAL_W, ui.FACE_REGULAR, muted, 11.0)
-                cell(mut v, "delta", "Difference", DELTA_W, ui.FACE_REGULAR, muted, 11.0)
+                cell(mut v, "seg", "Act time", time, ui.FACE_REGULAR, muted, 11.0)
+                cell(mut v, "total", "Run time", time, ui.FACE_REGULAR, muted, 11.0)
+                cell(mut v, "delta", "Difference", gap, ui.FACE_REGULAR, muted, 11.0)
             }
             for act in 1..=waystone.run_timer.ACTS {
                 hairline(mut v, "h$act")

@@ -193,7 +193,7 @@ pub fn symbol(name: str) -> str {
         "chart.bar.fill" => "chart.bar"
         "stopwatch.fill" => "timer"
         "magnifyingglass.circle.fill" => "magnifyingglass"
-        "tag.fill" => "waveform.path.ecg"
+        "tag.fill" => "¢"
         "paintpalette.fill" => "paintpalette"
         "location.fill" => "paperplane.fill"
         "eye.fill" => "eye"
