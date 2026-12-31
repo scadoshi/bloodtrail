@@ -1,0 +1,59 @@
+/// The dock at the bottom right: the run's clock on the screens that don't show it.
+namespace bloodtrail.dock_tests
+
+fn bar() -> ui.Id { ui.key("all").child("timer dock").child("line").child("dock") }
+
+fn on(screen: bloodtrail.Screen) -> bloodtrail.State {
+    bloodtrail.State { screen, timer: bloodtrail.timer.demo(), prices: bloodtrail.prices.demo(), campaign: bloodtrail.campaign.demo() }
+}
+
+fn place(s: bloodtrail.State, id: ui.Id) -> Option<ui.Rect> {
+    let scene = ui.Scene.open<bloodtrail.Msg>(2048, 760.0, 900.0)
+    scene.prefer(.Instant)
+    let shell = ui.Window.headless(.Dark)
+    let _ = scene.step_with(s, mut shell, ui.OutlineText {}, bloodtrail.appearance_tests.show)
+    scene.rect_of(id)
+}
+
+test "pausing, resuming and splitting from another screen" {
+    let s = on(.Campaign)
+    let scene = ui.Scene.open<bloodtrail.Msg>(2048, 760.0, 900.0)
+    scene.prefer(.Instant)
+    let shell = ui.Window.headless(.Dark)
+    assert bloodtrail.appearance_tests.click(mut scene, mut s, mut shell, bar().child("go"))
+    assert !bloodtrail.timer.running(s.timer) && bloodtrail.timer.active(s.timer)
+    assert bloodtrail.appearance_tests.click(mut scene, mut s, mut shell, bar().child("go"))
+    assert bloodtrail.timer.running(s.timer) && s.screen == .Campaign
+    let before = bloodtrail.run_timer.row(s.timer.book, 3, s.timer.now_ms).done
+    assert bloodtrail.appearance_tests.click(mut scene, mut s, mut shell, bar().child("split"))
+    assert !before && bloodtrail.run_timer.row(s.timer.book, 3, s.timer.now_ms).done
+}
+
+test "the clock opens the Timer screen, where there's no dock" {
+    let s = on(.Prices)
+    let scene = ui.Scene.open<bloodtrail.Msg>(2048, 760.0, 900.0)
+    scene.prefer(.Instant)
+    let shell = ui.Window.headless(.Dark)
+    assert bloodtrail.appearance_tests.click(mut scene, mut s, mut shell, bar().child("open"))
+    assert s.screen == .Timer
+    assert place(s, bar()) is .None
+}
+
+test "no run, no dock" {
+    assert place(bloodtrail.State {}, bar()) is .None
+    let s = on(.Campaign)
+    bloodtrail.timer.finish(mut s.timer, s.timer.now_ms)
+    assert place(s, bar()) is .None
+}
+
+test "the dock's layer lets clicks through to the window under it" {
+    let s = on(.Prices)
+    let scene = ui.Scene.open<bloodtrail.Msg>(2048, 760.0, 900.0)
+    scene.prefer(.Instant)
+    let shell = ui.Window.headless(.Dark)
+    // The layer covers the whole window; only the bar itself takes clicks.
+    assert bloodtrail.appearance_tests.click(mut scene, mut s, mut shell, ui.key("all").child("root").child("side").child("ontop"))
+    assert s.on_top
+    assert bloodtrail.appearance_tests.click(mut scene, mut s, mut shell, ui.key("all").child("root").child("side").child("nav").child("rows").child("Character"))
+    assert s.screen == .Character
+}

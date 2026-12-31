@@ -34,7 +34,7 @@ pub fn draw(tint: bloodtrail.theme.Tint, s: State, mut v: ui.View<bloodtrail.Msg
     v.key(.Escape, ui.Mods {}, say(.Close))
     v.stack("prices", ui.Box { h: .Fill }) { mut v =>
         let alone = s.detail.is_some() && !tall
-        let margins = v.style(ui.Style { pad: ui.Insets { left: 0.0, top: if alone { 0.0 } else { bloodtrail.theme.PAGE_GAP }, right: 0.0, bottom: if alone { 0.0 } else { bloodtrail.theme.PAGE_END } } })
+        let margins = v.style(ui.Style { pad: ui.Insets { left: 0.0, top: if alone { 0.0 } else { bloodtrail.theme.PAGE_GAP }, right: 0.0, bottom: if alone { 0.0 } else { bloodtrail.theme.PAGE_END + tint.room } } })
         v.col("body", ui.Box { h: .Fill, gap: 12.0, style: margins }) { mut v =>
             if s.detail is .Some(d) && !tall {
                 bloodtrail.theme.page(tint, mut v, "only", 0.0) { mut v => detail_card(tint, s, d, w, mut v) }

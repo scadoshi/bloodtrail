@@ -31,10 +31,10 @@ pub fn look_named(name: str) -> Look {
     .Dark
 }
 
-/// What a screen is drawn in: its theme, the accent on it, whether the window is glass, and how
-/// far down the page is scrolled, up to `FADE_IN`.
+/// What a screen is drawn in: its theme, the accent on it, whether the window is glass, how far
+/// down the page is scrolled, up to `FADE_IN`, and the extra room a page leaves for the dock.
 @derive(Copy, Eq, Show)
-pub struct Tint { look: Look = .Dark, accent: Accent = .Blue, glass: bool = false, scrolled: f32 = 0.0 }
+pub struct Tint { look: Look = .Dark, accent: Accent = .Blue, glass: bool = false, scrolled: f32 = 0.0, room: f32 = 0.0 }
 
 pub fn window_bg(l: Look) -> ui.Color {
     match l {
@@ -241,7 +241,7 @@ fn cover(t: Tint, x: f32) -> f32 {
 /// fade out before they reach what's above. The strip grows in as the page moves, so nothing is
 /// faded at rest. (Blood's own `scroll_fade_top` does nothing on Mac or Windows yet.)
 pub fn page<Msg>(t: Tint, mut v: ui.View<Msg>, key: str, spacing: f32, body: |mut ui.View<Msg>| -> ()) {
-    let st = v.style(ui.Style { pad: ui.Insets { left: 0.0, top: PAGE_GAP, right: 0.0, bottom: PAGE_END } })
+    let st = v.style(ui.Style { pad: ui.Insets { left: 0.0, top: PAGE_GAP, right: 0.0, bottom: PAGE_END + t.room } })
     let bg = pane_bg(t)
     let on = std.num.clamp<f32>(v.spring("fade $key", std.num.min<f32>(t.scrolled / FADE_IN, 1.0), motion.SNAP), 0.0, 1.0)
     v.stack("$key page", ui.Box { h: .Fill }) { mut v =>
@@ -274,6 +274,32 @@ pub fn menu_panel(t: Tint) -> ui.Style {
         fade_enter: true, fade_exit: true, enter_dy: -6.0, transition: .Curve(motion.SNAP.enter)
         border_w: 1.0, border: .Some(edge(t, 0.14)), glass: .Surface, glass_rim: .Some(lit_edge())
         shadow_blur: 24.0, shadow_dy: 8.0, shadow_alpha: if t.look == .Light { 0.18 } else { 0.45 }
+    }
+}
+
+/// How much further a page ends above the window's edge while the dock is up, so its last row can
+/// be scrolled clear of it.
+pub const DOCK_ROOM: f32 = 40.0
+/// From the window's edge to the dock: in line with the cards at the side, a little less below.
+priv const DOCK_SIDE: f32 = 27.0
+priv const DOCK_BELOW: f32 = 22.0
+
+/// A small bar at the bottom right for something that's still going but can't be seen from the open
+/// screen. Goes over the page. Its contents are 24 points tall, and its corners follow theirs.
+pub fn dock<Msg>(t: Tint, mut v: ui.View<Msg>, key: str, body: |mut ui.View<Msg>| -> ()) {
+    let menu = menu_panel(t)
+    // White on white cards needs a line around it; the lit edge alone doesn't show there.
+    let light = t.look == .Light
+    let panel = v.style(ui.Style {
+        radius: 18.0, corners: .Rounded, pad: ui.Insets.all(6.0), enter_dy: 8.0, blocks_input: true
+        border: if light { .Some(lift(t, 0.26)) } else { menu.border }, glass_rim: if light { .None } else { menu.glass_rim }, ..menu
+    })
+    v.col(key, ui.Box { h: .Fill, pad: ui.Insets { left: 0.0, top: 0.0, right: DOCK_SIDE, bottom: DOCK_BELOW } }) { mut v =>
+        v.space()
+        v.row("line", ui.Box {}) { mut v =>
+            v.space()
+            v.row("dock", ui.Box { w: .Hug, h: .Fixed { pt: 36.0 }, gap: 6.0, align: .Center, style: panel }) { mut v => body(mut v) }
+        }
     }
 }
 

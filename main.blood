@@ -161,6 +161,9 @@ fn xp_note(s: State) -> str {
 /// Whether the window is glass right now.
 pub fn see_through(s: State) -> bool { !s.no_glass && s.glass && !s.less_glass }
 
+/// Whether the run's clock is in the dock: while there's a run, on every screen but its own.
+pub fn timer_docked(s: State) -> bool { s.screen != .Timer && bloodtrail.timer.active(s.timer) }
+
 /// The theme and accent to draw in right now.
 pub fn tint(s: State) -> theme.Tint {
     theme.Tint { look: s.look, accent: match s.look { .Dark => s.accent, .Light => s.light_accent, .Blood => s.blood_accent }, glass: see_through(s), scrolled: s.scrolled }
@@ -268,6 +271,8 @@ priv fn looks(t: theme.Tint, mut v: ui.View<Msg>) {
 
 pub fn draw(_w: Win, s: State, mut v: ui.View<Msg>) {
     let t = tint(s)
+    let docked = timer_docked(s)
+    t.room = std.num.max<f32>(v.spring("dock room", if docked { theme.DOCK_ROOM } else { 0.0 }, motion.SNAP), 0.0)
     let root = v.style(ui.Style { bg: .Some(theme.sheet_bg(t.look, see_through(s))) })
     let side = v.style(ui.Style { pad: ui.Insets { left: 10.0, top: 52.0, right: 10.0, bottom: 10.0 } })
     let page = v.style(ui.Style { pad: ui.Insets { left: 21.0, top: 13.0, right: 21.0, bottom: 0.0 }, ..theme.pane(t, see_through(s)) })
@@ -356,6 +361,7 @@ pub fn draw(_w: Win, s: State, mut v: ui.View<Msg>) {
         }
     }
     }
+    if docked { bloodtrail.timer.dock(t, s.timer, mut v) }
     if s.styling { styling(mut v, s) }
     }
 }
@@ -512,6 +518,7 @@ fn live(net: bloodtrail.ninja_fetch.Net, trial: Option<Trial>) needs { std.sys.C
     let last = saved_parts(s)
     let tail = bloodtrail.log.Tail { path: if s.log_at.is_empty() { log.clone() } else { s.log_at.clone() } }
     let looks: u64 = 0
+    let second: u64 = 0
     let hooked: Option<Win> = .None
     let glassy: Option<(Win, bool)> = .None
     bloodtrail.timer.tick(mut s.timer, wall_ms())
@@ -569,7 +576,12 @@ fn live(net: bloodtrail.ninja_fetch.Net, trial: Option<Trial>) needs { std.sys.C
         }
         // Redraw the clock only while someone can see it; the game needs the GPU more.
         let moving = s.visible && s.screen == .Timer && bloodtrail.timer.running(s.timer)
-        r.set_idle_wait_ms(if moving { 33 } else { 250 })
+        // The dock shows whole seconds, so it's drawn once for each.
+        let ticking = s.visible && timer_docked(s) && bloodtrail.timer.running(s.timer)
+        let ms = bloodtrail.timer.elapsed(s.timer)
+        if ticking && ms / 1000 != second { r.invalidate(win) }
+        second = ms / 1000
+        r.set_idle_wait_ms(if moving { 33 } else if ticking { std.num.min(250, 1001 - ms % 1000) } else { 250 })
         if moving { r.invalidate(win) }
         if trial is .Some(t) {
             if wall_ms() < end_ms { continue }
@@ -580,14 +592,14 @@ fn live(net: bloodtrail.ninja_fetch.Net, trial: Option<Trial>) needs { std.sys.C
     save_changed(s, dir, mut last)
 }
 
-/// How far down the page is scrolled, up to `theme.FADE_IN`. Views can't ask, so this looks at what scrolls near the bottom
-/// of the window, where there's only ever the page.
+/// How far down the page is scrolled, up to `theme.FADE_IN`. Views can't ask, so this looks at what scrolls near the
+/// pane's bottom left, where there's only ever the page. The dock is at the right.
 fn scrolled(mut r: ui.app.Runner<Win, Msg>, win: Win) -> f32 needs { ui.WindowHost } {
     let size = r.window(win) ?? ui.WindowInfo {}
     let .Some(at) = r.find_slot(win) else { return 0.0 }
     let slot = r.take_slot(at)
     if move slot is .Some(w) {
-        let y = if w.session.scene.scroll_range(size.w - 60.0, size.h - 40.0) is .Some(page) { w.session.scene.scroll_of(ui.Id { bits: page.key }) } else { 0.0 }
+        let y = if w.session.scene.scroll_range(SIDEBAR_W + 40.0, size.h - 40.0) is .Some(page) { w.session.scene.scroll_of(ui.Id { bits: page.key }) } else { 0.0 }
         r.restore_slot(at, move w)
         return std.num.clamp<f32>(y, 0.0, theme.FADE_IN)
     }

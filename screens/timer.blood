@@ -48,6 +48,12 @@ pub fn tick(mut s: State, now_ms: u64) { s.now_ms = now_ms }
 /// True while the clock is moving, so the caller knows to keep drawing.
 pub fn running(s: State) -> bool { bloodtrail.run_timer.running(s.book) }
 
+/// True from Start until the run is finished or reset, paused or not.
+pub fn active(s: State) -> bool { bloodtrail.run_timer.active(s.book) }
+
+/// Milliseconds on the clock.
+pub fn elapsed(s: State) -> u64 { if s.book.run is .Some(r) { r.elapsed(s.now_ms) } else { 0 } }
+
 /// Start, pause or resume.
 pub fn toggle_pause(mut s: State, now_ms: u64) {
     s.now_ms = now_ms
@@ -214,6 +220,26 @@ priv fn clock_card(tint: bloodtrail.theme.Tint, s: State, mut v: ui.View<bloodtr
             v.space()
             push(tint, mut v, "reset", "Reset", .Plain, has_run, .AskReset)
         }
+    }
+}
+
+/// The run in the dock, for the other screens. Finish and Reset stay on this one, since a stray
+/// click on either could spoil a run.
+pub fn dock(tint: bloodtrail.theme.Tint, s: State, mut v: ui.View<bloodtrail.Msg>) {
+    let live = running(s)
+    let ink = if live { bloodtrail.theme.ink(tint) } else { bloodtrail.theme.muted(tint) }
+    bloodtrail.theme.dock(tint, mut v, "timer dock") { mut v =>
+        let st = v.style(ui.Style {
+            bg: .Some(ui.Color.clear()), hover_bg: .Some(bloodtrail.theme.fill_strong(tint)), radius: 12.0, corners: .Capsule, pad: ui.Insets.xy(8.0, 0.0)
+        })
+        v.row("open", ui.Box { w: .Hug, h: .Fixed { pt: 24.0 }, gap: 6.0, align: .Center, style: st }) { mut v =>
+            v.system_symbol("i", bloodtrail.theme.symbol("stopwatch.fill"), 16.0, 11.0, ui.FACE_MEDIUM, .Color { color: if live { bloodtrail.theme.accent_ink(tint) } else { ink } })
+            v.text("t", bloodtrail.run_timer.clock(elapsed(s)), v.style(bloodtrail.theme.text(13.0, ui.FACE_TABULAR_MONO, ink)))
+        }
+        v.on_click(.Go { screen: .Timer })
+        v.describe_click_label("Open Timer")
+        push(tint, mut v, "go", if live { "Pause" } else { "Resume" }, if live { .Plain } else { .Primary }, true, .Toggle)
+        push(tint, mut v, "split", "Split", .Plain, true, .Split)
     }
 }
 
