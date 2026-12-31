@@ -21,7 +21,7 @@ pub enum Msg {
     ToggleStyling
     PickAccent { accent: bloodtrail.theme.Accent }
     PickLook { look: bloodtrail.theme.Look }
-    SetOpacity { to: f32 }
+    ToggleGlass
     Update { msg: bloodtrail.update.Msg }
     Timer { msg: bloodtrail.timer.Msg }
     Search { msg: bloodtrail.search.Msg }
@@ -43,8 +43,9 @@ pub struct State {
     pub accent: bloodtrail.theme.Accent = .Blue
     pub light_accent: bloodtrail.theme.Accent = .Blue
     pub blood_accent: bloodtrail.theme.Accent = .Red
-    /// How solid the window is, from `theme.FAINTEST` to 1. Below 1 the desktop or game shows through.
-    pub opacity: f32 = bloodtrail.theme.first_opacity()
+    /// The desktop or game shows through the window. Only on a Mac: Windows' own glass turns solid
+    /// whenever the game has the keyboard.
+    pub glass: bool = true
     /// The Appearance popover is open.
     pub styling: bool = false
     /// Set by `Poll`; the main loop reads the log, since callbacks can't do IO.
@@ -72,7 +73,7 @@ pub struct State {
 fn demo(screen: Screen) -> State {
     State {
         screen
-        opacity: 1.0
+        glass: false
         campaign: bloodtrail.campaign.demo()
         character: bloodtrail.character.demo()
         experience: bloodtrail.experience.demo()
@@ -158,10 +159,8 @@ fn xp_note(s: State) -> str {
     if bloodtrail.experience.pill(s.experience) is .Some(p) { "${p.percent}%" } else { "" }
 }
 
-/// How solid the window is right now.
-pub fn opacity(s: State) -> f32 { if s.less_glass { 1.0 } else { s.opacity } }
-/// Whether anything shows through the window right now.
-pub fn see_through(s: State) -> bool { opacity(s) < 1.0 }
+/// Whether the window is glass right now.
+pub fn see_through(s: State) -> bool { s.glass && !s.less_glass && !bloodtrail.places.on_windows() }
 
 /// Whether the run's clock is in the dock: while there's a run, on every screen but its own.
 pub fn timer_docked(s: State) -> bool { s.screen != .Timer && bloodtrail.timer.active(s.timer) }
@@ -175,7 +174,7 @@ priv const SWATCH: f32 = 22.0
 /// The width of a row of swatches, which sets the popover's.
 priv const DOTS_W: f32 = 232.0
 
-/// The popover over the sidebar's foot: theme, accent colors and opacity.
+/// The popover over the sidebar's foot: theme, accent colors and glass.
 priv fn styling(mut v: ui.View<Msg>, s: State) {
     let t = tint(s)
     let now = t.accent
@@ -225,54 +224,27 @@ priv fn styling(mut v: ui.View<Msg>, s: State) {
                         v.describe_click_label(a.title())
                     } }
                 }
-                v.row("opacity head", ui.Box { gap: 12.0, align: .Center }) { mut v =>
-                    v.text("t", "Opacity", head)
-                    v.space()
-                    v.text("n", "${percent(opacity(s))}%", small)
+                if !bloodtrail.places.on_windows() {
+                    v.row("glass", ui.Box { gap: 12.0, align: .Center }) { mut v =>
+                        v.text("t", "Glass window", body)
+                        v.space()
+                        let on = see_through(s)
+                        let track = v.style(ui.Style { bg: .Some(if on { theme.accent(t) } else { theme.lift(t, 0.30) }), radius: 9.0, pad: ui.Insets.all(2.0), animate: true })
+                        let knob = v.style(ui.Style { bg: .Some(ui.Color.srgb(255, 255, 255, 1.0)), radius: 7.0 })
+                        v.row("switch", ui.Box { w: .Fixed { pt: 32.0 }, h: .Fixed { pt: 18.0 }, style: track }) { mut v =>
+                            let rest: f32 = if on { 14.0 } else { 0.0 }
+                            let (a, b) = theme.flow(mut v, "knob", rest, rest + 14.0)
+                            let lo = std.num.max<f32>(a, 0.0)
+                            v.spacer("before", .Fixed { pt: lo }, .Fill)
+                            v.rect("knob", ui.Box { w: .Fixed { pt: std.num.min<f32>(b, 28.0) - lo }, h: .Fixed { pt: 14.0 }, style: knob })
+                        }
+                    }
+                    v.on_click(.ToggleGlass)
+                    v.describe_switch(see_through(s))
+                    if s.less_glass { v.text("why", "Off because Reduce transparency is on in macOS.", small) }
                 }
-                if !s.less_glass { slider(t, s.opacity, mut v) }
-                if s.less_glass { v.text("why", "Solid because Reduce transparency is on in macOS.", small) }
             }
         }
-    }
-}
-
-priv fn percent(x: f32) -> u64 { std.f32.round(x * 100.0).to_u64() }
-
-priv const KNOB: f32 = 16.0
-
-/// The opacity slider. It drags, and the arrow keys move it.
-priv fn slider(t: theme.Tint, at: f32, mut v: ui.View<Msg>) {
-    let part = (at - theme.FAINTEST) / (1.0 - theme.FAINTEST)
-    let x = (DOTS_W - KNOB) * part
-    let line = v.style(ui.Style { bg: .Some(theme.lift(t, 0.30)), radius: 2.0 })
-    let done = v.style(ui.Style { bg: .Some(theme.accent(t)), radius: 2.0 })
-    let knob = v.style(ui.Style { bg: .Some(ui.Color.srgb(255, 255, 255, 1.0)), radius: KNOB * 0.5, shadow_blur: 3.0, shadow_dy: 1.0, shadow_alpha: 0.30 })
-    let clear = v.style(ui.Style { bg: .Some(ui.Color.clear()), hover_bg: .Some(ui.Color.clear()), pressed_bg: .Some(ui.Color.clear()) })
-    v.stack("opacity", ui.Box { w: .Fixed { pt: DOTS_W }, h: .Fixed { pt: 20.0 } }) { mut v =>
-        v.row("line", ui.Box { h: .Fill, align: .Center }) { mut v =>
-            v.decorative()
-            v.rect("done", ui.Box { w: .Fixed { pt: x + KNOB * 0.5 }, h: .Fixed { pt: 4.0 }, style: done })
-            v.rect("rest", ui.Box { h: .Fixed { pt: 4.0 }, style: line })
-        }
-        v.row("place", ui.Box { h: .Fill, align: .Center }) { mut v =>
-            v.decorative()
-            v.spacer("before", .Fixed { pt: x }, .Fill)
-            v.rect("knob", ui.Box { w: .Fixed { pt: KNOB }, h: .Fixed { pt: KNOB }, style: knob })
-        }
-        v.button_box("grab", "", .Fill, .Fill, clear, .SetOpacity { to: at })
-        v.describe_label("Opacity")
-        v.describe_range(at * 100.0, theme.FAINTEST * 100.0, 100.0, true, true)
-        v.on_drag { ev =>
-            if ev.kind is .Cancel { return .None }
-            let to = std.num.clamp<f32>((ev.x - ev.rect.x - KNOB * 0.5) / (ev.rect.w - KNOB), 0.0, 1.0)
-            // Whole percents.
-            .Some(.SetOpacity { to: std.f32.round((theme.FAINTEST + to * (1.0 - theme.FAINTEST)) * 100.0) / 100.0 })
-        }
-        v.on_key(.Left, ui.Mods {}, .SetOpacity { to: at - 0.05 })
-        v.on_key(.Down, ui.Mods {}, .SetOpacity { to: at - 0.05 })
-        v.on_key(.Right, ui.Mods {}, .SetOpacity { to: at + 0.05 })
-        v.on_key(.Up, ui.Mods {}, .SetOpacity { to: at + 0.05 })
     }
 }
 
@@ -302,7 +274,7 @@ pub fn draw(_w: Win, s: State, mut v: ui.View<Msg>) {
     let t = tint(s)
     let docked = timer_docked(s)
     t.room = std.num.max<f32>(v.spring("dock room", if docked { theme.DOCK_ROOM } else { 0.0 }, motion.SNAP), 0.0)
-    let root = v.style(ui.Style { bg: .Some(theme.sheet_bg(t.look, opacity(s))) })
+    let root = v.style(ui.Style { bg: .Some(theme.sheet_bg(t.look, see_through(s))) })
     let side = v.style(ui.Style { pad: ui.Insets { left: 10.0, top: 52.0, right: 10.0, bottom: 10.0 } })
     let page = v.style(ui.Style { pad: ui.Insets { left: 21.0, top: 13.0, right: 21.0, bottom: 0.0 }, ..theme.pane(t, see_through(s)) })
     let frame = v.style(ui.Style { pad: ui.Insets { left: 0.0, top: MARGIN, right: MARGIN, bottom: MARGIN } })
@@ -416,7 +388,7 @@ pub fn update(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
         .ToggleStyling => s.styling = !s.styling
         .PickAccent { accent } => match s.look { .Dark => s.accent = accent, .Light => s.light_accent = accent, .Blood => s.blood_accent = accent }
         .PickLook { look } => s.look = look
-        .SetOpacity { to } => s.opacity = std.num.clamp<f32>(to, theme.FAINTEST, 1.0)
+        .ToggleGlass => s.glass = !s.glass
         .Update { msg } => bloodtrail.update.update(mut s.update, move msg)
         .Character { msg } => bloodtrail.character.update(mut s.character, move msg)
         .Experience { msg } => bloodtrail.experience.update(mut s.experience, move msg, mut cmds)
@@ -447,7 +419,7 @@ pub fn shell(s: State, mut sh: ui.app.Shell<Win, Msg>) {
 
 /// What Bloodtrail itself remembers between launches.
 @derive(std.Json)
-struct Saved { who: bloodtrail.who.Roster, seen: str, on_top: bool = false, accent: str = "Blue", look: str = "Dark", light_accent: str = "Blue", blood_accent: str = "Red", glass: bool = true, opacity: f32 = 0.0, tried: str = "", log_at: str = "" }
+struct Saved { who: bloodtrail.who.Roster, seen: str, on_top: bool = false, accent: str = "Blue", look: str = "Dark", light_accent: str = "Blue", blood_accent: str = "Red", glass: bool = true, tried: str = "", log_at: str = "" }
 
 /// Hands one log event to every screen. Party members' level-ups stop here.
 pub fn deliver(mut s: State, e: bloodtrail.log.Event, catchup: bool) needs { std.sys.Clock } {
@@ -495,7 +467,7 @@ fn saved_parts(s: State) -> Vec<(str, str)> {
         ("journal.json", bloodtrail.journal.to_json(s.character.journal)),
         ("prices.json", bloodtrail.prices.to_json(s.prices)),
         ("timer.json", bloodtrail.timer.to_json(s.timer)),
-        ("app.json", std.json.encode(Saved { who: s.who.clone(), seen: s.seen.clone(), on_top: s.on_top, accent: s.accent.title(), look: s.look.title(), light_accent: s.light_accent.title(), blood_accent: s.blood_accent.title(), glass: s.opacity < 1.0, opacity: s.opacity, tried: s.update.tried.clone(), log_at: s.log_at.clone() })),
+        ("app.json", std.json.encode(Saved { who: s.who.clone(), seen: s.seen.clone(), on_top: s.on_top, accent: s.accent.title(), look: s.look.title(), light_accent: s.light_accent.title(), blood_accent: s.blood_accent.title(), glass: s.glass, tried: s.update.tried.clone(), log_at: s.log_at.clone() })),
     ]
 }
 
@@ -514,8 +486,7 @@ fn restore_all(mut s: State, dir: str) needs { std.sys.Fs } {
     s.look = theme.look_named(app.look)
     s.light_accent = theme.accent_named(app.light_accent)
     s.blood_accent = theme.accent_named(app.blood_accent)
-    // Up to 0.1.2 this was a switch.
-    s.opacity = if app.opacity > 0.0 { std.num.clamp<f32>(app.opacity, theme.FAINTEST, 1.0) } else if app.glass { theme.first_opacity() } else { 1.0 }
+    s.glass = app.glass
     s.log_at = app.log_at.clone()
     s.update.tried = app.tried.clone()
 }
@@ -541,7 +512,7 @@ fn wall_ms() -> u64 needs { std.sys.Clock } { (std.sys.Clock.wall().ns / 1_000_0
 /// A run without a window, for checking the whole loop: how long, where to save, which log.
 struct Trial { ms: u64, dir: str, log: str, shot: str }
 
-fn live(net: bloodtrail.ninja_fetch.Net, news: bloodtrail.update.Net, trial: Option<Trial>, pretend: str) needs { Backing, std.sys.Clock, desktop.Host, std.sys.Env, std.sys.Fs, std.sys.Process, ui.WindowHost } {
+fn live(net: bloodtrail.ninja_fetch.Net, news: bloodtrail.update.Net, trial: Option<Trial>, pretend: str) needs { std.sys.Clock, desktop.Host, std.sys.Env, std.sys.Fs, std.sys.Process, ui.WindowHost } {
     let r = if trial.is_some() { ui.app.Runner.open_headless<Win, Msg>() } else { ui.app.Runner.open<Win, Msg>() }
     defer r.close()
     let s = State {}
@@ -576,14 +547,11 @@ fn live(net: bloodtrail.ninja_fetch.Net, news: bloodtrail.update.Net, trial: Opt
         }
         let look = (win, see_through(s))
         if glassy != .Some(look) && r.is_open(win) {
-            // Windows' own glass turns solid whenever the game has the keyboard, so it isn't used.
             if !bloodtrail.places.on_windows() {
                 let _ = r.with_window(win) { mut w => let _ = w.set_glass(theme.window_look(look.1, win == .Float)) }
             }
             glassy = .Some(look)
         }
-        // The UI library puts the backing back at times, so this is checked every time around.
-        if look.1 && bloodtrail.places.on_windows() { let _ = Backing.clear() }
         // An open sheet or menu covers the page, so it can't be read, and it can't scroll either.
         let prices_menu = match s.prices.menu { .None => false, _ => true }
         if !s.styling && !s.campaign.menu_open && !prices_menu {
@@ -676,9 +644,6 @@ fn wants(setting: str) -> bool needs { std.sys.Process } {
     out.stdout.starts_with("1")
 }
 
-/// Windows' backing behind a window; see native/see_through.c. Does nothing on a Mac.
-extern service Backing { fn clear() -> u64 = "bloodtrail_clear_backing" }
-
 const HOTKEY_TOGGLE: u32 = 1
 
 fn hotkeys(mut w: ui.Window) needs { ui.WindowHost } {
@@ -752,7 +717,7 @@ priv fn screen_named(name: str) -> Screen {
 /// `bloodtrail` opens the app; `bloodtrail --shot OUT.png [Screen] [Theme] [Appearance]` renders one
 /// screen offscreen, with the Appearance popover open if asked.
 pub fn main() -> u8 {
-    provide { std.sys.Host, ui.WindowHost, Backing } {
+    provide { std.sys.Host, ui.WindowHost } {
         let args = std.os.args()
         if args.len() >= 2 && args[0] == "--shot" {
             let r = ui.app.Runner.open_headless<Win, Msg>()

@@ -5,7 +5,7 @@
 namespace bloodtrail.update
 
 /// This build's version. A test keeps it the same as the ones in `package.blood` and `packaging`.
-pub const VERSION: str = "0.2.0"
+pub const VERSION: str = "0.2.1"
 pub const PAGE: str = "https://github.com/scadoshi/bloodtrail/releases/latest"
 priv const LATEST: str = "https://api.github.com/repos/scadoshi/bloodtrail/releases/latest"
 /// Installers come from here and nowhere else.

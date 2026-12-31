@@ -19,7 +19,7 @@ fn click(mut scene: ui.Scene<bloodtrail.Msg>, mut s: bloodtrail.State, mut shell
     true
 }
 
-test "picking an accent and setting the opacity" {
+test "picking an accent and turning glass off" {
     let s = bloodtrail.State {}
     let scene = ui.Scene.open<bloodtrail.Msg>(1024, 760.0, 900.0)
     scene.prefer(.Instant)
@@ -30,14 +30,13 @@ test "picking an accent and setting the opacity" {
     let panel = all.child("styling").child("place").child("panel")
     assert click(mut scene, mut s, mut shell, panel.child("colors").child("dots").child("Purple"))
     assert s.accent == .Purple && s.styling
-    // A click in the middle of the slider goes there.
-    assert click(mut scene, mut s, mut shell, panel.child("opacity").child("grab"))
-    assert s.opacity == 0.7 && s.styling && bloodtrail.see_through(s)
-    let c = ui.Cmds.new<bloodtrail.Msg>()
-    bloodtrail.update(mut s, .SetOpacity { to: 0.0 }, mut c)
-    assert s.opacity == bloodtrail.theme.FAINTEST
-    bloodtrail.update(mut s, .SetOpacity { to: 1.0 }, mut c)
-    assert !bloodtrail.see_through(s)
+    // Windows has no glass, so no switch for it.
+    if bloodtrail.places.on_windows() {
+        assert !click(mut scene, mut s, mut shell, panel.child("glass")) && !bloodtrail.see_through(s)
+    } else {
+        assert click(mut scene, mut s, mut shell, panel.child("glass"))
+        assert !s.glass && s.styling
+    }
     scene.input_with(mut s, .Down { x: 600.0, y: 300.0 }, show, react)
     scene.input_with(mut s, .Up { x: 600.0, y: 300.0 }, show, react)
     assert !s.styling && s.screen == .Campaign

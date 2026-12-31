@@ -2,7 +2,7 @@
 [Setup]
 AppId={{7B0C3C52-5E0B-4B53-9C0E-6E3B7A1D4F20}
 AppName=Bloodtrail
-AppVersion=0.2.0
+AppVersion=0.2.1
 AppPublisher=scadoshi
 AppPublisherURL=https://github.com/scadoshi/bloodtrail
 DefaultDirName={localappdata}\Programs\Bloodtrail

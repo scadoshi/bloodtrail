@@ -30,7 +30,7 @@ The Character screen shows how a character has been played: hours, deaths, the z
 
 ![Character screen](docs/character.png)
 
-Appearance, at the bottom of the sidebar, has three themes (dark, light and blood), eight accent colors and an opacity slider, so you can see the game through the window. On a Mac what's behind it is blurred like glass. On Windows it isn't.
+Appearance, at the bottom of the sidebar, has three themes (dark, light and blood), eight accent colors and, on a Mac, a switch for the glass window.
 
 ![Light and blood themes](docs/themes.png)
 
