@@ -120,37 +120,57 @@ pub fn restore(mut s: State, json: str) {
 
 priv const PAGE_MAX: f32 = 760.0
 priv const CHROME_W: f32 = 232.0
+priv const EASE: motion.Token = motion.Token { enter: motion.Spring { duration: 0.28, bounce: 0.0 }, exit: motion.Spring { duration: 0.28, bounce: 0.0 } }
 
 @derive(Copy, Eq)
 priv enum Push { Primary, Plain, Danger }
 
 priv fn send(msg: Msg) -> bloodtrail.Msg { .Timer { msg: msg.clone() } }
 
+/// A button that eases into whatever it says next: its width springs to the new label, the old label
+/// fades out as the new one fades in, and its color and strength follow.
 priv fn push(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, key: str, label: str, kind: Push, on: bool, msg: Msg) {
-    let white = ui.Color.srgb(255, 255, 255, 1.0)
-    let accent = bloodtrail.theme.accent(tint)
-    let bg = if kind == .Primary { accent } else { bloodtrail.theme.fill(tint) }
-    let over = if kind == .Primary { bloodtrail.theme.accent_hover(tint) } else { bloodtrail.theme.fill_strong(tint) }
+    let font = ui.Font.aligned(12.0, ui.FACE_MEDIUM, .Center)
+    let label_w = v.measure_text(label, font)
     let ink = match kind {
-        .Primary => white
+        .Primary => ui.Color.srgb(255, 255, 255, 1.0)
         .Plain => bloodtrail.theme.ink(tint)
         .Danger => bloodtrail.theme.red(tint)
     }
-    let base = ui.Style {
-        font: ui.Font.aligned(12.0, ui.FACE_MEDIUM, .Center), color: .Some(ink), bg: .Some(bg)
-        radius: 14.0, corners: .Capsule, pad: ui.Insets.xy(10.0, 0.0)
-    }
-    if !on {
-        let st = v.style(ui.Style { opacity: 0.4, ..base })
-        v.row(key, ui.Box { w: .Hug, h: .Fixed { pt: 24.0 }, align: .Center, style: st }) { mut v =>
-            v.describe(ui.DISABLED, "")
-            v.text("t", label, v.style(ui.Style { font: base.font, color: base.color }))
+    v.row(key, ui.Box { w: .Hug }) { mut v =>
+        let wide = v.spring("wide", label_w + 20.0, motion.SNAP)
+        let lit = std.num.clamp<f32>(v.spring("lit", if kind == .Primary { 1.0 } else { 0.0 }, EASE), 0.0, 1.0)
+        let strong = std.num.clamp<f32>(v.spring("strong", if on { 1.0 } else { 0.4 }, EASE), 0.0, 1.0)
+        let shape = ui.Style { radius: 12.0, corners: .Capsule }
+        let whole = v.style(ui.Style { opacity: strong, focus_for: v.scope_id().child("hit"), ..shape })
+        v.stack("button", ui.Box { w: .Fixed { pt: wide }, h: .Fixed { pt: 24.0 }, style: whole }) { mut v =>
+            let plain = bloodtrail.theme.fill(tint)
+            let accent = bloodtrail.theme.accent(tint)
+            v.rect("plain", ui.Box { h: .Fill, style: v.style(ui.Style { bg: .Some(plain), opacity: 1.0 - lit, ..shape }) })
+            v.rect("accent", ui.Box { h: .Fill, style: v.style(ui.Style { bg: .Some(accent), opacity: lit, ..shape }) })
+            let words = v.style(crossfade(ui.Style { font, color: .Some(ink) }))
+            v.row("label", ui.Box { h: .Fill, align: .Center }) { mut v =>
+                v.decorative()
+                v.spacer("before", .Fixed { pt: std.num.max<f32>((wide - label_w) * 0.5, 0.0) }, .Fill)
+                v.text(label, label, words)
+            }
+            if on {
+                // On top of the label, so the whole button takes the click.
+                let over = bloodtrail.theme.hover_bg(tint)
+                let hit = v.style(ui.Style { bg: .Some(ui.Color.clear()), hover_bg: .Some(over), pressed_bg: .Some(over), ..shape })
+                v.button_box("hit", "", .Fill, .Fill, hit, send(msg))
+                v.describe_label(label)
+            } else {
+                v.rect("off", ui.Box { h: .Fill })
+                v.describe(ui.DISABLED, "")
+                v.describe_label(label)
+            }
         }
-        return
     }
-    let st = v.style(ui.Style { hover_bg: .Some(over), pressed_bg: .Some(over), focus_for: v.scope_id().child(key), ..base })
-    v.button_box(key, label, .Hug, .Fixed { pt: 24.0 }, st, send(msg))
 }
+
+/// Fades in when it appears and out when it goes, so what replaces it crossfades with it.
+priv fn crossfade(s: ui.Style) -> ui.Style { ui.Style { fade_enter: true, fade_exit: true, ..s } }
 
 priv fn hairline(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, key: str) {
     let st = v.style(ui.Style { bg: .Some(bloodtrail.theme.hairline(tint)) })
@@ -207,13 +227,13 @@ priv fn clock_card(tint: bloodtrail.theme.Tint, s: State, mut v: ui.View<bloodtr
                 v.text("cs", bloodtrail.run_timer.hundredths(total), small)
             }
             let line = fit(mut v, status(s), body_w - 32.0, sub.font)
-            v.text("status", line, v.style(sub))
+            v.text(line, line, v.style(crossfade(sub)))
         }
         if s.confirm == .Reset && has_run {
             confirm_row(tint, mut v, "Reset this run? Its splits are lost.", "Reset", .Reset)
             return
         }
-        v.row("buttons", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+        v.row("buttons", ui.Box { gap: 8.0, align: .Center, style: v.style(crossfade(ui.Style {})) }) { mut v =>
             push(tint, mut v, "go", if !active { "Start" } else if live { "Pause" } else { "Resume" }, .Primary, true, .Toggle)
             push(tint, mut v, "split", "Split", .Plain, active, .Split)
             push(tint, mut v, "finish", "Finish", .Plain, active, .Finish)
@@ -245,7 +265,7 @@ pub fn dock(tint: bloodtrail.theme.Tint, s: State, mut v: ui.View<bloodtrail.Msg
 
 priv fn confirm_row(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, ask: str, yes: str, msg: Msg) {
     let body = v.style(bloodtrail.theme.text(13.0, ui.FACE_REGULAR, bloodtrail.theme.ink(tint)))
-    v.row("confirm", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+    v.row("confirm", ui.Box { gap: 8.0, align: .Center, style: v.style(crossfade(ui.Style {})) }) { mut v =>
         v.text_box("ask", ask, .Fill, .Hug, body)
         v.key(.Escape, ui.Mods {}, send(.Cancel))
         push(tint, mut v, "no", "Cancel", .Plain, true, .Cancel)
@@ -265,7 +285,8 @@ priv fn delta_w(mut v: ui.View<bloodtrail.Msg>) -> f32 { std.num.max<f32>(58.0, 
 priv fn split_row(tint: bloodtrail.theme.Tint, s: State, mut v: ui.View<bloodtrail.Msg>, act: u32) {
     let r = bloodtrail.run_timer.row(s.book, act, s.now_ms)
     let mono = ui.FACE_TABULAR_MONO
-    let bg = if r.current { bloodtrail.theme.accent(tint).with_alpha(0.14) } else { ui.Color.clear() }
+    let lit = std.num.clamp<f32>(v.spring("act $act", if r.current { 1.0 } else { 0.0 }, EASE), 0.0, 1.0)
+    let bg = bloodtrail.theme.accent(tint).with_alpha(0.14 * lit)
     let st = v.style(ui.Style { bg: .Some(bg), pad: ui.Insets.xy(16.0, 0.0) })
     let ink = if r.done || r.current { bloodtrail.theme.ink(tint) } else { bloodtrail.theme.muted(tint) }
     let name = v.style(bloodtrail.theme.text(13.0, if r.current { ui.FACE_SEMIBOLD } else { ui.FACE_REGULAR }, ink))
@@ -350,7 +371,7 @@ priv fn best_card(tint: bloodtrail.theme.Tint, s: State, mut v: ui.View<bloodtra
                 if s.confirm == .ClearBest {
                     confirm_row(tint, mut v, "Clear your personal best and fastest acts?", "Clear", .ClearBest)
                 } else {
-                    v.row("row", ui.Box { justify: .End }) { mut v =>
+                    v.row("row", ui.Box { justify: .End, style: v.style(crossfade(ui.Style {})) }) { mut v =>
                         push(tint, mut v, "ask", "Clear personal best…", .Plain, true, .AskClearBest)
                     }
                 }

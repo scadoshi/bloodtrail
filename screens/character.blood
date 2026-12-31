@@ -103,7 +103,11 @@ priv fn hero(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, l: blo
 /// A bar per level, as tall as the time it took.
 priv fn pace(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, l: bloodtrail.journal.Life, body_w: f32) {
     let all = l.pace()
-    let from = if all.len() > LEVELS { all.len() - LEVELS } else { 0 }
+    // Only as many levels as leave each bar room for the time over it.
+    let gap: f32 = 3.0
+    let over = ui.Font.aligned(10.0, ui.FACE_TABULAR_MONO, .Center)
+    let fits = std.num.min<u64>(((body_w - 34.0 + gap) / (v.measure_text("59m", over) + 1.0 + gap)).to_u64(), LEVELS)
+    let from = if all.len() > fits { all.len() - fits } else { 0 }
     let shown = all.slice(from, all.len())
     if shown.len() < 2 { return }
     let most: u64 = 1
@@ -113,7 +117,6 @@ priv fn pace(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, l: blo
     section(tint, mut v, "pace", "Time per level", "Average ${bloodtrail.journal.span(total / shown.len())}") { mut v =>
         let card = v.style(ui.Style { pad: ui.Insets { left: 16.0, top: 12.0, right: 16.0, bottom: 12.0 }, ..bloodtrail.theme.card(tint) })
         v.col("card", ui.Box { gap: 8.0, style: card }) { mut v =>
-            let gap: f32 = 3.0
             let n = shown.len()
             let bar_w = (body_w - 34.0 - gap * (n - 1).to_f32()) / n.to_f32()
             let base = v.scope_id().child("bars")
@@ -123,12 +126,9 @@ priv fn pace(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, l: blo
             let lead = if looked == slow { "Slowest: reaching level" } else { "Reaching level" }
             v.text("note", "$lead ${shown[looked].0} took ${bloodtrail.journal.span(shown[looked].1)}", info)
             let c = bloodtrail.theme.accent_ink(tint)
-            // Each bar has its time over it, hours above minutes. Bars too thin for that only show it
-            // in the line above, when pointed at.
-            let over = ui.Font.aligned(10.0, ui.FACE_TABULAR_MONO, .Center)
-            let timed = v.measure_text("59m", over) <= bar_w + gap
+            // Each bar has its time over it, hours above minutes.
             let tall: u64 = 0
-            if timed { for x in shown { tall = std.num.max<u64>(tall, bloodtrail.journal.span(x.1).split(" ").len()) } }
+            for x in shown { tall = std.num.max<u64>(tall, bloodtrail.journal.span(x.1).split(" ").len()) }
             let room = tall.to_f32() * TIME_H
             v.row("bars", ui.Box { h: .Fixed { pt: PLOT_H + room }, gap }) { mut v =>
                 for i in 0..n {
@@ -140,7 +140,7 @@ priv fn pace(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, l: blo
                     })
                     v.col("l$i", ui.Box { h: .Fill, style: col }) { mut v =>
                         v.spacer("up", .Fill, .Fill)
-                        if timed { for part in bloodtrail.journal.span(shown[i].1).split(" ") { v.text_box(part, part, .Fill, .Fixed { pt: TIME_H }, time) } }
+                        for part in bloodtrail.journal.span(shown[i].1).split(" ") { v.text_box(part, part, .Fill, .Fixed { pt: TIME_H }, time) }
                         v.rect("bar", ui.Box { h: .Fixed { pt: std.num.max<f32>(2.0, shown[i].1.to_f32() / most.to_f32() * PLOT_H) }, style: bar })
                     }
                     v.describe(0, "Level ${shown[i].0}, ${bloodtrail.journal.span(shown[i].1)}")
@@ -148,8 +148,7 @@ priv fn pace(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, l: blo
             }
             let dim = v.style(ui.Style { text_align: .Some(.Center), ..bloodtrail.theme.text(11.0, ui.FACE_TABULAR_MONO, bloodtrail.theme.muted(tint)) })
             v.row("axis", ui.Box { h: .Fixed { pt: 14.0 }, gap }) { mut v =>
-                let each: u64 = if bar_w >= 18.0 { 1 } else { 2 }
-                for i in 0..n { v.text_box("n$i", if (n - 1 - i) % each == 0 { "${shown[i].0}" } else { "" }, .Fixed { pt: bar_w }, .Hug, dim) }
+                for i in 0..n { v.text_box("n$i", "${shown[i].0}", .Fixed { pt: bar_w }, .Hug, dim) }
             }
         }
     }
