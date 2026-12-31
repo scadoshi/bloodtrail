@@ -22,6 +22,7 @@ pub enum Msg {
     PickAccent { accent: bloodtrail.theme.Accent }
     PickLook { look: bloodtrail.theme.Look }
     ToggleGlass
+    SetOpacity { to: f32 }
     Update { msg: bloodtrail.update.Msg }
     Timer { msg: bloodtrail.timer.Msg }
     Search { msg: bloodtrail.search.Msg }
@@ -46,6 +47,8 @@ pub struct State {
     /// The desktop or game shows through the window. Only on a Mac: Windows' own glass turns solid
     /// whenever the game has the keyboard.
     pub glass: bool = true
+    /// How solid the glass is, from `theme.FAINTEST` to `theme.FULLEST`.
+    pub opacity: f32 = bloodtrail.theme.FIRST_OPACITY
     /// The Appearance popover is open.
     pub styling: bool = false
     /// Set by `Poll`; the main loop reads the log, since callbacks can't do IO.
@@ -241,10 +244,58 @@ priv fn styling(mut v: ui.View<Msg>, s: State) {
                     }
                     v.on_click(.ToggleGlass)
                     v.describe_switch(see_through(s))
+                    if see_through(s) {
+                        v.row("opacity head", ui.Box { gap: 12.0, align: .Center, style: v.style(ui.Style { fade_enter: true }) }) { mut v =>
+                            v.text("t", "Opacity", body)
+                            v.space()
+                            v.text("n", "${percent(s.opacity)}%", small)
+                        }
+                        slider(t, s.opacity, mut v)
+                    }
                     if s.less_glass { v.text("why", "Off because Reduce transparency is on in macOS.", small) }
                 }
             }
         }
+    }
+}
+
+priv fn percent(x: f32) -> u64 { std.f32.round(x * 100.0).to_u64() }
+
+priv const KNOB: f32 = 16.0
+
+/// How solid the glass is. It drags, and the arrow keys move it.
+priv fn slider(t: theme.Tint, at: f32, mut v: ui.View<Msg>) {
+    let range = theme.FULLEST - theme.FAINTEST
+    let part = (at - theme.FAINTEST) / range
+    let x = (DOTS_W - KNOB) * part
+    let line = v.style(ui.Style { bg: .Some(theme.lift(t, 0.30)), radius: 2.0 })
+    let done = v.style(ui.Style { bg: .Some(theme.accent(t)), radius: 2.0 })
+    let knob = v.style(ui.Style { bg: .Some(ui.Color.srgb(255, 255, 255, 1.0)), radius: KNOB * 0.5, shadow_blur: 3.0, shadow_dy: 1.0, shadow_alpha: 0.30 })
+    let clear = v.style(ui.Style { bg: .Some(ui.Color.clear()), hover_bg: .Some(ui.Color.clear()), pressed_bg: .Some(ui.Color.clear()) })
+    v.stack("opacity", ui.Box { w: .Fixed { pt: DOTS_W }, h: .Fixed { pt: 20.0 }, style: v.style(ui.Style { fade_enter: true }) }) { mut v =>
+        v.row("line", ui.Box { h: .Fill, align: .Center }) { mut v =>
+            v.decorative()
+            v.rect("done", ui.Box { w: .Fixed { pt: x + KNOB * 0.5 }, h: .Fixed { pt: 4.0 }, style: done })
+            v.rect("rest", ui.Box { h: .Fixed { pt: 4.0 }, style: line })
+        }
+        v.row("place", ui.Box { h: .Fill, align: .Center }) { mut v =>
+            v.decorative()
+            v.spacer("before", .Fixed { pt: x }, .Fill)
+            v.rect("knob", ui.Box { w: .Fixed { pt: KNOB }, h: .Fixed { pt: KNOB }, style: knob })
+        }
+        v.button_box("grab", "", .Fill, .Fill, clear, .SetOpacity { to: at })
+        v.describe_label("Opacity")
+        v.describe_range(at * 100.0, theme.FAINTEST * 100.0, theme.FULLEST * 100.0, true, true)
+        v.on_drag { ev =>
+            if ev.kind is .Cancel { return .None }
+            let to = std.num.clamp<f32>((ev.x - ev.rect.x - KNOB * 0.5) / (ev.rect.w - KNOB), 0.0, 1.0)
+            // Whole percents.
+            .Some(.SetOpacity { to: std.f32.round((theme.FAINTEST + to * range) * 100.0) / 100.0 })
+        }
+        v.on_key(.Left, ui.Mods {}, .SetOpacity { to: at - 0.05 })
+        v.on_key(.Down, ui.Mods {}, .SetOpacity { to: at - 0.05 })
+        v.on_key(.Right, ui.Mods {}, .SetOpacity { to: at + 0.05 })
+        v.on_key(.Up, ui.Mods {}, .SetOpacity { to: at + 0.05 })
     }
 }
 
@@ -274,7 +325,7 @@ pub fn draw(_w: Win, s: State, mut v: ui.View<Msg>) {
     let t = tint(s)
     let docked = timer_docked(s)
     t.room = std.num.max<f32>(v.spring("dock room", if docked { theme.DOCK_ROOM } else { 0.0 }, motion.SNAP), 0.0)
-    let root = v.style(ui.Style { bg: .Some(theme.sheet_bg(t.look, see_through(s))) })
+    let root = v.style(ui.Style { bg: .Some(theme.sheet_bg(t.look, see_through(s), s.opacity)) })
     let side = v.style(ui.Style { pad: ui.Insets { left: 10.0, top: 52.0, right: 10.0, bottom: 10.0 } })
     let page = v.style(ui.Style { pad: ui.Insets { left: 21.0, top: 13.0, right: 21.0, bottom: 0.0 }, ..theme.pane(t, see_through(s)) })
     let frame = v.style(ui.Style { pad: ui.Insets { left: 0.0, top: MARGIN, right: MARGIN, bottom: MARGIN } })
@@ -389,6 +440,7 @@ pub fn update(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
         .PickAccent { accent } => match s.look { .Dark => s.accent = accent, .Light => s.light_accent = accent, .Blood => s.blood_accent = accent }
         .PickLook { look } => s.look = look
         .ToggleGlass => s.glass = !s.glass
+        .SetOpacity { to } => s.opacity = std.num.clamp<f32>(to, theme.FAINTEST, theme.FULLEST)
         .Update { msg } => bloodtrail.update.update(mut s.update, move msg)
         .Character { msg } => bloodtrail.character.update(mut s.character, move msg)
         .Experience { msg } => bloodtrail.experience.update(mut s.experience, move msg, mut cmds)
@@ -419,7 +471,7 @@ pub fn shell(s: State, mut sh: ui.app.Shell<Win, Msg>) {
 
 /// What Bloodtrail itself remembers between launches.
 @derive(std.Json)
-struct Saved { who: bloodtrail.who.Roster, seen: str, on_top: bool = false, accent: str = "Blue", look: str = "Dark", light_accent: str = "Blue", blood_accent: str = "Red", glass: bool = true, tried: str = "", log_at: str = "" }
+struct Saved { who: bloodtrail.who.Roster, seen: str, on_top: bool = false, accent: str = "Blue", look: str = "Dark", light_accent: str = "Blue", blood_accent: str = "Red", glass: bool = true, opacity: f32 = 0.0, tried: str = "", log_at: str = "" }
 
 /// Hands one log event to every screen. Party members' level-ups stop here.
 pub fn deliver(mut s: State, e: bloodtrail.log.Event, catchup: bool) needs { std.sys.Clock } {
@@ -467,7 +519,7 @@ fn saved_parts(s: State) -> Vec<(str, str)> {
         ("journal.json", bloodtrail.journal.to_json(s.character.journal)),
         ("prices.json", bloodtrail.prices.to_json(s.prices)),
         ("timer.json", bloodtrail.timer.to_json(s.timer)),
-        ("app.json", std.json.encode(Saved { who: s.who.clone(), seen: s.seen.clone(), on_top: s.on_top, accent: s.accent.title(), look: s.look.title(), light_accent: s.light_accent.title(), blood_accent: s.blood_accent.title(), glass: s.glass, tried: s.update.tried.clone(), log_at: s.log_at.clone() })),
+        ("app.json", std.json.encode(Saved { who: s.who.clone(), seen: s.seen.clone(), on_top: s.on_top, accent: s.accent.title(), look: s.look.title(), light_accent: s.light_accent.title(), blood_accent: s.blood_accent.title(), glass: s.glass, opacity: s.opacity, tried: s.update.tried.clone(), log_at: s.log_at.clone() })),
     ]
 }
 
@@ -487,6 +539,8 @@ fn restore_all(mut s: State, dir: str) needs { std.sys.Fs } {
     s.light_accent = theme.accent_named(app.light_accent)
     s.blood_accent = theme.accent_named(app.blood_accent)
     s.glass = app.glass
+    // 0.2.0 saved 1 for a solid window, which is the switch's job now.
+    if app.opacity >= theme.FAINTEST && app.opacity <= theme.FULLEST { s.opacity = app.opacity }
     s.log_at = app.log_at.clone()
     s.update.tried = app.tried.clone()
 }
@@ -725,6 +779,8 @@ pub fn main() -> u8 {
             let s = demo(if args.len() > 2 { screen_named(args[2]) } else { .Campaign })
             if args.len() > 3 { s.look = theme.look_named(args[3]) }
             s.styling = args.len() > 4 && args[4] == "Appearance"
+            // --shot OUT.png Screen Theme Glass: with the popover open and glass on.
+            if args.len() > 4 && args[4] == "Glass" { s.styling = true; s.glass = true }
             // --shot OUT.png Screen Theme Update: with a new version waiting.
             if args.len() > 4 && args[4] == "Update" { s.update.found = .Some(bloodtrail.update.Release { version: "0.2.0", url: "", sha256: "" }); s.update.phase = .Ready }
             let _ = load_data(mut s, "data")

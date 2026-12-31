@@ -44,13 +44,21 @@ pub fn window_bg(l: Look) -> ui.Color {
         .Blood => ui.Color.srgb(46, 5, 12, 1.0)
     }
 }
+/// The least and most solid the glass gets. Any less and text is hard to read over the game; any
+/// more and it stops looking like glass.
+pub const FAINTEST: f32 = 0.4
+pub const FULLEST: f32 = 0.9
+pub const FIRST_OPACITY: f32 = 0.62
+
 /// The sheet the whole window sits on. With glass on, some of the blurred desktop or game behind
-/// the window comes through.
-pub fn sheet_bg(l: Look, glass: bool) -> ui.Color {
+/// the window comes through, less of it the higher `opacity` is.
+pub fn sheet_bg(l: Look, glass: bool, opacity: f32) -> ui.Color {
+    // Light and Blood lose their color sooner, so less comes through.
+    let tinted = 1.0 - (1.0 - opacity) * 0.79
     match l {
-        .Dark => if glass { ui.Color.srgb(38, 38, 40, 0.62) } else { ui.Color.srgb(52, 52, 54, 1.0) }
-        .Light => if glass { ui.Color.srgb(232, 232, 236, 0.70) } else { ui.Color.srgb(226, 226, 230, 1.0) }
-        .Blood => if glass { ui.Color.srgb(58, 6, 16, 0.70) } else { ui.Color.srgb(70, 9, 21, 1.0) }
+        .Dark => if glass { ui.Color.srgb(38, 38, 40, opacity) } else { ui.Color.srgb(52, 52, 54, 1.0) }
+        .Light => if glass { ui.Color.srgb(232, 232, 236, tinted) } else { ui.Color.srgb(226, 226, 230, 1.0) }
+        .Blood => if glass { ui.Color.srgb(58, 6, 16, tinted) } else { ui.Color.srgb(70, 9, 21, 1.0) }
     }
 }
 /// What the system's own parts of the window follow: its frosted glass, buttons and text cursor.
@@ -64,7 +72,7 @@ const PANE_SOLID: f32 = 0.74
 fn pane_bg(t: Tint) -> ui.Color {
     let bg = window_bg(t.look)
     if !t.glass { return bg }
-    let sheet = sheet_bg(t.look, true)
+    let sheet = sheet_bg(t.look, true, 1.0)
     let under = 1.0 - PANE_SOLID
     ui.Color { r: bg.r * PANE_SOLID + sheet.r * under, g: bg.g * PANE_SOLID + sheet.g * under, b: bg.b * PANE_SOLID + sheet.b * under, a: 1.0 }
 }

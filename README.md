@@ -30,7 +30,7 @@ The Character screen shows how a character has been played: hours, deaths, the z
 
 ![Character screen](docs/character.png)
 
-Appearance, at the bottom of the sidebar, has three themes (dark, light and blood), eight accent colors and, on a Mac, a switch for the glass window.
+Appearance, at the bottom of the sidebar, has three themes (dark, light and blood), eight accent colors and, on a Mac, a glass window with a slider for how much shows through.
 
 ![Light and blood themes](docs/themes.png)
 

@@ -36,6 +36,16 @@ test "picking an accent and turning glass off" {
     } else {
         assert click(mut scene, mut s, mut shell, panel.child("glass"))
         assert !s.glass && s.styling
+        // The slider is only there while glass is on, and a click in its middle goes there.
+        assert !click(mut scene, mut s, mut shell, panel.child("opacity").child("grab"))
+        assert click(mut scene, mut s, mut shell, panel.child("glass"))
+        assert click(mut scene, mut s, mut shell, panel.child("opacity").child("grab"))
+        assert s.glass && s.opacity == 0.65 && s.styling
+        let c = ui.Cmds.new<bloodtrail.Msg>()
+        bloodtrail.update(mut s, .SetOpacity { to: 0.0 }, mut c)
+        assert s.opacity == bloodtrail.theme.FAINTEST
+        bloodtrail.update(mut s, .SetOpacity { to: 1.0 }, mut c)
+        assert s.opacity == bloodtrail.theme.FULLEST && bloodtrail.see_through(s)
     }
     scene.input_with(mut s, .Down { x: 600.0, y: 300.0 }, show, react)
     scene.input_with(mut s, .Up { x: 600.0, y: 300.0 }, show, react)
