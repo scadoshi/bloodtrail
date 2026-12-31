@@ -251,7 +251,11 @@ priv fn people(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, s: S
     v.stack("people", ui.Box { w: .Fixed { pt: each * per.to_f32() + 4.0 }, h: .Fixed { pt: rows.to_f32() * CHOICE_H + 4.0 }, style: track }) { mut v =>
         v.col("rail", ui.Box { h: .Fill, pad: ui.Insets { left: lo, top: up + inset, right: 0.0, bottom: 0.0 } }) { mut v =>
             v.decorative()
-            v.rect("thumb", ui.Box { w: .Fixed { pt: hi - lo }, h: .Fixed { pt: down - up - inset * 2.0 }, style: mark })
+            let h = down - up - inset * 2.0
+            v.stack("thumb", ui.Box { w: .Fixed { pt: hi - lo }, h: .Fixed { pt: h } }) { mut v =>
+                bloodtrail.theme.halo(tint, mut v, hi - lo, h, 0.7)
+                v.rect("fill", ui.Box { h: .Fill, style: mark })
+            }
         }
         v.col("choices", ui.Box { h: .Fill }) { mut v => for r in 0..rows {
             v.row_ix(r, ui.Box { h: .Fixed { pt: CHOICE_H } }) { mut v => for k in r * per..std.num.min((r + 1) * per, n) {

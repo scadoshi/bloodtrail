@@ -121,8 +121,12 @@ priv fn chip(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, key: s
         radius: 14.0, corners: .Capsule, pad: ui.Insets.xy(CHIP_PAD, 4.0), animate: true
         border_w: 1.0, border: .Some(if on { bloodtrail.theme.neon(tint) } else { ui.Color.clear() })
     })
-    v.button_box(key, label, .Hug, .Fixed { pt: 26.0 }, st, move msg)
-    v.describe(if on { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")
+    v.stack(key, ui.Box { w: .Hug }) { mut v =>
+        let w = v.measure_text(label, ui.Font.sized(13.0, ui.FACE_REGULAR)) + CHIP_PAD * 2.0
+        if on { bloodtrail.theme.halo(tint, mut v, w, 26.0, 0.7) }
+        v.button_box("chip", label, .Hug, .Fixed { pt: 26.0 }, st, move msg)
+        v.describe(if on { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")
+    }
 }
 
 priv struct Chip { label: str, on: bool, pick: bloodtrail.search_text.Pick }

@@ -291,7 +291,11 @@ pub fn draw(_w: Win, s: State, mut v: ui.View<Msg>) {
                 v.col("rail", ui.Box { h: .Fill, pad: ui.Insets.xy(inset, 0.0) }) { mut v =>
                     v.decorative()
                     v.spacer("above", .Fill, .Fixed { pt: lo })
-                    v.rect("mark", ui.Box { h: .Fixed { pt: hi - lo }, style: mark })
+                    v.stack("mark", ui.Box { h: .Fixed { pt: hi - lo } }) { mut v =>
+                        // It dims while the bubble is stretched between two rows.
+                        theme.halo(t, mut v, SIDEBAR_W - 20.0 - inset * 2.0, hi - lo, std.num.clamp<f32>(2.0 - (hi - lo) / ROW_H, 0.0, 1.0))
+                        v.rect("fill", ui.Box { h: .Fill, style: mark })
+                    }
                 }
                 // The colored disc stays put: it fades out behind the old symbol and in behind the new one
                 // as the bubble arrives.

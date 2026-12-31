@@ -345,8 +345,11 @@ priv fn rail(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, here: 
     v.col("rail", ui.Box { w: .Fixed { pt: RAIL_W }, h: .Fill, gap: 2.0, align: .Center }) { mut v =>
         v.decorative()
         v.rect("up", ui.Box { w: .Fixed { pt: 2.0 }, h: .Fixed { pt: (NAME_H - size) * 0.5 - 2.0 }, style: if !above { clear } else if here || passed { walked } else { ahead } })
-        v.row("dot", ui.Box { w: .Fixed { pt: size }, h: .Fixed { pt: size }, align: .Center, justify: .Center, style: dot }) { mut v =>
+        v.stack("mark", ui.Box { w: .Fixed { pt: size }, h: .Fixed { pt: size } }) { mut v =>
+        if here { bloodtrail.theme.halo(tint, mut v, size, size, 0.7) }
+        v.row("dot", ui.Box { h: .Fill, align: .Center, justify: .Center, style: dot }) { mut v =>
             if here { symbol(mut v, "i", "location.fill", 9.0, ui.Color.srgb(255, 255, 255, 1.0)) } else if done { symbol(mut v, "i", "checkmark", 8.0, bloodtrail.theme.ink(tint)) }
+        }
         }
         v.rect("down", ui.Box { w: .Fixed { pt: 2.0 }, h: .Fill, style: if !below { clear } else if passed { walked } else { ahead } })
     }

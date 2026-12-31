@@ -98,10 +98,29 @@ pub fn lift(t: Tint, amount: f32) -> ui.Color {
 /// A chart's bars that aren't picked. On white they need more color to tell apart.
 pub fn dim(t: Tint, c: ui.Color) -> ui.Color { c.with_alpha(if t.look == .Light { 0.62 } else { 0.24 }) }
 
-// The blood theme's neon: a thin bright edge on whatever is picked, and nothing else.
+// The blood theme's neon: a thin bright edge on whatever is picked, with a soft halo around it.
 
 /// The edge of something picked that is filled with the accent.
 pub fn neon(t: Tint) -> ui.Color { if t.look == .Blood { accent_ink(t).with_alpha(0.75) } else { ui.Color.clear() } }
+/// How far past the edge the halo reaches, in points, and in how many steps it fades.
+priv const HALO: f32 = 7.0
+priv const HALO_STEPS: u64 = 12
+/// The halo behind a pill `w` by `h`, `strength` from 0 to 1. Goes first in a stack with the pill
+/// over it. Shadows here are only ever black, so this is a few faint lines with round ends, each
+/// wider than the last.
+pub fn halo<Msg>(t: Tint, mut v: ui.View<Msg>, w: f32, h: f32, strength: f32) {
+    if t.look != .Blood || w < h || strength <= 0.0 { return }
+    let ink = accent_ink(t).with_alpha(0.006 * strength)
+    v.canvas("halo", ui.Size.new(w, h)) { mut c, _now =>
+        let r = h * 0.5
+        for i in 1..=HALO_STEPS {
+            // Closer together near the edge, so the glow is strongest there.
+            let x = i.to_f32() / HALO_STEPS.to_f32()
+            let reach = HALO * x * x
+            c.line(ui.canvas.Pt.new(r, r), ui.canvas.Pt.new(w - r + 0.01, r), ui.canvas.StrokeStyle { width: h + reach * 2.0, ink, caps: ui.CAP_ROUND })
+        }
+    }
+}
 /// The row the player is on, inside a card.
 pub fn here(t: Tint) -> ui.Color { if t.look == .Blood { accent(t).with_alpha(0.16) } else { fill(t) } }
 
@@ -200,6 +219,8 @@ pub fn menu_panel(t: Tint) -> ui.Style {
         .Light => ui.Color.srgb(250, 250, 252, 0.88)
         .Blood => ui.Color.srgb(56, 9, 18, 0.88)
     }
+    // Windows can't blur what's under a menu, so there it's solid.
+    let bg = if bloodtrail.places.on_windows() { bg.with_alpha(1.0) } else { bg }
     ui.Style {
         overlay: true, frost: 1.0, bg: .Some(bg), radius: 12.0, corners: .Squircle, pad: ui.Insets.all(5.0)
         fade_enter: true, fade_exit: true, enter_dy: -6.0, transition: .Curve(motion.SNAP.enter)
@@ -257,7 +278,10 @@ pub fn thumb<Msg>(t: Tint, mut v: ui.View<Msg>, i: u64, n: u64, each: f32, heigh
     v.row("rail", ui.Box { h: .Fill, pad: ui.Insets.xy(0.0, inset) }) { mut v =>
         v.decorative()
         v.spacer("before", .Fixed { pt: lo * each }, .Fill)
-        v.rect("thumb", ui.Box { w: .Fixed { pt: (hi - lo) * each }, h: .Fixed { pt: h }, style: st })
+        v.stack("thumb", ui.Box { w: .Fixed { pt: (hi - lo) * each }, h: .Fixed { pt: h } }) { mut v =>
+            halo(t, mut v, (hi - lo) * each, h, 0.7)
+            v.rect("fill", ui.Box { h: .Fill, style: st })
+        }
     }
 }
 
