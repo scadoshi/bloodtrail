@@ -6,11 +6,13 @@ A Path of Exile 2 companion for Mac and Windows. It reads the game's log to work
 
 ## Install
 
-**Windows 10 or 11:** download [Bloodtrail-Setup.exe](https://github.com/scadoshi/bloodtrail/releases/latest/download/Bloodtrail-Setup.exe) and open it. If Windows says it protected your PC, click More info, then Run anyway.
+**Windows 10 or 11:** download [Bloodtrail-Setup.exe](https://github.com/scadoshi/bloodtrail/releases/latest/download/Bloodtrail-Setup.exe) and open it. Windows will probably show a blue box that says "Windows protected your PC". Click More info, then Run anyway.
 
-**Mac, macOS 15 or later:** download [Bloodtrail.dmg](https://github.com/scadoshi/bloodtrail/releases/latest/download/Bloodtrail.dmg), open it and drag Bloodtrail onto Applications. The first time you open it, macOS will refuse. Go to System Settings, Privacy & Security, scroll down and click Open Anyway.
+**Mac, macOS 15 or later:** download [Bloodtrail.dmg](https://github.com/scadoshi/bloodtrail/releases/latest/download/Bloodtrail.dmg), open it and drag Bloodtrail onto Applications. The first time you open it, macOS will say it couldn't verify that Bloodtrail is free of malware. Click Done, then go to System Settings, Privacy & Security, scroll down and click Open Anyway.
 
-The warnings are there because the downloads aren't signed with a developer certificate yet.
+You get those because the downloads aren't signed with a developer certificate yet.
+
+The Windows version is new. It passes its tests on GitHub's Windows machines with a made-up game log, but nobody has tried it on a real PC or with a real log yet.
 
 ## About it
 
@@ -45,7 +47,7 @@ open out/Bloodtrail.app
 
 `packaging/make-dmg.sh` makes the Mac download, which runs on Apple silicon and Intel.
 
-On Windows, run `packaging/windows.ps1` instead. It needs LLVM and the Visual Studio Build Tools, and makes `out/Bloodtrail-Setup.exe`. The Windows version is new and has only been run on GitHub's build machines so far.
+On Windows, run `packaging/windows.ps1` instead. It needs LLVM and the Visual Studio Build Tools, and makes `out/Bloodtrail-Setup.exe`.
 
 I left out the original's price check, compact overlay and wiki pictures.
 
