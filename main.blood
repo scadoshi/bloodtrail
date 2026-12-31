@@ -375,6 +375,16 @@ pub fn draw(_w: Win, s: State, mut v: ui.View<Msg>) {
             v.space()
             let foot = v.style(ui.Style { hover_bg: .Some(theme.hover_bg(t)), bg: .Some(ui.Color.clear()), radius: 14.0, corners: .Capsule, pad: ui.Insets.xy(6.0, 6.0) })
             let small = v.style(theme.text(12.0, ui.FACE_REGULAR, quiet))
+            v.row("ontop", ui.Box { gap: 8.0, align: .Center, style: foot }) { mut v =>
+                v.system_symbol("i", theme.symbol("pin.fill"), 18.0, 12.0, ui.FACE_MEDIUM, .Color { color: if s.on_top { theme.accent_ink(t) } else { quiet } })
+                v.text("t", if s.on_top { "On top of game" } else { "Keep on top" }, small)
+            }
+            v.on_click(.ToggleOnTop)
+            v.row("style", ui.Box { gap: 8.0, align: .Center, style: foot }) { mut v =>
+                v.system_symbol("i", theme.symbol("paintpalette.fill"), 18.0, 12.0, ui.FACE_MEDIUM, .Color { color: quiet })
+                v.text("t", "Appearance", small)
+            }
+            v.on_click(.ToggleStyling)
             let news = bloodtrail.update.note(s.update)
             if !news.is_empty() {
                 let fresh = v.style(theme.text(12.0, ui.FACE_SEMIBOLD, theme.accent_ink(t)))
@@ -390,16 +400,6 @@ pub fn draw(_w: Win, s: State, mut v: ui.View<Msg>) {
                 }
                 v.on_click(.Update { msg: .Check })
             }
-            v.row("style", ui.Box { gap: 8.0, align: .Center, style: foot }) { mut v =>
-                v.system_symbol("i", theme.symbol("paintpalette.fill"), 18.0, 12.0, ui.FACE_MEDIUM, .Color { color: quiet })
-                v.text("t", "Appearance", small)
-            }
-            v.on_click(.ToggleStyling)
-            v.row("ontop", ui.Box { gap: 8.0, align: .Center, style: foot }) { mut v =>
-                v.system_symbol("i", theme.symbol("pin.fill"), 18.0, 12.0, ui.FACE_MEDIUM, .Color { color: if s.on_top { theme.accent_ink(t) } else { quiet } })
-                v.text("t", if s.on_top { "On top of game" } else { "Keep on top" }, small)
-            }
-            v.on_click(.ToggleOnTop)
         }
         v.col("frame", ui.Box { h: .Fill, style: frame }) { mut v =>
         v.col("page", ui.Box { h: .Fill, style: page }) { mut v =>

@@ -181,14 +181,16 @@ priv fn hero(tint: bloodtrail.theme.Tint, s: State, mut v: ui.View<bloodtrail.Ms
         let number = if pill(s) is .Some(p) { "${p.percent}%" } else { "No data" }
         let ink = if pill(s) is .Some(p) { tone_color(tint, p.tone) } else { bloodtrail.theme.muted(tint) }
         let big = v.style(bloodtrail.theme.text(44.0, ui.FACE_BOLD, ink))
+        v.text("what", "XP you get in this area", body)
         v.text("pct", number, big)
-        v.describe_label("XP multiplier")
+        v.describe_label("XP you get in this area, $number")
         let line = if l > 0 && a > 0 { bloodtrail.xp.verdict(l, a) }
             else if l == 0 && a == 0 { "Waiting for the game log. Level up once and enter an area, or type both levels below." }
             else if l == 0 { "Waiting for your level. Level up once, or type it below." }
             else if s.resting { "You're in town. Enter an area with monsters to see its XP." }
             else { "Waiting for an area. Enter one in the game, or type its level below." }
         v.text("line", line, body)
+        v.text("why", "Areas too far above or below your level give less XP.", sub)
         if a > 0 && s.resting && typed(s.area_text) is .None {
             v.text("town", "You're in town, so this is for the last area you were in.", sub)
         }
@@ -316,7 +318,7 @@ priv fn waystones(tint: bloodtrail.theme.Tint, mut v: ui.View<bloodtrail.Msg>, l
     let sub = v.style(bloodtrail.theme.text(11.0, ui.FACE_REGULAR, bloodtrail.theme.muted(tint)))
     v.col("tiers", ui.Box { gap: 12.0, style: card }) { mut v =>
         if l < bloodtrail.xp.ENDGAME_LEVEL {
-            v.text("later", "Waystones start at area level 65. Their tiers show up here from character level 55.", sub)
+            v.text("later", "From character level 55, this shows which waystone tiers give you full XP.", sub)
             return
         }
         let line = if bloodtrail.xp.full_tiers(l) is .Some(r) {
@@ -353,12 +355,12 @@ pub fn draw(tint: bloodtrail.theme.Tint, s: State, mut v: ui.View<bloodtrail.Msg
             let .Some(l) = level(s) else { return }
             let (lo, hi) = bloodtrail.xp.full_range(l)
             v.col("chart", ui.Box { gap: 8.0 }) { mut v =>
-                section(tint, mut v, "head", "XP by area level", "Full XP from $lo to $hi")
+                section(tint, mut v, "head", "Best areas for your level", "Full XP in levels $lo to $hi")
                 let card = v.style(ui.Style { pad: ui.Insets { left: 16.0, top: 12.0, right: 16.0, bottom: 12.0 }, ..bloodtrail.theme.card(tint) })
                 v.col("card", ui.Box { gap: 8.0, style: card }) { mut v => chart(tint, mut v, l, area(s) ?? 0, body_w) }
             }
             v.col("maps", ui.Box { gap: 8.0 }) { mut v =>
-                section(tint, mut v, "head", "Waystone tiers", if l < bloodtrail.xp.ENDGAME_LEVEL { "" } else { "Areas 65 to 80" })
+                section(tint, mut v, "head", "Best waystones for your level", if l < bloodtrail.xp.ENDGAME_LEVEL { "" } else { "Areas 65 to 80" })
                 waystones(tint, mut v, l)
             }
         }
