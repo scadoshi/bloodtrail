@@ -12,7 +12,7 @@ A Path of Exile 2 companion for Mac and Windows. It reads the game's log to work
 
 You get those because the downloads aren't signed with a developer certificate yet.
 
-From 0.1.3 on, Bloodtrail tells you in the sidebar when there's a new version. Click it and it downloads, installs and opens again. Older versions need the new one installed over them once.
+From 0.2.0 on, Bloodtrail tells you in the sidebar when there's a new version. Click it and it downloads, installs and opens again. Older versions need the new one installed over them once.
 
 The Windows version is new. It passes its tests on GitHub's Windows machines with a made-up game log, and it has been installed on one real PC so far. The Mac download is built for Apple silicon and Intel, but nobody has tried it on an Intel Mac.
 
